@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'features/onboarding/welcome_screen.dart';
 
 void main() {
   runApp(const MindCareApp());
@@ -15,10 +16,11 @@ class MindCareApp extends StatelessWidget {
       title: 'MindCare',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
+        fontFamily: 'Afacad',
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
         useMaterial3: true,
       ),
-      home: const PlaceholderHomePage(),
+      home: const WelcomeScreen(),
     );
   }
 }

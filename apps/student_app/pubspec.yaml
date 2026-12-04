@@ -26,3 +26,10 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: Afacad
+      fonts:
+        - asset: assets/fonts/Afacad.ttf
+  assets:
+    - assets/images/mindcare_logo.png
+    - assets/images/welcome_image.png

@@ -1,0 +1,28 @@
+name: mindcare_counsellor
+description: MindCare counsellor mobile application (Android and iOS).
+publish_to: none
+version: 0.1.0+1
+
+resolution: workspace
+
+environment:
+  sdk: ^3.6.0
+  flutter: ">=3.27.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  mindcare_core:
+    path: ../../packages/mindcare_core
+  mindcare_ui:
+    path: ../../packages/mindcare_ui
+  mindcare_data:
+    path: ../../packages/mindcare_data
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true

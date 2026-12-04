@@ -1,1 +1,6 @@
-include: package:flutter_lints/flutter.yaml
+analyzer:
+  exclude:
+    - "**/build/**"
+    - "**/.dart_tool/**"
+    - "backend/functions/node_modules/**"
+    - "backend/functions/lib/**"

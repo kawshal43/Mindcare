@@ -1,19 +1,71 @@
-# Dart and Flutter
+# Dart & Flutter
 .dart_tool/
 .packages
 .pub/
+.pub-cache/
+.flutter-plugins
+.flutter-plugins-dependencies
 build/
 coverage/
 
-# IDE files
+# IDE & OS files
 .idea/
 .vscode/
 *.iml
+.DS_Store
+Thumbs.db
 
-# Platform-generated files
-android/
-ios/
-web/
+# Prevent accidental platform generation at the monorepo root
+/android/
+/ios/
+/web/
+/windows/
+/macos/
+/linux/
+
+# Unused desktop platform targets
 windows/
 macos/
 linux/
+
+# Android build artifacts (keep apps/*/android/ project config tracked)
+**/android/.gradle/
+**/android/captures/
+**/android/local.properties
+**/android/key.properties
+**/android/**/GeneratedPluginRegistrant.java
+**/android/app/debug/
+**/android/app/profile/
+**/android/app/release/
+
+# iOS build artifacts (keep apps/*/ios/ project config tracked)
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Flutter/App.framework
+**/ios/Flutter/Flutter.framework
+**/ios/Flutter/Flutter.podspec
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/ephemeral/
+**/ios/Flutter/app.flx
+**/ios/Flutter/app.zip
+**/ios/Flutter/flutter_assets/
+**/ios/Flutter/flutter_export_environment.sh
+**/ios/ServiceDefinitions.json
+**/ios/Runner/GeneratedPluginRegistrant.*
+
+# Secrets & signing keys
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*service-account*.json
+firebase-adminsdk-*.json
+
+# Firebase & Cloud Functions
+node_modules/
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+backend/functions/lib/

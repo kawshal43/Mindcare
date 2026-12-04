@@ -1,19 +1,14 @@
-name: mindcare_student
-description: A starter Flutter project for a university mental health support app.
-publish_to: "none"
-version: 0.1.0+1
+name: mindcare_workspace
+description: Modular Flutter/Dart monorepo workspace for MindCare (EEY4189 — Group 09).
+publish_to: none
 
 environment:
-  sdk: ">=3.0.0 <4.0.0"
+  sdk: ^3.6.0
 
-dependencies:
-  flutter:
-    sdk: flutter
-
-dev_dependencies:
-  flutter_test:
-    sdk: flutter
-  flutter_lints: ^5.0.0
-
-flutter:
-  uses-material-design: true
+workspace:
+  - apps/student_app
+  - apps/counsellor_app
+  - apps/admin_dashboard
+  - packages/mindcare_core
+  - packages/mindcare_ui
+  - packages/mindcare_data

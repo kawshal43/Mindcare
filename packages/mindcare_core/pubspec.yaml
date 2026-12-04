@@ -1,0 +1,13 @@
+name: mindcare_core
+description: Shared pure-Dart domain entities, enums, repository interfaces, validators, errors, and utilities for MindCare.
+publish_to: none
+version: 0.1.0
+
+resolution: workspace
+
+environment:
+  sdk: ^3.6.0
+
+dev_dependencies:
+  lints: ^5.0.0
+  test: ^1.25.0

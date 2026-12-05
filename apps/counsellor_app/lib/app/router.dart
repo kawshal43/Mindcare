@@ -1,17 +1,24 @@
 import 'package:flutter/material.dart';
 
-/// Route registry placeholder for the counsellor application.
-///
-/// Register feature routes here once the navigation library and Figma screen
-/// flows are approved for implementation.
-abstract final class CounsellorRouter {
-  static const String initial = '/';
+import '../features/auth/screens/login_screen.dart';
+import 'counsellor_shell.dart';
 
-  static Map<String, WidgetBuilder> buildRoutes({
-    required WidgetBuilder homeBuilder,
-  }) {
+abstract final class CounsellorRouter {
+  static const String login = '/';
+  static const String home = '/home';
+
+  static Map<String, WidgetBuilder> buildRoutes() {
     return <String, WidgetBuilder>{
-      initial: homeBuilder,
+      login: (context) => LoginScreen(
+            onSignInSuccess: () {
+              Navigator.pushReplacementNamed(context, home);
+            },
+          ),
+      home: (context) => CounsellorShell(
+            onSignOut: () {
+              Navigator.pushReplacementNamed(context, login);
+            },
+          ),
     };
   }
 }

@@ -1,10 +1,107 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mindcare_counsellor/app/app.dart';
 
 void main() {
-  testWidgets('shows the counsellor scaffold screen', (tester) async {
+  Future<void> signInWithMockCredentials(WidgetTester tester) async {
     await tester.pumpWidget(const MindCareCounsellorApp());
 
-    expect(find.text('Counsellor application scaffold'), findsOneWidget);
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'counsellor@university.ac.lk');
+    await tester.enterText(fields.at(1), 'demo1234');
+    await tester.ensureVisible(find.text('Sign in'));
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('validates empty login form before signing in', (tester) async {
+    await tester.pumpWidget(const MindCareCounsellorApp());
+
+    expect(find.text('Welcome back'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Sign in'));
+    await tester.tap(find.text('Sign in'));
+    await tester.pump();
+
+    expect(find.text('Please enter your university email.'), findsOneWidget);
+    expect(find.text('Please enter your password.'), findsOneWidget);
+  });
+
+  testWidgets('signs in and navigates between main counsellor screens', (
+    tester,
+  ) async {
+    await signInWithMockCredentials(tester);
+
+    expect(find.text('Good morning, Amali'), findsOneWidget);
+
+    // Open Session requests from Quick actions and switch filter chip.
+    await tester.ensureVisible(find.text('Session requests'));
+    await tester.tap(find.text('Session requests'));
+    await tester.pumpAndSettle();
+    expect(find.text('Confidential requests'), findsOneWidget);
+    expect(find.text('HIGH PRIORITY'), findsOneWidget);
+
+    await tester.tap(find.text('08 SCHEDULED'));
+    await tester.pump();
+    expect(find.text('CONFIRMED'), findsOneWidget);
+
+    // Open Session calendar via bottom nav and test an empty day.
+    await tester.tap(find.text('Sessions'));
+    await tester.pumpAndSettle();
+    expect(find.text('Session calendar'), findsOneWidget);
+    expect(find.text('2 UPCOMING'), findsOneWidget);
+
+    await tester.tap(find.text('13'));
+    await tester.pump();
+    expect(find.text('No sessions scheduled for this day.'), findsOneWidget);
+
+    // Open Availability via bottom nav, toggle duty status, and sign out.
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('ON DUTY'), findsOneWidget);
+
+    await tester.tap(find.text('ON DUTY'));
+    await tester.pump();
+    expect(find.text('OFF DUTY'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Sign out'));
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome back'), findsOneWidget);
+  });
+
+  testWidgets('filters messages, sends a reply, and opens session notes', (
+    tester,
+  ) async {
+    await signInWithMockCredentials(tester);
+
+    await tester.tap(find.text('Chat'));
+    await tester.pumpAndSettle();
+    expect(find.text('Student messages'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'B08');
+    await tester.pump();
+    expect(find.text('Student B08'), findsOneWidget);
+    expect(find.text('Student A12'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pump();
+
+    await tester.tap(find.text('Student A12'));
+    await tester.pumpAndSettle();
+    expect(find.text('Supportive • Private conversation'), findsOneWidget);
+
+    await tester.enterText(
+      find.byType(TextField),
+      'I am here to listen.',
+    );
+    await tester.tap(find.byIcon(Icons.send_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('I am here to listen.'), findsOneWidget);
+
+    await tester.tap(find.text('Open session notes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Session notes'), findsOneWidget);
+    expect(find.text('CONFIDENTIAL'), findsOneWidget);
   });
 }

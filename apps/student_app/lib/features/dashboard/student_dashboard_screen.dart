@@ -1,7 +1,16 @@
 import 'package:flutter/material.dart';
+import '../profile/student_profile_screen.dart';
+import '../mood/student_mood_screen.dart';
 
-class StudentDashboardScreen extends StatelessWidget {
+class StudentDashboardScreen extends StatefulWidget {
   const StudentDashboardScreen({super.key});
+
+  @override
+  State<StudentDashboardScreen> createState() => _StudentDashboardScreenState();
+}
+
+class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
+  int _selectedTab = 0;
 
   static const _blue = Color(0xFF1469FF);
   static const _ink = Color(0xFF14223B);
@@ -22,7 +31,7 @@ class StudentDashboardScreen extends StatelessWidget {
           border: Border(top: BorderSide(color: Color(0xFFDADBD8))),
         ),
         child: BottomNavigationBar(
-          currentIndex: 0,
+          currentIndex: _selectedTab,
           type: BottomNavigationBarType.fixed,
           backgroundColor: const Color(0xFFF1F0EC),
           selectedItemColor: _blue,
@@ -31,7 +40,9 @@ class StudentDashboardScreen extends StatelessWidget {
           unselectedFontSize: 10,
           elevation: 0,
           onTap: (index) {
-            if (index > 0) {
+            if (index != 2) {
+              setState(() => _selectedTab = index);
+            } else {
               _comingSoon(context, ['Home', 'Mood', 'Chat', 'Profile'][index]);
             }
           },
@@ -47,191 +58,201 @@ class StudentDashboardScreen extends StatelessWidget {
           ],
         ),
       ),
-      body: SafeArea(
-        bottom: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
-              children: [
-                Row(
-                  children: [
-                    const CircleAvatar(
-                      radius: 21,
-                      backgroundColor: Color(0xFFE5DECF),
-                      child: Icon(Icons.person, color: _ink, size: 28),
-                    ),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Good afternoon,',
-                              style: TextStyle(
-                                  fontSize: 11, color: Color(0xFF555957))),
-                          SizedBox(height: 6),
-                          Text('Dilini Rangika',
-                              style: TextStyle(
-                                  fontSize: 23,
-                                  fontWeight: FontWeight.w700,
-                                  color: _ink)),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      decoration: const BoxDecoration(
-                          color: Colors.white, shape: BoxShape.circle),
-                      child: IconButton(
-                        tooltip: 'Notifications',
-                        onPressed: () => _comingSoon(context, 'Notifications'),
-                        icon: const Icon(Icons.notifications_none_rounded,
-                            color: _blue),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  readOnly: true,
-                  onTap: () => _comingSoon(context, 'Search'),
-                  style: const TextStyle(fontSize: 13),
-                  decoration: InputDecoration(
-                    hintText: 'What do you need today?',
-                    hintStyle: const TextStyle(fontSize: 13, color: _muted),
-                    filled: true,
-                    fillColor: Colors.white,
-                    prefixIcon: const Icon(Icons.search, color: _blue),
-                    suffixIcon: IconButton(
-                      tooltip: 'Search filters',
-                      onPressed: () => _comingSoon(context, 'Search filters'),
-                      icon: const Icon(Icons.tune, color: _muted, size: 21),
-                    ),
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(18),
-                        borderSide: BorderSide.none),
-                    contentPadding: const EdgeInsets.symmetric(vertical: 16),
+      body: IndexedStack(
+        index: _selectedTab == 3 ? 2 : _selectedTab,
+        children: [
+          _buildHome(context),
+          const StudentMoodScreen(),
+          const StudentProfileScreen(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHome(BuildContext context) {
+    return SafeArea(
+      bottom: false,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
+            children: [
+              Row(
+                children: [
+                  const CircleAvatar(
+                    radius: 21,
+                    backgroundColor: Color(0xFFE5DECF),
+                    child: Icon(Icons.person, color: _ink, size: 28),
                   ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Good afternoon,',
+                            style: TextStyle(
+                                fontSize: 11, color: Color(0xFF555957))),
+                        SizedBox(height: 6),
+                        Text('Dilini Rangika',
+                            style: TextStyle(
+                                fontSize: 23,
+                                fontWeight: FontWeight.w700,
+                                color: _ink)),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    decoration: const BoxDecoration(
+                        color: Colors.white, shape: BoxShape.circle),
+                    child: IconButton(
+                      tooltip: 'Notifications',
+                      onPressed: () => _comingSoon(context, 'Notifications'),
+                      icon: const Icon(Icons.notifications_none_rounded,
+                          color: _blue),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                readOnly: true,
+                onTap: () => _comingSoon(context, 'Search'),
+                style: const TextStyle(fontSize: 13),
+                decoration: InputDecoration(
+                  hintText: 'What do you need today?',
+                  hintStyle: const TextStyle(fontSize: 13, color: _muted),
+                  filled: true,
+                  fillColor: Colors.white,
+                  prefixIcon: const Icon(Icons.search, color: _blue),
+                  suffixIcon: IconButton(
+                    tooltip: 'Search filters',
+                    onPressed: () => _comingSoon(context, 'Search filters'),
+                    icon: const Icon(Icons.tune, color: _muted, size: 21),
+                  ),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(18),
+                      borderSide: BorderSide.none),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 16),
                 ),
-                const SizedBox(height: 24),
-                _sectionHeader(context, 'Quick actions', 'Services'),
-                _AdaptiveCards(
-                  minWidth: 66,
+              ),
+              const SizedBox(height: 24),
+              _sectionHeader(context, 'Quick actions', 'Services'),
+              _AdaptiveCards(
+                minWidth: 66,
+                children: [
+                  _quickAction(context, 'Mood', Icons.favorite_border,
+                      const Color(0xFFFF5598)),
+                  _quickAction(context, 'Chat', Icons.chat_bubble_outline,
+                      const Color(0xFFFFB04F)),
+                  _quickAction(context, 'Journal', Icons.menu_book_outlined,
+                      const Color(0xFF7954FF)),
+                  _quickAction(context, 'Resources', Icons.help_outline,
+                      const Color(0xFFFF6A13)),
+                ],
+              ),
+              const SizedBox(height: 22),
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                    color: _blue, borderRadius: BorderRadius.circular(24)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _quickAction(context, 'Mood', Icons.favorite_border,
-                        const Color(0xFFFF5598)),
-                    _quickAction(context, 'Chat', Icons.chat_bubble_outline,
-                        const Color(0xFFFFB04F)),
-                    _quickAction(context, 'Journal', Icons.menu_book_outlined,
-                        const Color(0xFF7954FF)),
-                    _quickAction(context, 'Resources', Icons.help_outline,
-                        const Color(0xFFFF6A13)),
-                  ],
-                ),
-                const SizedBox(height: 22),
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                      color: _blue, borderRadius: BorderRadius.circular(24)),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          _checkInIcon(Icons.auto_awesome),
-                          const SizedBox(width: 8),
-                          const Expanded(
-                              child: Text('DAILY CHECK-IN',
+                    Row(
+                      children: [
+                        _checkInIcon(Icons.auto_awesome),
+                        const SizedBox(width: 8),
+                        const Expanded(
+                            child: Text('DAILY CHECK-IN',
+                                style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white))),
+                        _checkInIcon(Icons.access_time),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('A moment for you',
                                   style: TextStyle(
-                                      fontSize: 10,
+                                      fontSize: 20,
                                       fontWeight: FontWeight.w700,
-                                      color: Colors.white))),
-                          _checkInIcon(Icons.access_time),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('A moment for you',
-                                    style: TextStyle(
-                                        fontSize: 20,
-                                        fontWeight: FontWeight.w700,
-                                        color: Colors.white)),
-                                SizedBox(height: 10),
-                                Text('How are you feeling today?',
-                                    style: TextStyle(
-                                        fontSize: 12, color: Colors.white)),
-                              ],
-                            ),
+                                      color: Colors.white)),
+                              SizedBox(height: 10),
+                              Text('How are you feeling today?',
+                                  style: TextStyle(
+                                      fontSize: 12, color: Colors.white)),
+                            ],
                           ),
-                          const SizedBox(width: 8),
-                          Image.asset(
-                            'assets/images/talking.png',
-                            width: 60,
-                            height: 68,
-                            fit: BoxFit.contain,
+                        ),
+                        const SizedBox(width: 8),
+                        Image.asset(
+                          'assets/images/talking.png',
+                          width: 60,
+                          height: 68,
+                          fit: BoxFit.contain,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      alignment: WrapAlignment.spaceBetween,
+                      children: [
+                        const Text('2-minute check-in',
+                            style:
+                                TextStyle(fontSize: 11, color: Colors.white)),
+                        FilledButton(
+                          onPressed: () => setState(() => _selectedTab = 1),
+                          style: FilledButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: _blue,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 14),
+                              minimumSize: const Size(0, 44)),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                  child: Text('Check in now',
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700))),
+                              SizedBox(width: 12),
+                              Icon(Icons.arrow_forward, size: 18),
+                            ],
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 12,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        alignment: WrapAlignment.spaceBetween,
-                        children: [
-                          const Text('2-minute check-in',
-                              style:
-                                  TextStyle(fontSize: 11, color: Colors.white)),
-                          FilledButton(
-                            onPressed: () =>
-                                _comingSoon(context, 'Daily check-in'),
-                            style: FilledButton.styleFrom(
-                                backgroundColor: Colors.white,
-                                foregroundColor: _blue,
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 14),
-                                minimumSize: const Size(0, 44)),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Flexible(
-                                    child: Text('Check in now',
-                                        style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700))),
-                                SizedBox(width: 12),
-                                Icon(Icons.arrow_forward, size: 18),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 18),
-                _sectionHeader(context, 'Recommended for you', 'View all'),
-                _AdaptiveCards(
-                  minWidth: 138,
-                  children: [
-                    _recommendation(
-                        context,
-                        'Counsellor support',
-                        'Confidential chat',
-                        Icons.support_agent,
-                        const Color(0xFFFFB04F)),
-                    _recommendation(context, 'Mindful breathing',
-                        '2-minute reset', Icons.air, const Color(0xFF41F54E)),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 18),
+              _sectionHeader(context, 'Recommended for you', 'View all'),
+              _AdaptiveCards(
+                minWidth: 138,
+                children: [
+                  _recommendation(
+                      context,
+                      'Counsellor support',
+                      'Confidential chat',
+                      Icons.support_agent,
+                      const Color(0xFFFFB04F)),
+                  _recommendation(context, 'Mindful breathing',
+                      '2-minute reset', Icons.air, const Color(0xFF41F54E)),
+                ],
+              ),
+            ],
           ),
         ),
       ),
@@ -268,7 +289,13 @@ class StudentDashboardScreen extends StatelessWidget {
         borderRadius: BorderRadius.circular(21),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => _comingSoon(context, label),
+          onTap: () {
+            if (label == 'Mood') {
+              setState(() => _selectedTab = 1);
+            } else {
+              _comingSoon(context, label);
+            }
+          },
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 13),
             child: Column(

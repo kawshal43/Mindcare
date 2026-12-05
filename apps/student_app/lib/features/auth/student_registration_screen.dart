@@ -1,0 +1,307 @@
+import 'package:flutter/material.dart';
+
+import 'student_login_screen.dart';
+import '../dashboard/student_dashboard_screen.dart';
+
+class StudentRegistrationScreen extends StatefulWidget {
+  const StudentRegistrationScreen({super.key});
+
+  @override
+  State<StudentRegistrationScreen> createState() =>
+      _StudentRegistrationScreenState();
+}
+
+class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
+  static const _blue = Color(0xFF1469FF);
+  static const _ink = Color(0xFF14223B);
+  static const _muted = Color(0xFF7C8798);
+  final _formKey = GlobalKey<FormState>();
+  final _password = TextEditingController();
+  bool _acceptedTerms = false;
+  bool _showTermsError = false;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  Widget _field({
+    required String label,
+    required String hint,
+    required IconData icon,
+    required FormFieldValidator<String> validator,
+    bool password = false,
+    TextEditingController? controller,
+    TextInputType? keyboardType,
+    List<String>? autofillHints,
+    TextInputAction textInputAction = TextInputAction.next,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label,
+              style: const TextStyle(
+                  fontSize: 12, fontWeight: FontWeight.w600, color: _ink)),
+          const SizedBox(height: 8),
+          TextFormField(
+            controller: controller,
+            obscureText: password,
+            autocorrect: false,
+            enableSuggestions: !password,
+            keyboardType: keyboardType,
+            autofillHints: autofillHints,
+            textInputAction: textInputAction,
+            validator: validator,
+            style: const TextStyle(fontSize: 13, color: _ink),
+            decoration: InputDecoration(
+              hintText: hint,
+              hintStyle: const TextStyle(fontSize: 13, color: _muted),
+              prefixIcon: Icon(icon, size: 21, color: _muted),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+              border:
+                  OutlineInputBorder(borderRadius: BorderRadius.circular(17)),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(17),
+                borderSide: const BorderSide(color: Color(0xFFEBF0FA)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(17),
+                borderSide: const BorderSide(color: _blue),
+              ),
+              errorMaxLines: 2,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _submit() {
+    // Preview navigation until backend authentication is connected.
+    Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+      builder: (context) => const StudentDashboardScreen(),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF1F0EC),
+      body: SafeArea(
+        bottom: false,
+        child: LayoutBuilder(builder: (context, constraints) {
+          return SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(24, 48, 24, 52),
+                        child: Text('Create your account',
+                            style: TextStyle(
+                                color: _ink,
+                                fontSize: 24,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.7)),
+                      ),
+                      Container(
+                        padding: EdgeInsets.fromLTRB(24, 42, 24,
+                            32 + MediaQuery.paddingOf(context).bottom),
+                        decoration: const BoxDecoration(
+                          color: Colors.white,
+                          borderRadius:
+                              BorderRadius.vertical(top: Radius.circular(32)),
+                        ),
+                        child: Form(
+                          key: _formKey,
+                          child: AutofillGroup(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 16),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      _field(
+                                        label: 'Full name',
+                                        hint: 'Enter your full name',
+                                        icon: Icons.person_outline,
+                                        keyboardType: TextInputType.name,
+                                        autofillHints: const [
+                                          AutofillHints.name
+                                        ],
+                                        validator: (value) => value == null ||
+                                                value.trim().isEmpty
+                                            ? 'Enter your full name'
+                                            : null,
+                                      ),
+                                      _field(
+                                        label: 'University email',
+                                        hint: 'name@university.ac.lk',
+                                        icon: Icons.mail_outline,
+                                        keyboardType:
+                                            TextInputType.emailAddress,
+                                        autofillHints: const [
+                                          AutofillHints.email
+                                        ],
+                                        validator: (value) => RegExp(
+                                                    r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+                                                .hasMatch(value?.trim() ?? '')
+                                            ? null
+                                            : 'Enter a valid university email',
+                                      ),
+                                      _field(
+                                        label: 'Password',
+                                        hint: 'Create a secure password',
+                                        icon: Icons.lock_outline,
+                                        password: true,
+                                        controller: _password,
+                                        autofillHints: const [
+                                          AutofillHints.newPassword
+                                        ],
+                                        validator: (value) {
+                                          final password = value ?? '';
+                                          return password.length >= 8 &&
+                                                  RegExp(r'[0-9]')
+                                                      .hasMatch(password) &&
+                                                  RegExp(r'[^\w\s]|_')
+                                                      .hasMatch(password)
+                                              ? null
+                                              : 'Use 8+ characters, including a number and a symbol.';
+                                        },
+                                      ),
+                                      _field(
+                                        label: 'Confirm password',
+                                        hint: 'Re-enter password',
+                                        icon: Icons.lock_outline,
+                                        password: true,
+                                        textInputAction: TextInputAction.done,
+                                        validator: (value) =>
+                                            value == null || value.isEmpty
+                                                ? 'Confirm your password'
+                                                : value != _password.text
+                                                    ? 'Passwords do not match'
+                                                    : null,
+                                      ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 12, vertical: 13),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFFFB04F),
+                                          borderRadius:
+                                              BorderRadius.circular(16),
+                                        ),
+                                        child: const Text(
+                                          'Use 8+ characters, including a number and a symbol.',
+                                          style: TextStyle(
+                                              fontSize: 12,
+                                              height: 1.6,
+                                              color: _ink),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Row(
+                                        children: [
+                                          SizedBox(
+                                            width: 28,
+                                            child: Checkbox(
+                                              value: _acceptedTerms,
+                                              activeColor: _blue,
+                                              shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(5)),
+                                              onChanged: (value) =>
+                                                  setState(() {
+                                                _acceptedTerms = value ?? false;
+                                                _showTermsError = false;
+                                              }),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          const Expanded(
+                                            child: Text(
+                                              'I agree to the Privacy Policy and Terms.',
+                                              style: TextStyle(
+                                                  color: _muted, fontSize: 11),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      if (_showTermsError)
+                                        Text('Accept the terms to continue.',
+                                            style: TextStyle(
+                                                fontSize: 11,
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .error)),
+                                    ],
+                                  ),
+                                ),
+                                SizedBox(
+                                  child: ElevatedButton(
+                                    onPressed: _submit,
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: _blue,
+                                      foregroundColor: Colors.white,
+                                      minimumSize: const Size.fromHeight(54),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 16, vertical: 16),
+                                      elevation: 0,
+                                      shape: const StadiumBorder(),
+                                    ),
+                                    child: const Text('Create account',
+                                        style: TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w600)),
+                                  ),
+                                ),
+                                const SizedBox(height: 24),
+                                Wrap(
+                                  alignment: WrapAlignment.center,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    const Text('Already registered?',
+                                        style: TextStyle(
+                                            fontSize: 12, color: _muted)),
+                                    TextButton(
+                                      onPressed: () => Navigator.of(context)
+                                          .pushReplacement(
+                                              MaterialPageRoute<void>(
+                                        builder: (context) =>
+                                            const StudentLoginScreen(),
+                                      )),
+                                      child: const Text('Sign in',
+                                          style: TextStyle(
+                                              color: _blue,
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600)),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        }),
+      ),
+    );
+  }
+}

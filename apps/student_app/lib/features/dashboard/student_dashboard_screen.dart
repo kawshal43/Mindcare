@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../profile/student_profile_screen.dart';
 import '../mood/student_mood_screen.dart';
+import '../support/student_support_screen.dart';
 
 class StudentDashboardScreen extends StatefulWidget {
   const StudentDashboardScreen({super.key});
@@ -40,11 +41,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           unselectedFontSize: 10,
           elevation: 0,
           onTap: (index) {
-            if (index != 2) {
-              setState(() => _selectedTab = index);
-            } else {
-              _comingSoon(context, ['Home', 'Mood', 'Chat', 'Profile'][index]);
-            }
+            setState(() => _selectedTab = index);
           },
           items: const [
             BottomNavigationBarItem(
@@ -59,10 +56,11 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
         ),
       ),
       body: IndexedStack(
-        index: _selectedTab == 3 ? 2 : _selectedTab,
+        index: _selectedTab,
         children: [
           _buildHome(context),
           const StudentMoodScreen(),
+          const StudentSupportScreen(),
           const StudentProfileScreen(),
         ],
       ),
@@ -292,6 +290,8 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           onTap: () {
             if (label == 'Mood') {
               setState(() => _selectedTab = 1);
+            } else if (label == 'Chat') {
+              setState(() => _selectedTab = 2);
             } else {
               _comingSoon(context, label);
             }
@@ -339,7 +339,13 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
         borderRadius: BorderRadius.circular(20),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => _comingSoon(context, title),
+          onTap: () {
+            if (title == 'Counsellor support') {
+              setState(() => _selectedTab = 2);
+            } else {
+              _comingSoon(context, title);
+            }
+          },
           child: Padding(
             padding: const EdgeInsets.all(15),
             child: Column(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'student_mood_history_screen.dart';
 
 class StudentMoodScreen extends StatefulWidget {
   const StudentMoodScreen({super.key});
@@ -44,60 +45,11 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
     ));
   }
 
-  void _showHistory() {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (context) => SafeArea(
-        child: FractionallySizedBox(
-          heightFactor: 0.65,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-            children: [
-              const Text('Your mood history',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              const Text('Entries are kept for this session only.',
-                  style: TextStyle(color: _muted, fontSize: 12)),
-              const SizedBox(height: 20),
-              if (_entries.isEmpty)
-                const Text('Save your first mood to see it here.')
-              else
-                for (final entry in _entries)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 20),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(_moods[entry.mood].$2,
-                            color: _moods[entry.mood].$3, size: 32),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(_moods[entry.mood].$1,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w600)),
-                              Text(MaterialLocalizations.of(context)
-                                  .formatMediumDate(entry.date)),
-                              if (entry.reflection.isNotEmpty) ...[
-                                const SizedBox(height: 8),
-                                Text(entry.reflection),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  bool _historyVisible = false;
+  List<JournalEntry>? _sessionJournals;
+  List<JournalEntry> get _journals => _sessionJournals ??= [];
+
+  void _showHistory() => setState(() => _historyVisible = true);
 
   Widget _card(Widget child) => Container(
         padding: const EdgeInsets.all(16),
@@ -110,6 +62,13 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_historyVisible) {
+      return StudentMoodHistoryScreen(
+        entries: _entries,
+        journals: _journals,
+        onBack: () => setState(() => _historyVisible = false),
+      );
+    }
     return SafeArea(
       bottom: false,
       child: Center(

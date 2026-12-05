@@ -16,7 +16,7 @@ class MindCareApp extends StatelessWidget {
       title: 'MindCare',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        fontFamily: 'Afacad',
+        fontFamily: 'Inter',
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
         useMaterial3: true,
       ),

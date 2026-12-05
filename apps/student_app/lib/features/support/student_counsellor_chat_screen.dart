@@ -120,118 +120,134 @@ class _StudentCounsellorChatScreenState
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
-            child: Column(children: [
-              Expanded(
-                  child: ListView(
-                controller: _scroll,
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
-                children: [
-                  Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
-                          onPressed: widget.onBack,
-                          icon: const Icon(Icons.arrow_back, size: 20),
-                          label: const Text('Back'),
-                          style: TextButton.styleFrom(
-                              foregroundColor: _ink,
-                              padding: EdgeInsets.zero))),
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(23)),
-                    child: Row(children: [
-                      const CircleAvatar(
-                          radius: 28,
-                          backgroundColor: Color(0xFFF9EBCB),
-                          child: Icon(Icons.person, color: _ink, size: 34)),
-                      const SizedBox(width: 14),
-                      Expanded(
-                          child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                            Text(widget.counsellor,
-                                style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                    color: _ink)),
-                            const SizedBox(height: 6),
-                            Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 6),
-                                decoration: BoxDecoration(
-                                    color: const Color(0xFFFFB04F),
-                                    borderRadius: BorderRadius.circular(20)),
-                                child: Text(
-                                    widget.available
-                                        ? '◷ Available · sample'
-                                        : '◷ Away · sample',
+            child: LayoutBuilder(builder: (context, constraints) {
+              return Column(children: [
+                ConstrainedBox(
+                  constraints:
+                      BoxConstraints(maxHeight: constraints.maxHeight * 0.5),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                    child: Column(children: [
+                      Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                              onPressed: widget.onBack,
+                              icon: const Icon(Icons.arrow_back, size: 20),
+                              label: const Text('Back'),
+                              style: TextButton.styleFrom(
+                                  foregroundColor: _ink,
+                                  padding: EdgeInsets.zero))),
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(23)),
+                        child: Row(children: [
+                          const CircleAvatar(
+                              radius: 28,
+                              backgroundColor: Color(0xFFF9EBCB),
+                              child: Icon(Icons.person, color: _ink, size: 34)),
+                          const SizedBox(width: 14),
+                          Expanded(
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                Text(widget.counsellor,
                                     style: const TextStyle(
-                                        fontSize: 10, color: _ink))),
-                            const SizedBox(height: 8),
-                            const Text('Anonymous · Confidential',
-                                style: TextStyle(fontSize: 12, color: _muted)),
-                            const SizedBox(height: 6),
-                            const Text('Wellbeing support',
-                                style: TextStyle(fontSize: 12, color: _muted)),
-                          ])),
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
+                                        color: _ink)),
+                                const SizedBox(height: 6),
+                                Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 6),
+                                    decoration: BoxDecoration(
+                                        color: const Color(0xFFFFB04F),
+                                        borderRadius:
+                                            BorderRadius.circular(20)),
+                                    child: Text(
+                                        widget.available
+                                            ? '◷ Available · sample'
+                                            : '◷ Away · sample',
+                                        style: const TextStyle(
+                                            fontSize: 10, color: _ink))),
+                                const SizedBox(height: 8),
+                                const Text('Anonymous · Confidential',
+                                    style:
+                                        TextStyle(fontSize: 12, color: _muted)),
+                                const SizedBox(height: 6),
+                                const Text('Wellbeing support',
+                                    style:
+                                        TextStyle(fontSize: 12, color: _muted)),
+                              ])),
+                        ]),
+                      ),
                     ]),
                   ),
-                  const SizedBox(height: 12),
-                  _notice(
-                      'Your name is hidden in chat. Safety concerns may require additional support.'),
-                  const SizedBox(height: 12),
-                  if (widget.messages.isEmpty)
-                    _notice(widget.available
-                        ? 'Start a conversation below. This is a chat preview.'
-                        : 'This counsellor is away. You can compose a preview message below.'),
-                  for (final message in widget.messages) _bubble(message),
-                  const SizedBox(height: 4),
-                  _notice(
-                      'Preview only. Messages are not sent or monitored. This is not an emergency service.',
-                      warning: true),
-                ],
-              )),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 10, 24, 12),
-                child:
-                    Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Expanded(
-                      child: TextField(
-                    controller: _message,
-                    minLines: 1,
-                    maxLines: 4,
-                    textCapitalization: TextCapitalization.sentences,
-                    style: const TextStyle(fontSize: 13, color: _ink),
-                    decoration: InputDecoration(
-                      hintText: 'Type a message...',
-                      hintStyle: const TextStyle(fontSize: 13, color: _muted),
-                      prefixIcon: const Icon(Icons.chat_bubble_outline,
-                          color: _muted, size: 20),
-                      filled: true,
-                      fillColor: Colors.white,
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 16),
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(28),
-                          borderSide: BorderSide.none),
-                    ),
-                  )),
-                  const SizedBox(width: 12),
-                  IconButton.filled(
-                    tooltip: 'Add preview message',
-                    onPressed: _send,
-                    style: IconButton.styleFrom(
-                        backgroundColor: _blue,
-                        foregroundColor: Colors.white,
-                        minimumSize: const Size(54, 54)),
-                    icon: const Icon(Icons.send_outlined, size: 25),
-                  ),
-                ]),
-              ),
-            ]),
+                ),
+                Expanded(
+                    child: ListView(
+                  controller: _scroll,
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
+                  children: [
+                    const SizedBox(height: 12),
+                    _notice(
+                        'Your name is hidden in chat. Safety concerns may require additional support.'),
+                    const SizedBox(height: 12),
+                    if (widget.messages.isEmpty)
+                      _notice(widget.available
+                          ? 'Start a conversation below. This is a chat preview.'
+                          : 'This counsellor is away. You can compose a preview message below.'),
+                    for (final message in widget.messages) _bubble(message),
+                    const SizedBox(height: 4),
+                    _notice(
+                        'Preview only. Messages are not sent or monitored. This is not an emergency service.',
+                        warning: true),
+                  ],
+                )),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 10, 24, 12),
+                  child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                            child: TextField(
+                          controller: _message,
+                          minLines: 1,
+                          maxLines: 4,
+                          textCapitalization: TextCapitalization.sentences,
+                          style: const TextStyle(fontSize: 13, color: _ink),
+                          decoration: InputDecoration(
+                            hintText: 'Type a message...',
+                            hintStyle:
+                                const TextStyle(fontSize: 13, color: _muted),
+                            prefixIcon: const Icon(Icons.chat_bubble_outline,
+                                color: _muted, size: 20),
+                            filled: true,
+                            fillColor: Colors.white,
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 16),
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(28),
+                                borderSide: BorderSide.none),
+                          ),
+                        )),
+                        const SizedBox(width: 12),
+                        IconButton.filled(
+                          tooltip: 'Add preview message',
+                          onPressed: _send,
+                          style: IconButton.styleFrom(
+                              backgroundColor: _blue,
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(54, 54)),
+                          icon: const Icon(Icons.send_outlined, size: 25),
+                        ),
+                      ]),
+                ),
+              ]);
+            }),
           ),
         ),
       ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../app/theme.dart';
 
 class StatusBadge extends StatelessWidget {
@@ -32,6 +33,8 @@ class StatusBadge extends StatelessWidget {
       ),
       child: Text(
         text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: TextStyle(
           color: textColor,
           fontSize: fontSize,

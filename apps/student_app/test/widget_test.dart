@@ -50,7 +50,7 @@ void main() {
     const StudentRegistrationScreen()
   ]) {
     testWidgets(
-        '${screen.runtimeType} supports keyboard and empty form navigation',
+        '${screen.runtimeType} validates an empty form with the keyboard open',
         (tester) async {
       tester.view.physicalSize = const Size(320, 568);
       tester.view.devicePixelRatio = 1;
@@ -69,7 +69,20 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(button);
       await tester.pumpAndSettle();
-      expect(find.byType(StudentDashboardScreen), findsOneWidget);
+      expect(find.byType(StudentDashboardScreen), findsNothing);
+      expect(find.text('Enter a valid university email'), findsOneWidget);
+      if (screen is StudentLoginScreen) {
+        expect(find.text('Enter your password'), findsOneWidget);
+      } else {
+        expect(
+          tester
+              .state<FormFieldState<String>>(find.byType(TextFormField).first)
+              .errorText,
+          'Enter your full name',
+        );
+        expect(find.text('Confirm your password'), findsOneWidget);
+        expect(find.text('Accept the terms to continue.'), findsOneWidget);
+      }
       expect(tester.takeException(), isNull);
     });
   }

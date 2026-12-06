@@ -14,6 +14,19 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
   final _formKey = GlobalKey<FormState>();
   bool _hidePassword = true;
 
+  void _submit() {
+    FocusScope.of(context).unfocus();
+    final isValid = _formKey.currentState?.validate() ?? false;
+    if (!isValid) {
+      return;
+    }
+
+    // Preview navigation until backend authentication is connected.
+    Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+      builder: (context) => const StudentDashboardScreen(),
+    ));
+  }
+
   InputDecoration _decoration(String hint, IconData icon) {
     return InputDecoration(
       hintText: hint,
@@ -180,15 +193,7 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
                             ),
                             SizedBox(
                               child: ElevatedButton(
-                                onPressed: () {
-                                  // Preview navigation until backend authentication is connected.
-                                  Navigator.of(context).pushReplacement(
-                                    MaterialPageRoute<void>(
-                                      builder: (context) =>
-                                          const StudentDashboardScreen(),
-                                    ),
-                                  );
-                                },
+                                onPressed: _submit,
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: const Color(0xFF1469FF),
                                   foregroundColor: Colors.white,

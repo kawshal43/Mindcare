@@ -81,6 +81,15 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
   }
 
   void _submit() {
+    FocusScope.of(context).unfocus();
+    final isValid = _formKey.currentState?.validate() ?? false;
+    setState(() {
+      _showTermsError = !_acceptedTerms;
+    });
+    if (!isValid || !_acceptedTerms) {
+      return;
+    }
+
     // Preview navigation until backend authentication is connected.
     Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
       builder: (context) => const StudentDashboardScreen(),
@@ -187,12 +196,15 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
                                         icon: Icons.lock_outline,
                                         password: true,
                                         textInputAction: TextInputAction.done,
-                                        validator: (value) =>
-                                            value == null || value.isEmpty
-                                                ? 'Confirm your password'
-                                                : value != _password.text
-                                                    ? 'Passwords do not match'
-                                                    : null,
+                                        validator: (value) {
+                                          if (value == null || value.isEmpty) {
+                                            return 'Confirm your password';
+                                          }
+                                          if (value != _password.text) {
+                                            return 'Passwords do not match';
+                                          }
+                                          return null;
+                                        },
                                       ),
                                       Container(
                                         padding: const EdgeInsets.symmetric(

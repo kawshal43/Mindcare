@@ -1,18 +1,19 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/admin_theme.dart';
-import '../../shared/admin_models.dart';
 import '../../shared/mindcare_logo.dart';
 
 /// Admin login screen matching the MindCare "Admin Login • Simple" design.
-/// Uses mock validation until Firebase Authentication is connected.
 class AdminLoginScreen extends StatefulWidget {
   const AdminLoginScreen({
     super.key,
-    required this.onLoginSuccess,
+    required this.signIn,
+    this.sessionError,
   });
 
-  final ValueChanged<String> onLoginSuccess;
+  final Future<void> Function(String email, String password) signIn;
+  final String? sessionError;
 
   @override
   State<AdminLoginScreen> createState() => _AdminLoginScreenState();
@@ -57,6 +58,10 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   }
 
   Future<void> _handleSignIn() async {
+    if (_isSubmitting) {
+      return;
+    }
+
     setState(() {
       _errorMessage = null;
     });
@@ -70,34 +75,48 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       _isSubmitting = true;
     });
 
-    // Short delay to show loading feedback before mock sign-in completes.
-    await Future<void>.delayed(const Duration(milliseconds: 250));
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    _passwordController.clear();
+
+    String? errorMessage;
+    try {
+      await widget.signIn(email, password);
+    } on FirebaseAuthException catch (error) {
+      errorMessage = _signInError(error.code);
+    } catch (_) {
+      errorMessage = 'Could not sign in. Please try again.';
+    }
+
     if (!mounted) {
       return;
     }
 
-    final email = _emailController.text.trim();
-    final password = _passwordController.text;
-    // Clear the password immediately; raw passwords must never stay in state.
-    _passwordController.clear();
-
-    // Synthetic mock credential check for TC03 demo; replace with Firebase Auth.
-    final isValidDemoCredentials =
-        email.toLowerCase() == AdminMockData.demoAdminEmail &&
-            password == AdminMockData.demoAdminPassword;
-
     setState(() {
       _isSubmitting = false;
-      if (!isValidDemoCredentials) {
-        _errorMessage = 'Incorrect email or password. Please try again.';
-      }
+      _errorMessage = errorMessage;
     });
+  }
 
-    if (!isValidDemoCredentials) {
-      return;
+  String _signInError(String code) {
+    switch (code) {
+      case 'invalid-credential':
+      case 'invalid-login-credentials':
+      case 'invalid-email':
+      case 'user-not-found':
+      case 'wrong-password':
+        return 'Incorrect email or password. Please try again.';
+      case 'admin-access-required':
+        return 'This account does not have administrator access.';
+      case 'user-disabled':
+        return 'This account has been disabled.';
+      case 'network-request-failed':
+        return 'Check your internet connection and try again.';
+      case 'too-many-requests':
+        return 'Too many sign-in attempts. Please try again later.';
+      default:
+        return 'Could not sign in. Please try again.';
     }
-
-    widget.onLoginSuccess(email);
   }
 
   @override
@@ -227,6 +246,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   }
 
   Widget _buildLoginCard() {
+    final errorMessage = _errorMessage ?? widget.sessionError;
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 420),
       child: Container(
@@ -278,7 +298,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 ),
               ),
               const SizedBox(height: 28),
-              if (_errorMessage != null) ...[
+              if (errorMessage != null) ...[
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
@@ -287,7 +307,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                     border: Border.all(color: const Color(0xFFFECACA)),
                   ),
                   child: Text(
-                    _errorMessage!,
+                    errorMessage,
                     style: const TextStyle(
                       fontSize: 13,
                       color: AdminTheme.statusDisabled,
@@ -311,7 +331,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 textInputAction: TextInputAction.next,
                 validator: _validateEmail,
                 decoration: const InputDecoration(
-                  hintText: 'admin@mindcare.edu',
+                  hintText: 'you@example.com',
                 ),
               ),
               const SizedBox(height: 20),
@@ -376,15 +396,6 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
               const SizedBox(height: 18),
               const Text(
                 'Administrator access only • No public sign-up',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: AdminTheme.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Demo account: ${AdminMockData.demoAdminEmail} / ${AdminMockData.demoAdminPassword}',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 11,

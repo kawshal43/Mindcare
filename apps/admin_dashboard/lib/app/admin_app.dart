@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../features/auth/admin_auth.dart';
 import '../features/auth/admin_login_screen.dart';
 import '../features/counsellors/add_counsellor_screen.dart';
 import '../features/dashboard/admin_dashboard_screen.dart';
@@ -12,7 +13,9 @@ import 'admin_theme.dart';
 
 /// Root widget for the MindCare administrator web dashboard.
 class MindCareAdminApp extends StatelessWidget {
-  const MindCareAdminApp({super.key});
+  const MindCareAdminApp({super.key, required this.auth});
+
+  final AdminAuth auth;
 
   @override
   Widget build(BuildContext context) {
@@ -20,14 +23,42 @@ class MindCareAdminApp extends StatelessWidget {
       title: 'MindCare Admin',
       debugShowCheckedModeBanner: false,
       theme: AdminTheme.buildTheme(),
-      home: const _AdminRootFlow(),
+      home: StreamBuilder<String?>(
+        stream: auth.adminEmailChanges,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Scaffold(
+              body: Center(child: CircularProgressIndicator()),
+            );
+          }
+
+          final email = snapshot.data;
+          if (email != null) {
+            return _AdminRootFlow(
+              key: ValueKey(email),
+              email: email,
+              signOut: auth.signOut,
+            );
+          }
+
+          return AdminLoginScreen(
+            signIn: auth.signIn,
+            sessionError: snapshot.hasError
+                ? 'Could not verify your session. Please sign in again.'
+                : null,
+          );
+        },
+      ),
     );
   }
 }
 
-/// Manages sign-in state, current navigation section, and mock admin data.
+/// Manages the current navigation section and mock data for a signed-in admin.
 class _AdminRootFlow extends StatefulWidget {
-  const _AdminRootFlow();
+  const _AdminRootFlow({super.key, required this.email, required this.signOut});
+
+  final String email;
+  final Future<void> Function() signOut;
 
   @override
   State<_AdminRootFlow> createState() => _AdminRootFlowState();
@@ -35,9 +66,8 @@ class _AdminRootFlow extends StatefulWidget {
 
 class _AdminRootFlowState extends State<_AdminRootFlow> {
   String _adminName = AdminMockData.defaultAdminName;
-  String _adminEmail = AdminMockData.demoAdminEmail;
+  late String _adminEmail;
 
-  bool _isSignedIn = false;
   AdminSection _currentSection = AdminSection.dashboard;
   String _userSearchFilter = '';
 
@@ -50,18 +80,10 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
   @override
   void initState() {
     super.initState();
+    _adminEmail = widget.email;
     _users = List<AdminUser>.from(AdminMockData.initialUsers());
     _resources = List<SupportResource>.from(AdminMockData.initialResources());
     _activities = List<ActivityItem>.from(AdminMockData.initialActivities());
-  }
-
-  void _handleLoginSuccess(String email) {
-    setState(() {
-      _isSignedIn = true;
-      _adminEmail = email;
-      _currentSection = AdminSection.dashboard;
-      _userSearchFilter = '';
-    });
   }
 
   void _handleUpdateProfile({
@@ -86,12 +108,17 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
     );
   }
 
-  void _handleLogout() {
-    setState(() {
-      _isSignedIn = false;
-      _currentSection = AdminSection.dashboard;
-      _userSearchFilter = '';
-    });
+  Future<void> _handleLogout() async {
+    try {
+      await widget.signOut();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('Could not sign out. Please try again.')),
+        );
+      }
+    }
   }
 
   void _openSection(AdminSection section, {String searchQuery = ''}) {
@@ -321,10 +348,6 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_isSignedIn) {
-      return AdminLoginScreen(onLoginSuccess: _handleLoginSuccess);
-    }
-
     final showActivityPanel = _currentSection == AdminSection.dashboard;
 
     return AdminShell(

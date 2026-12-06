@@ -1,36 +1,53 @@
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mindcare_admin/app/admin_app.dart';
+import 'package:mindcare_admin/features/auth/admin_auth.dart';
 
 void main() {
-  Future<void> signInAsAdmin(WidgetTester tester) async {
+  Future<_TestFirebaseAuth> pumpAdminApp(
+    WidgetTester tester, {
+    User? restoredUser,
+  }) async {
     tester.view.physicalSize = const Size(1440, 960);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const MindCareAdminApp());
+    final firebaseAuth = _TestFirebaseAuth(restoredUser);
+    addTearDown(firebaseAuth.close);
+    await tester.pumpWidget(MindCareAdminApp(auth: AdminAuth(firebaseAuth)));
+    await tester.pumpAndSettle();
+    return firebaseAuth;
+  }
 
+  Future<void> submitLogin(
+    WidgetTester tester,
+    String email,
+    String password,
+  ) async {
     await tester.enterText(
       find.byType(TextFormField).at(0),
-      'admin@mindcare.edu',
+      email,
     );
     await tester.enterText(
       find.byType(TextFormField).at(1),
-      'admin123',
+      password,
     );
     await tester.tap(find.text('Sign In'));
     await tester.pumpAndSettle();
   }
 
+  Future<void> signInAsAdmin(WidgetTester tester) async {
+    await pumpAdminApp(tester);
+    await submitLogin(tester, _testAdminEmail, _testPassword);
+  }
+
   testWidgets('shows Admin Login screen and validates empty fields',
       (tester) async {
-    tester.view.physicalSize = const Size(1440, 960);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    await tester.pumpWidget(const MindCareAdminApp());
+    await pumpAdminApp(tester);
 
     expect(find.text('Admin Login'), findsOneWidget);
     expect(find.text('Sign In'), findsOneWidget);
@@ -43,12 +60,7 @@ void main() {
   });
 
   testWidgets('shows and hides the entered admin password', (tester) async {
-    tester.view.physicalSize = const Size(1440, 960);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    await tester.pumpWidget(const MindCareAdminApp());
+    await pumpAdminApp(tester);
 
     const password = 'example-password';
     final passwordField = find.byType(TextFormField).at(1);
@@ -84,6 +96,42 @@ void main() {
     expect(find.text('Total Counsellors'), findsOneWidget);
     expect(find.text('Recently created counsellors'), findsOneWidget);
     expect(find.text('Recent activity'), findsOneWidget);
+  });
+
+  testWidgets('restores an admin session and signs out from Firebase',
+      (tester) async {
+    final firebaseAuth = await pumpAdminApp(
+      tester,
+      restoredUser: _TestUser(_testAdminEmail, isAdmin: true),
+    );
+
+    expect(find.text('Total Students'), findsOneWidget);
+    await tester.tap(find.text('Logout'));
+    await tester.pumpAndSettle();
+
+    expect(firebaseAuth.currentUser, isNull);
+    expect(find.text('Admin Login'), findsOneWidget);
+  });
+
+  testWidgets('rejects a Firebase account without the admin claim',
+      (tester) async {
+    final firebaseAuth = await pumpAdminApp(tester);
+    await submitLogin(tester, _testStudentEmail, _testPassword);
+
+    expect(firebaseAuth.currentUser, isNull);
+    expect(find.text('Total Students'), findsNothing);
+    expect(
+      find.text('This account does not have administrator access.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('keeps a restored non-admin session on the login screen',
+      (tester) async {
+    await pumpAdminApp(tester, restoredUser: _TestUser(_testStudentEmail));
+
+    expect(find.text('Admin Login'), findsOneWidget);
+    expect(find.text('Total Students'), findsNothing);
   });
 
   testWidgets('allows searching users and toggling account status',
@@ -201,23 +249,8 @@ void main() {
 
   testWidgets('shows error message for incorrect login credentials',
       (tester) async {
-    tester.view.physicalSize = const Size(1440, 960);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    await tester.pumpWidget(const MindCareAdminApp());
-
-    await tester.enterText(
-      find.byType(TextFormField).at(0),
-      'admin@mindcare.edu',
-    );
-    await tester.enterText(
-      find.byType(TextFormField).at(1),
-      'wrongpass',
-    );
-    await tester.tap(find.text('Sign In'));
-    await tester.pumpAndSettle();
+    await pumpAdminApp(tester);
+    await submitLogin(tester, _testAdminEmail, 'wrongpass');
 
     expect(
       find.text('Incorrect email or password. Please try again.'),
@@ -249,4 +282,77 @@ void main() {
 
     expect(find.text('Kavindya Piyasena'), findsNWidgets(2));
   });
+}
+
+const _testAdminEmail = 'admin@example.com';
+const _testStudentEmail = 'student@example.com';
+const _testPassword = 'test-password';
+
+class _TestFirebaseAuth extends Fake implements FirebaseAuth {
+  _TestFirebaseAuth(this.currentUser);
+
+  final _changes = StreamController<User?>.broadcast();
+
+  @override
+  User? currentUser;
+
+  @override
+  Stream<User?> idTokenChanges() async* {
+    yield currentUser;
+    yield* _changes.stream;
+  }
+
+  @override
+  Future<UserCredential> signInWithEmailAndPassword({
+    required String email,
+    required String password,
+  }) async {
+    if (password != _testPassword ||
+        (email != _testAdminEmail && email != _testStudentEmail)) {
+      throw FirebaseAuthException(code: 'invalid-credential');
+    }
+
+    final user = _TestUser(email, isAdmin: email == _testAdminEmail);
+    currentUser = user;
+    _changes.add(user);
+    return _TestCredential(user);
+  }
+
+  @override
+  Future<void> signOut() async {
+    currentUser = null;
+    _changes.add(null);
+  }
+
+  Future<void> close() => _changes.close();
+}
+
+class _TestUser extends Fake implements User {
+  _TestUser(this.email, {this.isAdmin = false});
+
+  @override
+  final String email;
+  final bool isAdmin;
+
+  @override
+  String get uid => email;
+
+  @override
+  Future<IdTokenResult> getIdTokenResult([bool forceRefresh = false]) async {
+    return _TestToken(isAdmin ? {'admin': true} : {});
+  }
+}
+
+class _TestCredential extends Fake implements UserCredential {
+  _TestCredential(this.user);
+
+  @override
+  final User user;
+}
+
+class _TestToken extends Fake implements IdTokenResult {
+  _TestToken(this.claims);
+
+  @override
+  final Map<String, dynamic> claims;
 }

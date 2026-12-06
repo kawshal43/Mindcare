@@ -351,8 +351,15 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
               ),
               const SizedBox(height: 28),
               SizedBox(
-                height: 48,
+                height: 44,
                 child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF3369FA),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 10,
+                    ),
+                  ),
                   onPressed: _isSubmitting ? null : _handleSignIn,
                   child: _isSubmitting
                       ? const SizedBox(

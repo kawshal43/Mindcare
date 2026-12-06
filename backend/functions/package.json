@@ -1,0 +1,14 @@
+{
+  "name": "mindcare-backend",
+  "version": "0.1.0",
+  "private": true,
+  "main": "src/index.js",
+  "engines": { "node": "22" },
+  "scripts": {
+    "test": "node --test --test-force-exit test/create_counsellor.test.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.10.0",
+    "firebase-functions": "^7.0.0"
+  }
+}

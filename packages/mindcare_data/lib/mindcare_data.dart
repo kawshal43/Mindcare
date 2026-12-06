@@ -4,3 +4,6 @@
 /// synthetic development mock implementations (`src/mock/`), data models,
 /// mappers, data sources, and service wrappers.
 library;
+
+export 'src/firebase/firebase_connection.dart';
+export 'src/firebase/mindcare_auth.dart';

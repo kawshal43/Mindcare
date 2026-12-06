@@ -3,4 +3,5 @@ analyzer:
     - "**/build/**"
     - "**/.dart_tool/**"
     - "backend/functions/node_modules/**"
+    - "backend/firebase/node_modules/**"
     - "backend/functions/lib/**"

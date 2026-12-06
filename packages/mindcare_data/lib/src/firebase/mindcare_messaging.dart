@@ -277,10 +277,13 @@ class MindCareMessaging {
     }
   }
 
+  String createSessionRequestId() => _firestore.collection('sessionRequests').doc().id;
+
   Future<String> requestSession(String conversationId, DateTime start,
-      {String topic = ''}) async {
+      {required String requestId, String topic = ''}) async {
     final result = await _call('requestSession', {
       'conversationId': conversationId,
+      'requestId': requestId,
       'requestedStart': start.toUtc().toIso8601String(),
       'topic': topic.trim()
     });
@@ -296,7 +299,6 @@ class MindCareMessaging {
         .collection('sessionRequests')
         .where('${role}Id', isEqualTo: uid)
         .orderBy('requestedStart')
-        .limit(100)
         .snapshots()
         .map((snapshot) {
       final sessions = <SessionBooking>[];

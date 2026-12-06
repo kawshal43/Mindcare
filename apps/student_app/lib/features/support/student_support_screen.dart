@@ -3,6 +3,7 @@ import 'package:mindcare_core/mindcare_core.dart';
 import 'package:mindcare_data/mindcare_data.dart';
 
 import '../resources/student_resources_screen.dart';
+import '../sessions/student_sessions_screen.dart';
 import 'student_counsellor_chat_screen.dart';
 
 class StudentSupportScreen extends StatefulWidget {
@@ -25,6 +26,7 @@ class _StudentSupportScreenState extends State<StudentSupportScreen> {
   String _query = '';
   String? _selectedConversationId;
   String _selectedCounsellorName = '';
+  String? _selectedCounsellorId;
   String? _openingCounsellorId;
   String? _openError;
   Stream<List<CounsellorProfile>>? _counsellors;
@@ -44,6 +46,7 @@ class _StudentSupportScreenState extends State<StudentSupportScreen> {
       _query = '';
       _selectedConversationId = null;
       _selectedCounsellorName = '';
+      _selectedCounsellorId = null;
       _openingCounsellorId = null;
       _openError = null;
       _connect();
@@ -78,6 +81,7 @@ class _StudentSupportScreenState extends State<StudentSupportScreen> {
         setState(() {
           _selectedConversationId = conversationId;
           _selectedCounsellorName = counsellor.displayName;
+          _selectedCounsellorId = counsellor.uid;
         });
       }
     } catch (error) {
@@ -116,10 +120,11 @@ class _StudentSupportScreenState extends State<StudentSupportScreen> {
                   break;
                 }
               }
-              bool? isOnDuty;
+              CounsellorProfile? directoryProfile;
               for (final counsellor in counsellors) {
-                if (counsellor.uid == selected?.counsellorId) {
-                  isOnDuty = counsellor.isOnDuty;
+                if (counsellor.uid ==
+                    (selected?.counsellorId ?? _selectedCounsellorId)) {
+                  directoryProfile = counsellor;
                   break;
                 }
               }
@@ -131,7 +136,9 @@ class _StudentSupportScreenState extends State<StudentSupportScreen> {
                 counsellorName:
                     selected?.counsellorName ?? _selectedCounsellorName,
                 studentAlias: selected?.studentAlias,
-                isOnDuty: isOnDuty,
+                isOnDuty: directoryProfile?.isOnDuty,
+                workingStartMinutes: directoryProfile?.workingStartMinutes,
+                workingEndMinutes: directoryProfile?.workingEndMinutes,
                 active: widget.active,
                 onBack: () => setState(() => _selectedConversationId = null),
               );
@@ -170,6 +177,21 @@ class _StudentSupportScreenState extends State<StudentSupportScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
             children: [
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: !hasConnection
+                      ? null
+                      : () =>
+                          Navigator.of(context).push(MaterialPageRoute<void>(
+                            builder: (context) => StudentSessionsScreen(
+                                messaging: widget.messaging!,
+                                studentId: widget.profile!.uid),
+                          )),
+                  icon: const Icon(Icons.calendar_month_outlined),
+                  label: const Text('Your sessions'),
+                ),
+              ),
               const Text('FIND SUPPORT',
                   style: TextStyle(
                       fontSize: 10,
@@ -262,6 +284,7 @@ class _StudentSupportScreenState extends State<StudentSupportScreen> {
                         onTap: () => setState(() {
                           _selectedConversationId = conversation.id;
                           _selectedCounsellorName = conversation.counsellorName;
+                          _selectedCounsellorId = conversation.counsellorId;
                         }),
                       ),
                     ),

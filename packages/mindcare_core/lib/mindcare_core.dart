@@ -7,3 +7,4 @@ library;
 export 'src/entities/user_profile.dart';
 export 'src/entities/messaging.dart';
 export 'src/entities/sessions.dart';
+export 'src/utils/campus_time.dart';

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:mindcare_core/mindcare_core.dart';
 import 'package:mindcare_data/mindcare_data.dart';
 
+import '../sessions/student_sessions_screen.dart';
+
 class StudentCounsellorChatScreen extends StatefulWidget {
   const StudentCounsellorChatScreen({
     super.key,
@@ -12,6 +14,8 @@ class StudentCounsellorChatScreen extends StatefulWidget {
     required this.onBack,
     this.studentAlias,
     this.isOnDuty,
+    this.workingStartMinutes,
+    this.workingEndMinutes,
     this.active = true,
   });
 
@@ -21,6 +25,8 @@ class StudentCounsellorChatScreen extends StatefulWidget {
   final String counsellorName;
   final String? studentAlias;
   final bool? isOnDuty;
+  final int? workingStartMinutes;
+  final int? workingEndMinutes;
   final bool active;
   final VoidCallback onBack;
 
@@ -491,13 +497,36 @@ class _StudentCounsellorChatScreenState
                         child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: TextButton.icon(
+                              Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                spacing: 12,
+                                children: [
+                                  TextButton.icon(
                                       onPressed: widget.onBack,
                                       icon: const Icon(Icons.arrow_back,
                                           size: 20),
-                                      label: const Text('Back'))),
+                                      label: const Text('Back')),
+                                  TextButton.icon(
+                                    onPressed: () => Navigator.of(context)
+                                        .push(MaterialPageRoute<void>(
+                                      builder: (context) =>
+                                          StudentSessionsScreen(
+                                        messaging: widget.messaging,
+                                        studentId: widget.studentId,
+                                        conversationId: widget.conversationId,
+                                        counsellorName: widget.counsellorName,
+                                        workingStartMinutes:
+                                            widget.workingStartMinutes,
+                                        workingEndMinutes:
+                                            widget.workingEndMinutes,
+                                      ),
+                                    )),
+                                    icon: const Icon(
+                                        Icons.calendar_month_outlined),
+                                    label: const Text('Sessions'),
+                                  ),
+                                ],
+                              ),
                               Container(
                                 padding: const EdgeInsets.all(16),
                                 decoration: BoxDecoration(

@@ -5,6 +5,7 @@ class AppColors {
   static const Color background = Color(0xFFF1F0EC);
   static const Color surface = Color(0xFFFFFFFF);
   static const Color primaryBlue = Color(0xFF1067FF);
+  static const Color buttonBlue = Color(0xFF3670E8);
   static const Color softBlue = Color(0xFFEAF1FF);
   static const Color orange = Color(0xFFFCAC52);
   static const Color pink = Color(0xFFFF5F94);

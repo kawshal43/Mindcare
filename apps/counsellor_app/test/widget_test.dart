@@ -2,9 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mindcare_counsellor/app/app.dart';
 
+import 'test_auth.dart';
+
 void main() {
   Future<void> signInWithMockCredentials(WidgetTester tester) async {
-    await tester.pumpWidget(const MindCareCounsellorApp());
+    final auth = TestMindCareAuth();
+    addTearDown(auth.close);
+    await tester.pumpWidget(MindCareCounsellorApp(auth: auth));
+    await tester.pumpAndSettle();
 
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.at(0), 'counsellor@university.ac.lk');
@@ -15,7 +20,10 @@ void main() {
   }
 
   testWidgets('validates empty login form before signing in', (tester) async {
-    await tester.pumpWidget(const MindCareCounsellorApp());
+    final auth = TestMindCareAuth();
+    addTearDown(auth.close);
+    await tester.pumpWidget(MindCareCounsellorApp(auth: auth));
+    await tester.pumpAndSettle();
 
     expect(find.text('Welcome back'), findsOneWidget);
 
@@ -25,6 +33,7 @@ void main() {
 
     expect(find.text('Please enter your university email.'), findsOneWidget);
     expect(find.text('Please enter your password.'), findsOneWidget);
+    expect(auth.signInCalls, 0);
   });
 
   testWidgets('signs in and navigates between main counsellor screens', (

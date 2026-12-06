@@ -1,7 +1,85 @@
 import 'package:flutter/material.dart';
+import 'package:mindcare_data/mindcare_data.dart';
 
 import 'app/app.dart';
+import 'app/theme.dart';
 
 void main() {
-  runApp(const MindCareCounsellorApp());
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const CounsellorStartup());
+}
+
+Future<MindCareAuth> _connect() async {
+  await FirebaseConnection.initialize();
+  return MindCareAuth();
+}
+
+class CounsellorStartup extends StatefulWidget {
+  const CounsellorStartup({super.key, this.connect});
+
+  final Future<MindCareAuth> Function()? connect;
+
+  @override
+  State<CounsellorStartup> createState() => _CounsellorStartupState();
+}
+
+class _CounsellorStartupState extends State<CounsellorStartup> {
+  late Future<MindCareAuth> _connection;
+
+  @override
+  void initState() {
+    super.initState();
+    _connection = (widget.connect ?? _connect)();
+  }
+
+  void _retry() {
+    setState(() {
+      _connection = (widget.connect ?? _connect)();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<MindCareAuth>(
+      future: _connection,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.done &&
+            !snapshot.hasError &&
+            snapshot.data != null) {
+          return MindCareCounsellorApp(auth: snapshot.data!);
+        }
+        return MaterialApp(
+          title: 'MindCare Counsellor',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: SafeArea(
+              child: Center(
+                child: snapshot.connectionState == ConnectionState.done &&
+                        snapshot.hasError
+                    ? Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text(
+                              'MindCare could not start. Please try again.',
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 20),
+                            ElevatedButton(
+                              onPressed: _retry,
+                              child: const Text('Retry'),
+                            ),
+                          ],
+                        ),
+                      )
+                    : const CircularProgressIndicator(),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
 }

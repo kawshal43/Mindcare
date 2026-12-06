@@ -7,7 +7,7 @@ import '../../../shared/widgets/page_header.dart';
 import '../../../shared/widgets/pill_button.dart';
 import '../../../shared/widgets/status_badge.dart';
 
-class AvailabilityScreen extends StatelessWidget {
+class AvailabilityScreen extends StatefulWidget {
   const AvailabilityScreen({
     super.key,
     required this.isOnDuty,
@@ -19,7 +19,39 @@ class AvailabilityScreen extends StatelessWidget {
   final bool isOnDuty;
   final VoidCallback onToggleDuty;
   final VoidCallback onManageSchedule;
-  final VoidCallback onSignOut;
+  final Future<void> Function() onSignOut;
+
+  @override
+  State<AvailabilityScreen> createState() => _AvailabilityScreenState();
+}
+
+class _AvailabilityScreenState extends State<AvailabilityScreen> {
+  bool _isSigningOut = false;
+
+  Future<void> _signOut() async {
+    if (_isSigningOut) {
+      return;
+    }
+    setState(() {
+      _isSigningOut = true;
+    });
+    try {
+      await widget.onSignOut();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('Could not sign out. Please try again.')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSigningOut = false;
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +60,7 @@ class AvailabilityScreen extends StatelessWidget {
     String statusSubtitle = 'Students can request a time slot.';
     String pillText = 'ON DUTY';
 
-    if (!isOnDuty) {
+    if (!widget.isOnDuty) {
       statusCardColor = AppColors.softBlue;
       statusTitle = 'Currently unavailable';
       statusSubtitle = 'New session requests are paused.';
@@ -133,7 +165,7 @@ class AvailabilityScreen extends StatelessWidget {
                       color: AppColors.surface,
                       borderRadius: BorderRadius.circular(999),
                       child: InkWell(
-                        onTap: onToggleDuty,
+                        onTap: widget.onToggleDuty,
                         borderRadius: BorderRadius.circular(999),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
@@ -246,15 +278,15 @@ class AvailabilityScreen extends StatelessWidget {
           PillButton(
             text: 'Manage schedule',
             height: 52,
-            onPressed: onManageSchedule,
+            onPressed: widget.onManageSchedule,
           ),
           const SizedBox(height: 12),
           PillButton(
-            text: 'Sign out',
+            text: _isSigningOut ? 'Signing out...' : 'Sign out',
             backgroundColor: AppColors.surface,
             textColor: AppColors.primaryBlue,
             height: 50,
-            onPressed: onSignOut,
+            onPressed: _isSigningOut ? null : _signOut,
           ),
         ],
       ),

@@ -9,9 +9,9 @@ import '../../../shared/widgets/responsive_page.dart';
 import '../../../shared/widgets/status_badge.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, required this.onSignInSuccess});
+  const LoginScreen({super.key, required this.signIn});
 
-  final VoidCallback onSignInSuccess;
+  final Future<void> Function(String email, String password) signIn;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -23,6 +23,8 @@ class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController _passwordController = TextEditingController();
 
   bool _hidePassword = true;
+  bool _isSigningIn = false;
+  String? _signInError;
 
   @override
   void dispose() {
@@ -53,14 +55,44 @@ class _LoginScreenState extends State<LoginScreen> {
     return null;
   }
 
-  void _handleSignIn() {
+  Future<void> _handleSignIn() async {
+    if (_isSigningIn) {
+      return;
+    }
+    FocusScope.of(context).unfocus();
     final isValid = _formKey.currentState?.validate() ?? false;
     if (!isValid) {
       return;
     }
 
-    // Mock login until Firebase Auth is added. Do not print user credentials.
-    widget.onSignInSuccess();
+    setState(() {
+      _isSigningIn = true;
+      _signInError = null;
+    });
+    try {
+      await widget.signIn(
+        _emailController.text.trim(),
+        _passwordController.text,
+      );
+    } on StateError catch (error) {
+      if (mounted) {
+        setState(() {
+          _signInError = error.message.toString();
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _signInError = 'Could not sign in. Check your details and try again.';
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSigningIn = false;
+        });
+      }
+    }
   }
 
   void _togglePasswordVisibility() {
@@ -143,6 +175,7 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 10),
             TextFormField(
               controller: _emailController,
+              enabled: !_isSigningIn,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
               autocorrect: false,
@@ -165,6 +198,7 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 10),
             TextFormField(
               controller: _passwordController,
+              enabled: !_isSigningIn,
               obscureText: _hidePassword,
               textInputAction: TextInputAction.done,
               onFieldSubmitted: (_) => _handleSignIn(),
@@ -173,14 +207,25 @@ class _LoginScreenState extends State<LoginScreen> {
                 hintText: '••••••••',
                 prefixIcon: const Icon(Icons.lock_outline),
                 suffixIcon: IconButton(
-                  onPressed: _togglePasswordVisibility,
+                  onPressed: _isSigningIn ? null : _togglePasswordVisibility,
                   tooltip: toggleTooltip,
                   icon: Icon(toggleIcon, color: AppColors.textMuted),
                 ),
               ),
             ),
             const SizedBox(height: 28),
-            PillButton(text: 'Sign in', height: 54, onPressed: _handleSignIn),
+            if (_signInError != null) ...[
+              Text(
+                _signInError!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              const SizedBox(height: 16),
+            ],
+            PillButton(
+              text: _isSigningIn ? 'Signing in...' : 'Sign in',
+              height: 54,
+              onPressed: _isSigningIn ? null : _handleSignIn,
+            ),
           ],
         ),
       ),

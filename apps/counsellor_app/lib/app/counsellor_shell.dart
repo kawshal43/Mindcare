@@ -26,7 +26,7 @@ class CounsellorShell extends StatefulWidget {
     required this.onSignOut,
   });
 
-  final VoidCallback onSignOut;
+  final Future<void> Function() onSignOut;
 
   @override
   State<CounsellorShell> createState() => _CounsellorShellState();

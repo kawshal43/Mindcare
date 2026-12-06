@@ -121,9 +121,6 @@ class AdminMockData {
   // start at the values shown in the MindCare Figma design and still update
   // when counsellors or resources are added, edited, or deleted.
   static const String defaultAdminName = 'Alex Perera';
-  static const String demoAdminEmail = 'admin@mindcare.edu';
-  // Synthetic mock password for frontend TC03 demo only; replace with Firebase Auth.
-  static const String demoAdminPassword = 'admin123';
 
   static const int extraStudentCount = 1246;
   static const int extraActiveStudentCount = 1236;

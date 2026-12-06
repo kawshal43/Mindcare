@@ -12,12 +12,16 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
   mindcare_core:
     path: ../../packages/mindcare_core
   mindcare_ui:
     path: ../../packages/mindcare_ui
   mindcare_data:
     path: ../../packages/mindcare_data
+  firebase_core: ^5.2.0
+  firebase_auth: ^7.1.0
 
 dev_dependencies:
   flutter_test:

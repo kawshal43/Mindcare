@@ -25,7 +25,7 @@ void main() {
         ),
       ));
 
-      final contactButton = find.text('Emergency contact guidance');
+      final contactButton = find.text('Get Call');
       await tester.ensureVisible(contactButton);
       await tester.pumpAndSettle();
       await tester.tap(contactButton);
@@ -53,7 +53,7 @@ void main() {
       ),
     ));
 
-    await tester.tap(find.text('Emergency contact guidance'));
+    await tester.tap(find.text('Get Call'));
     await tester.pumpAndSettle();
 
     expect(find.byType(AlertDialog), findsOneWidget);

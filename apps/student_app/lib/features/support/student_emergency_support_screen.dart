@@ -193,9 +193,6 @@ class StudentEmergencySupportScreen extends StatelessWidget {
                         color: Color(0xFF14223B),
                         fontSize: 24,
                         fontWeight: FontWeight.w700)),
-                const SizedBox(height: 4),
-                const Text('Support when you need it most.',
-                    style: TextStyle(color: Color(0xFF7C8798), fontSize: 12)),
                 const SizedBox(height: 24),
                 Container(
                   padding: const EdgeInsets.all(16),
@@ -231,7 +228,7 @@ class StudentEmergencySupportScreen extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 16, vertical: 16),
                         ),
-                        child: const Text('Emergency contact guidance',
+                        child: const Text('Get Call',
                             textAlign: TextAlign.center,
                             style: TextStyle(color: Colors.white)),
                       ),

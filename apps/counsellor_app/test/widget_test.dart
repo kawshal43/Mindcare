@@ -3,12 +3,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mindcare_counsellor/app/app.dart';
 
 import 'test_auth.dart';
+import 'test_messaging.dart';
 
 void main() {
   Future<void> signInWithMockCredentials(WidgetTester tester) async {
     final auth = TestMindCareAuth();
+    final messaging = TestMindCareMessaging()
+      ..conversations = [
+        testConversation(),
+        testConversation(id: 'conversation-b08', studentAlias: 'Student B08'),
+      ];
     addTearDown(auth.close);
-    await tester.pumpWidget(MindCareCounsellorApp(auth: auth));
+    addTearDown(messaging.close);
+    await tester
+        .pumpWidget(MindCareCounsellorApp(auth: auth, messaging: messaging));
     await tester.pumpAndSettle();
 
     final fields = find.byType(TextFormField);
@@ -41,7 +49,7 @@ void main() {
   ) async {
     await signInWithMockCredentials(tester);
 
-    expect(find.text('Good morning, Amali'), findsOneWidget);
+    expect(find.text('Hello, Test Counsellor'), findsOneWidget);
 
     // Open Session requests from Quick actions and switch filter chip.
     await tester.ensureVisible(find.text('Session requests'));
@@ -108,7 +116,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('I am here to listen.'), findsOneWidget);
 
-    await tester.tap(find.text('Open session notes'));
+    await tester.tap(find.text('Open session notes preview'));
     await tester.pumpAndSettle();
     expect(find.text('Session notes'), findsOneWidget);
     expect(find.text('CONFIDENTIAL'), findsOneWidget);

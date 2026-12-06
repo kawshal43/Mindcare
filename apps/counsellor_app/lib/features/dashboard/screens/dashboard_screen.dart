@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../../app/theme.dart';
 import '../../../shared/mock_data.dart';
+import '../../../shared/widgets/notice_banner.dart';
 import '../../../shared/widgets/page_header.dart';
 import '../../../shared/widgets/responsive_page.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({
     super.key,
+    required this.displayName,
     required this.unreadChatsCount,
     required this.onOpenRequests,
     required this.onOpenSchedule,
@@ -16,7 +18,8 @@ class DashboardScreen extends StatelessWidget {
     required this.onOpenAvailability,
   });
 
-  final int unreadChatsCount;
+  final String displayName;
+  final int? unreadChatsCount;
   final VoidCallback onOpenRequests;
   final VoidCallback onOpenSchedule;
   final VoidCallback onOpenMessages;
@@ -41,12 +44,18 @@ class DashboardScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const PageHeader(
+          PageHeader(
             label: 'COUNSELLOR HOME',
-            title: 'Good morning, ${MockCounsellorData.greetingName}',
+            title: 'Hello, $displayName',
             subtitle: 'A calm, organised space for support.',
           ),
           const SizedBox(height: 24),
+          const NoticeBanner(
+            title: 'Session preview',
+            subtitle:
+                'Requests, calendar, availability and notes still use sample data.',
+          ),
+          const SizedBox(height: 16),
           const Text(
             "Today's overview",
             style: TextStyle(
@@ -86,7 +95,9 @@ class DashboardScreen extends StatelessWidget {
                 SizedBox(width: statGap),
                 Expanded(
                   child: _OverviewStatCard(
-                    count: _twoDigits(unreadChatsCount),
+                    count: unreadChatsCount == null
+                        ? '--'
+                        : _twoDigits(unreadChatsCount!),
                     label: 'Unread chats',
                     backgroundColor: AppColors.orange,
                     textColor: AppColors.textDark,

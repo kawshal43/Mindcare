@@ -15,9 +15,10 @@ Future<MindCareAuth> _connect() async {
 }
 
 class CounsellorStartup extends StatefulWidget {
-  const CounsellorStartup({super.key, this.connect});
+  const CounsellorStartup({super.key, this.connect, this.messaging});
 
   final Future<MindCareAuth> Function()? connect;
+  final MindCareMessaging? messaging;
 
   @override
   State<CounsellorStartup> createState() => _CounsellorStartupState();
@@ -25,16 +26,26 @@ class CounsellorStartup extends StatefulWidget {
 
 class _CounsellorStartupState extends State<CounsellorStartup> {
   late Future<MindCareAuth> _connection;
+  MindCareMessaging? _messaging;
+
+  Future<MindCareAuth> _initialize() async {
+    final auth = await (widget.connect ?? _connect)();
+    _messaging = widget.messaging;
+    if (widget.connect == null && _messaging == null) {
+      _messaging = MindCareMessaging();
+    }
+    return auth;
+  }
 
   @override
   void initState() {
     super.initState();
-    _connection = (widget.connect ?? _connect)();
+    _connection = _initialize();
   }
 
   void _retry() {
     setState(() {
-      _connection = (widget.connect ?? _connect)();
+      _connection = _initialize();
     });
   }
 
@@ -46,7 +57,8 @@ class _CounsellorStartupState extends State<CounsellorStartup> {
         if (snapshot.connectionState == ConnectionState.done &&
             !snapshot.hasError &&
             snapshot.data != null) {
-          return MindCareCounsellorApp(auth: snapshot.data!);
+          return MindCareCounsellorApp(
+              auth: snapshot.data!, messaging: _messaging);
         }
         return MaterialApp(
           title: 'MindCare Counsellor',

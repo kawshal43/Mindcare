@@ -92,6 +92,12 @@ class TestMindCareAuth extends Fake implements MindCareAuth {
     _profiles.add(value);
   }
 
+  void changeAccount(String uid, UserProfile value) {
+    currentUid = uid;
+    profile = value;
+    _userIds.add(uid);
+  }
+
   void sendProfileError() {
     _profiles.addError(StateError('Profile unavailable'));
   }

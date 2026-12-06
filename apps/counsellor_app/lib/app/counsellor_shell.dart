@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:mindcare_core/mindcare_core.dart';
+import 'package:mindcare_data/mindcare_data.dart';
 
 import '../features/availability/screens/availability_screen.dart';
 import '../features/chat/screens/student_messages_screen.dart';
@@ -7,7 +9,6 @@ import '../features/dashboard/screens/dashboard_screen.dart';
 import '../features/session_calendar/screens/session_calendar_screen.dart';
 import '../features/session_notes/screens/session_notes_screen.dart';
 import '../features/session_requests/screens/session_requests_screen.dart';
-import '../shared/mock_data.dart';
 import 'theme.dart';
 
 enum CounsellorView {
@@ -23,10 +24,14 @@ enum CounsellorView {
 class CounsellorShell extends StatefulWidget {
   const CounsellorShell({
     super.key,
+    required this.profile,
     required this.onSignOut,
+    this.messaging,
   });
 
+  final UserProfile profile;
   final Future<void> Function() onSignOut;
+  final MindCareMessaging? messaging;
 
   @override
   State<CounsellorShell> createState() => _CounsellorShellState();
@@ -34,18 +39,39 @@ class CounsellorShell extends StatefulWidget {
 
 class _CounsellorShellState extends State<CounsellorShell> {
   CounsellorView _currentView = CounsellorView.dashboard;
+  String? _activeConversationId;
   String _activeStudentCode = 'A12';
   bool _isOnDuty = true;
-
-  late List<StudentConversation> _conversations;
-  late Map<String, List<ChatMessage>> _messagesByStudent;
+  Stream<List<Conversation>>? _conversationsStream;
   final Map<String, String> _noteDrafts = {};
 
   @override
   void initState() {
     super.initState();
-    _conversations = MockCounsellorData.createInitialConversations();
-    _messagesByStudent = MockCounsellorData.createInitialMessages();
+    _watchConversations();
+  }
+
+  @override
+  void didUpdateWidget(covariant CounsellorShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.messaging != widget.messaging ||
+        oldWidget.profile.uid != widget.profile.uid) {
+      _activeConversationId = null;
+      _noteDrafts.clear();
+      _currentView = CounsellorView.dashboard;
+      _watchConversations();
+    }
+  }
+
+  void _watchConversations() {
+    _conversationsStream = widget.messaging?.watchConversations(
+      widget.profile.uid,
+      role: 'counsellor',
+    );
+  }
+
+  void _retryConversations() {
+    setState(_watchConversations);
   }
 
   void _openView(CounsellorView view) {
@@ -54,22 +80,10 @@ class _CounsellorShellState extends State<CounsellorShell> {
     });
   }
 
-  void _openChat(String studentCode) {
+  void _openChat(String conversationId) {
     setState(() {
-      _activeStudentCode = studentCode;
+      _activeConversationId = conversationId;
       _currentView = CounsellorView.supportChat;
-
-      for (int i = 0; i < _conversations.length; i++) {
-        final item = _conversations[i];
-        if (item.studentCode == studentCode && item.unreadCount > 0) {
-          _conversations[i] = StudentConversation(
-            studentCode: item.studentCode,
-            lastMessage: item.lastMessage,
-            lastTime: item.lastTime,
-            unreadCount: 0,
-          );
-        }
-      }
     });
   }
 
@@ -80,35 +94,21 @@ class _CounsellorShellState extends State<CounsellorShell> {
     });
   }
 
-  void _sendMessage(String text) {
-    final now = DateTime.now();
-    final hour = now.hour.toString().padLeft(2, '0');
-    final minute = now.minute.toString().padLeft(2, '0');
-    final timeLabel = '$hour:$minute';
+  String _studentCode(String alias) {
+    if (alias.startsWith('Student ')) {
+      return alias.substring(8);
+    }
+    return alias;
+  }
 
-    setState(() {
-      final list = _messagesByStudent[_activeStudentCode] ?? <ChatMessage>[];
-      list.add(
-        ChatMessage(
-          text: text,
-          time: timeLabel,
-          isFromCounsellor: true,
-        ),
-      );
-      _messagesByStudent[_activeStudentCode] = list;
-
-      for (int i = 0; i < _conversations.length; i++) {
-        final item = _conversations[i];
-        if (item.studentCode == _activeStudentCode) {
-          _conversations[i] = StudentConversation(
-            studentCode: item.studentCode,
-            lastMessage: text,
-            lastTime: 'Just now',
-            unreadCount: 0,
-          );
-        }
+  void _openConversationFromNotes(List<Conversation> conversations) {
+    for (final conversation in conversations) {
+      if (_studentCode(conversation.studentAlias) == _activeStudentCode) {
+        _openChat(conversation.id);
+        return;
       }
-    });
+    }
+    _openView(CounsellorView.messages);
   }
 
   void _saveNoteDraft(String summary) {
@@ -121,12 +121,14 @@ class _CounsellorShellState extends State<CounsellorShell> {
     });
   }
 
-  int _getTotalUnreadCount() {
-    int total = 0;
-    for (final conversation in _conversations) {
-      total += conversation.unreadCount;
+  int _getUnreadCount(List<Conversation> conversations) {
+    int count = 0;
+    for (final conversation in conversations) {
+      if (conversation.isUnreadFor(widget.profile.uid)) {
+        count++;
+      }
     }
-    return total;
+    return count;
   }
 
   int _getSelectedTabIndex() {
@@ -157,11 +159,18 @@ class _CounsellorShellState extends State<CounsellorShell> {
     }
   }
 
-  Widget _buildActiveScreen() {
+  Widget _buildActiveScreen(
+    List<Conversation> conversations, {
+    required bool isLoading,
+    required String? errorMessage,
+  }) {
     switch (_currentView) {
       case CounsellorView.dashboard:
         return DashboardScreen(
-          unreadChatsCount: _getTotalUnreadCount(),
+          displayName: widget.profile.displayName,
+          unreadChatsCount: isLoading || errorMessage != null
+              ? null
+              : _getUnreadCount(conversations),
           onOpenRequests: () => _openView(CounsellorView.sessionRequests),
           onOpenSchedule: () => _openView(CounsellorView.sessionCalendar),
           onOpenMessages: () => _openView(CounsellorView.messages),
@@ -182,21 +191,58 @@ class _CounsellorShellState extends State<CounsellorShell> {
           studentCode: _activeStudentCode,
           initialSummary: _noteDrafts[_activeStudentCode] ?? '',
           onSummaryChanged: _saveNoteDraft,
-          onOpenConversation: () => _openChat(_activeStudentCode),
+          onOpenConversation: () => _openConversationFromNotes(conversations),
           onViewSchedule: () => _openView(CounsellorView.sessionCalendar),
         );
       case CounsellorView.messages:
         return StudentMessagesScreen(
-          conversations: _conversations,
+          conversations: conversations,
+          counsellorId: widget.profile.uid,
+          isLoading: isLoading,
+          errorMessage: errorMessage,
           onSelectConversation: _openChat,
+          onRetry: _retryConversations,
         );
       case CounsellorView.supportChat:
+        Conversation? selectedConversation;
+        for (final conversation in conversations) {
+          if (conversation.id == _activeConversationId) {
+            selectedConversation = conversation;
+            break;
+          }
+        }
+        if (isLoading) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (errorMessage != null ||
+            selectedConversation == null ||
+            widget.messaging == null) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(errorMessage ??
+                      'This conversation is unavailable. Return to your inbox.'),
+                  TextButton(
+                    onPressed: () => _openView(CounsellorView.messages),
+                    child: const Text('Back to messages'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+        final conversation = selectedConversation;
         return SupportChatScreen(
-          studentCode: _activeStudentCode,
-          messages: _messagesByStudent[_activeStudentCode] ?? const [],
+          key: ValueKey(conversation.id),
+          conversation: conversation,
+          counsellorId: widget.profile.uid,
+          messaging: widget.messaging!,
           onBack: () => _openView(CounsellorView.messages),
-          onOpenSessionNotes: () => _openSessionNotes(_activeStudentCode),
-          onSendMessage: _sendMessage,
+          onOpenSessionNotes: () =>
+              _openSessionNotes(_studentCode(conversation.studentAlias)),
         );
       case CounsellorView.availability:
         return AvailabilityScreen(
@@ -208,12 +254,40 @@ class _CounsellorShellState extends State<CounsellorShell> {
     }
   }
 
+  Widget _body() {
+    return StreamBuilder<List<Conversation>>(
+      stream: _conversationsStream,
+      builder: (context, snapshot) {
+        String? errorMessage;
+        if (widget.messaging == null) {
+          errorMessage = 'Messaging is unavailable. Please try again later.';
+        } else if (snapshot.hasError) {
+          errorMessage =
+              'Could not load your inbox. Check your connection and retry.';
+        }
+        final isLoading = widget.messaging != null &&
+            snapshot.connectionState == ConnectionState.waiting;
+        final conversations = <Conversation>[];
+        if (!isLoading && errorMessage == null) {
+          for (final conversation in snapshot.data ?? <Conversation>[]) {
+            if (conversation.counsellorId == widget.profile.uid) {
+              conversations.add(conversation);
+            }
+          }
+        }
+        return _buildActiveScreen(
+          conversations,
+          isLoading: isLoading,
+          errorMessage: errorMessage,
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final selectedTab = _getSelectedTabIndex();
-
     return Scaffold(
-      body: SafeArea(child: _buildActiveScreen()),
+      body: SafeArea(child: _body()),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
           color: AppColors.background,
@@ -226,7 +300,7 @@ class _CounsellorShellState extends State<CounsellorShell> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 680),
             child: BottomNavigationBar(
-              currentIndex: selectedTab,
+              currentIndex: _getSelectedTabIndex(),
               onTap: _onBottomTabTapped,
               type: BottomNavigationBarType.fixed,
               backgroundColor: AppColors.background,

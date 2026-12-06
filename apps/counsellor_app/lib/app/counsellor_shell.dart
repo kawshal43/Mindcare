@@ -6,6 +6,8 @@ import '../features/availability/screens/availability_screen.dart';
 import '../features/chat/screens/student_messages_screen.dart';
 import '../features/chat/screens/support_chat_screen.dart';
 import '../features/dashboard/screens/dashboard_screen.dart';
+import '../features/risk_alerts/screens/risk_alert_detail_screen.dart';
+import '../features/risk_alerts/screens/risk_alerts_screen.dart';
 import '../features/session_calendar/screens/session_calendar_screen.dart';
 import '../features/session_notes/screens/session_notes_screen.dart';
 import '../features/session_requests/screens/session_requests_screen.dart';
@@ -19,6 +21,8 @@ enum CounsellorView {
   messages,
   supportChat,
   availability,
+  riskAlerts,
+  riskAlertDetail,
 }
 
 class CounsellorShell extends StatefulWidget {
@@ -40,15 +44,20 @@ class CounsellorShell extends StatefulWidget {
 class _CounsellorShellState extends State<CounsellorShell> {
   CounsellorView _currentView = CounsellorView.dashboard;
   String? _activeConversationId;
+  String? _activeAlertId;
+  Conversation? _linkedConversation;
+  CounsellorView _chatBackView = CounsellorView.messages;
   String _activeStudentCode = 'A12';
   bool _isOnDuty = true;
   Stream<List<Conversation>>? _conversationsStream;
+  Stream<List<RiskAlert>>? _alertsStream;
   final Map<String, String> _noteDrafts = {};
 
   @override
   void initState() {
     super.initState();
     _watchConversations();
+    _watchAlerts();
   }
 
   @override
@@ -57,9 +66,12 @@ class _CounsellorShellState extends State<CounsellorShell> {
     if (oldWidget.messaging != widget.messaging ||
         oldWidget.profile.uid != widget.profile.uid) {
       _activeConversationId = null;
+      _activeAlertId = null;
+      _linkedConversation = null;
       _noteDrafts.clear();
       _currentView = CounsellorView.dashboard;
       _watchConversations();
+      _watchAlerts();
     }
   }
 
@@ -74,15 +86,60 @@ class _CounsellorShellState extends State<CounsellorShell> {
     setState(_watchConversations);
   }
 
+  void _watchAlerts() {
+    _alertsStream = widget.messaging?.watchAlerts(widget.profile.uid);
+  }
+
+  void _retryAlerts() {
+    setState(_watchAlerts);
+  }
+
+  void _openAlert(String alertId) {
+    setState(() {
+      _activeAlertId = alertId;
+      _currentView = CounsellorView.riskAlertDetail;
+    });
+  }
+
+  Future<void> _openAlertConversation(
+      RiskAlert alert, List<Conversation> conversations) async {
+    for (final conversation in conversations) {
+      if (conversation.id == alert.conversationId) {
+        _openChat(conversation.id, backView: CounsellorView.riskAlertDetail);
+        return;
+      }
+    }
+    final messaging = widget.messaging;
+    if (messaging == null) {
+      throw StateError('Messaging is unavailable.');
+    }
+    final uid = widget.profile.uid;
+    final conversation = await messaging.loadConversation(alert.conversationId);
+    if (!mounted ||
+        widget.profile.uid != uid ||
+        _activeAlertId != alert.id ||
+        _currentView != CounsellorView.riskAlertDetail) {
+      return;
+    }
+    if (conversation.id != alert.conversationId ||
+        conversation.counsellorId != uid) {
+      throw StateError('This conversation is unavailable.');
+    }
+    _linkedConversation = conversation;
+    _openChat(conversation.id, backView: CounsellorView.riskAlertDetail);
+  }
+
   void _openView(CounsellorView view) {
     setState(() {
       _currentView = view;
     });
   }
 
-  void _openChat(String conversationId) {
+  void _openChat(String conversationId,
+      {CounsellorView backView = CounsellorView.messages}) {
     setState(() {
       _activeConversationId = conversationId;
+      _chatBackView = backView;
       _currentView = CounsellorView.supportChat;
     });
   }
@@ -131,9 +188,21 @@ class _CounsellorShellState extends State<CounsellorShell> {
     return count;
   }
 
+  int _getPendingAlertCount(List<RiskAlert> alerts) {
+    int count = 0;
+    for (final alert in alerts) {
+      if (alert.status == 'new' || alert.status == 'acknowledged') {
+        count++;
+      }
+    }
+    return count;
+  }
+
   int _getSelectedTabIndex() {
     switch (_currentView) {
       case CounsellorView.dashboard:
+      case CounsellorView.riskAlerts:
+      case CounsellorView.riskAlertDetail:
         return 0;
       case CounsellorView.sessionRequests:
       case CounsellorView.sessionCalendar:
@@ -160,9 +229,12 @@ class _CounsellorShellState extends State<CounsellorShell> {
   }
 
   Widget _buildActiveScreen(
-    List<Conversation> conversations, {
+    List<Conversation> conversations,
+    List<RiskAlert> alerts, {
     required bool isLoading,
     required String? errorMessage,
+    required bool alertsLoading,
+    required String? alertsError,
   }) {
     switch (_currentView) {
       case CounsellorView.dashboard:
@@ -171,6 +243,10 @@ class _CounsellorShellState extends State<CounsellorShell> {
           unreadChatsCount: isLoading || errorMessage != null
               ? null
               : _getUnreadCount(conversations),
+          pendingAlertsCount: alertsLoading || alertsError != null
+              ? null
+              : _getPendingAlertCount(alerts),
+          onOpenAlerts: () => _openView(CounsellorView.riskAlerts),
           onOpenRequests: () => _openView(CounsellorView.sessionRequests),
           onOpenSchedule: () => _openView(CounsellorView.sessionCalendar),
           onOpenMessages: () => _openView(CounsellorView.messages),
@@ -211,6 +287,11 @@ class _CounsellorShellState extends State<CounsellorShell> {
             break;
           }
         }
+        if (selectedConversation == null &&
+            _linkedConversation?.id == _activeConversationId &&
+            _linkedConversation?.counsellorId == widget.profile.uid) {
+          selectedConversation = _linkedConversation;
+        }
         if (isLoading) {
           return const Center(child: CircularProgressIndicator());
         }
@@ -240,7 +321,7 @@ class _CounsellorShellState extends State<CounsellorShell> {
           conversation: conversation,
           counsellorId: widget.profile.uid,
           messaging: widget.messaging!,
-          onBack: () => _openView(CounsellorView.messages),
+          onBack: () => _openView(_chatBackView),
           onOpenSessionNotes: () =>
               _openSessionNotes(_studentCode(conversation.studentAlias)),
         );
@@ -250,6 +331,55 @@ class _CounsellorShellState extends State<CounsellorShell> {
           onToggleDuty: _toggleDuty,
           onManageSchedule: () => _openView(CounsellorView.sessionCalendar),
           onSignOut: widget.onSignOut,
+        );
+      case CounsellorView.riskAlerts:
+        return RiskAlertsScreen(
+          alerts: alerts,
+          isLoading: alertsLoading,
+          errorMessage: alertsError,
+          onRetry: _retryAlerts,
+          onSelectAlert: _openAlert,
+          onBack: () => _openView(CounsellorView.dashboard),
+        );
+      case CounsellorView.riskAlertDetail:
+        RiskAlert? selectedAlert;
+        for (final alert in alerts) {
+          if (alert.id == _activeAlertId) {
+            selectedAlert = alert;
+            break;
+          }
+        }
+        if (alertsLoading) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (alertsError != null ||
+            selectedAlert == null ||
+            widget.messaging == null) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(alertsError ??
+                      'This alert is unavailable or is no longer assigned to you.'),
+                  TextButton(
+                    onPressed: () => _openView(CounsellorView.riskAlerts),
+                    child: const Text('Back to risk alerts'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+        final alert = selectedAlert;
+        return RiskAlertDetailScreen(
+          key: ValueKey(alert.id),
+          alert: alert,
+          messaging: widget.messaging!,
+          onBack: () => _openView(CounsellorView.riskAlerts),
+          onOpenConversation: () =>
+              _openAlertConversation(alert, conversations),
         );
     }
   }
@@ -275,10 +405,36 @@ class _CounsellorShellState extends State<CounsellorShell> {
             }
           }
         }
-        return _buildActiveScreen(
-          conversations,
-          isLoading: isLoading,
-          errorMessage: errorMessage,
+        return StreamBuilder<List<RiskAlert>>(
+          stream: _alertsStream,
+          builder: (context, alertsSnapshot) {
+            String? alertsError;
+            if (widget.messaging == null) {
+              alertsError =
+                  'Risk alerts are unavailable. Please try again later.';
+            } else if (alertsSnapshot.hasError) {
+              alertsError =
+                  'Could not load your risk alerts. Check your connection and retry.';
+            }
+            final alertsLoading = widget.messaging != null &&
+                alertsSnapshot.connectionState == ConnectionState.waiting;
+            final alerts = <RiskAlert>[];
+            if (!alertsLoading && alertsError == null) {
+              for (final alert in alertsSnapshot.data ?? <RiskAlert>[]) {
+                if (alert.counsellorId == widget.profile.uid) {
+                  alerts.add(alert);
+                }
+              }
+            }
+            return _buildActiveScreen(
+              conversations,
+              alerts,
+              isLoading: isLoading,
+              errorMessage: errorMessage,
+              alertsLoading: alertsLoading,
+              alertsError: alertsError,
+            );
+          },
         );
       },
     );

@@ -23,17 +23,59 @@ Conversation testConversation({
   );
 }
 
+RiskAlert testRiskAlert({
+  String id = 'alert-a12',
+  String conversationId = 'conversation-a12',
+  String counsellorId = 'counsellor-1',
+  String studentAlias = 'Student A12',
+  String status = 'new',
+  DateTime? acknowledgedAt,
+  DateTime? reviewedAt,
+  String reviewNote = '',
+}) {
+  return RiskAlert(
+    id: id,
+    conversationId: conversationId,
+    messageId: 'source-$id',
+    counsellorId: counsellorId,
+    studentAlias: studentAlias,
+    reason: 'Configured prototype keyword',
+    status: status,
+    createdAt: DateTime.utc(2026, 12, 7, 8),
+    acknowledgedAt: acknowledgedAt,
+    reviewedAt: reviewedAt,
+    reviewNote: reviewNote,
+  );
+}
+
 class TestMindCareMessaging extends Fake implements MindCareMessaging {
   List<Conversation> conversations = [testConversation()];
   final Map<String, List<ChatMessage>> messages = {};
+  List<RiskAlert> alerts = [];
+  final _alertChanges = StreamController<List<RiskAlert>>.broadcast();
+  final Map<String, Conversation> conversationRecords = {};
   final _conversationChanges = StreamController<List<Conversation>>.broadcast();
   final Map<String, StreamController<List<ChatMessage>>> _messageChanges = {};
   Object? inboxError;
   Object? messageError;
   Object? sendError;
   Object? olderError;
+  Object? alertsError;
+  Object? sourceError;
+  Object? reviewError;
+  Object? conversationLoadError;
   Future<void>? pendingSend;
   Future<void>? pendingInbox;
+  Future<void>? pendingAlerts;
+  Future<void>? pendingSource;
+  Future<void>? pendingReview;
+  bool autoEmitReviews = true;
+  ChatMessage? sourceMessage;
+  int sourceLoads = 0;
+  final reviewedStatuses = <String>[];
+  final reviewedNotes = <String>[];
+  final loadedConversationIds = <String>[];
+  String? watchedAlertsUid;
   final sentIds = <String>[];
   final sentTexts = <String>[];
   final markedMessageIds = <String?>[];
@@ -74,6 +116,100 @@ class TestMindCareMessaging extends Fake implements MindCareMessaging {
     }
     yield messages[conversationId] ?? [];
     yield* _controller(conversationId).stream;
+  }
+
+  @override
+  Future<Conversation> loadConversation(String conversationId) async {
+    loadedConversationIds.add(conversationId);
+    if (conversationLoadError != null) {
+      throw conversationLoadError!;
+    }
+    final record = conversationRecords[conversationId];
+    if (record != null) {
+      return record;
+    }
+    for (final conversation in conversations) {
+      if (conversation.id == conversationId) {
+        return conversation;
+      }
+    }
+    throw StateError('Conversation unavailable');
+  }
+
+  @override
+  Stream<List<RiskAlert>> watchAlerts(String counsellorId) async* {
+    watchedAlertsUid = counsellorId;
+    if (pendingAlerts != null) {
+      await pendingAlerts;
+    }
+    if (alertsError != null) {
+      throw alertsError!;
+    }
+    yield alerts;
+    yield* _alertChanges.stream;
+  }
+
+  @override
+  Future<ChatMessage> loadAlertMessage(RiskAlert alert) async {
+    sourceLoads++;
+    if (pendingSource != null) {
+      await pendingSource;
+    }
+    if (sourceError != null) {
+      throw sourceError!;
+    }
+    return sourceMessage ??
+        ChatMessage(
+          id: alert.messageId,
+          senderId: 'student-1',
+          text: 'A synthetic message flagged for review.',
+          sentAt: DateTime.utc(2026, 12, 7, 8),
+        );
+  }
+
+  @override
+  Future<void> reviewAlert(String alertId, String status,
+      {String reviewNote = ''}) async {
+    reviewedStatuses.add(status);
+    reviewedNotes.add(reviewNote);
+    if (pendingReview != null) {
+      await pendingReview;
+    }
+    if (reviewError != null) {
+      throw reviewError!;
+    }
+    if (autoEmitReviews) {
+      final updated = <RiskAlert>[];
+      for (final alert in alerts) {
+        if (alert.id == alertId) {
+          updated.add(RiskAlert(
+            id: alert.id,
+            conversationId: alert.conversationId,
+            messageId: alert.messageId,
+            counsellorId: alert.counsellorId,
+            studentAlias: alert.studentAlias,
+            reason: alert.reason,
+            status: status,
+            createdAt: alert.createdAt,
+            acknowledgedAt: status == 'acknowledged'
+                ? DateTime.utc(2026, 12, 7, 9)
+                : alert.acknowledgedAt,
+            reviewedAt: status == 'reviewed'
+                ? DateTime.utc(2026, 12, 7, 10)
+                : alert.reviewedAt,
+            reviewNote: status == 'reviewed' ? reviewNote : alert.reviewNote,
+          ));
+        } else {
+          updated.add(alert);
+        }
+      }
+      emitAlerts(updated);
+    }
+  }
+
+  void emitAlerts(List<RiskAlert> value) {
+    alerts = value;
+    _alertChanges.add(value);
   }
 
   @override
@@ -147,6 +283,7 @@ class TestMindCareMessaging extends Fake implements MindCareMessaging {
 
   Future<void> close() async {
     await _conversationChanges.close();
+    await _alertChanges.close();
     for (final controller in _messageChanges.values) {
       await controller.close();
     }

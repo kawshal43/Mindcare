@@ -11,6 +11,8 @@ class DashboardScreen extends StatelessWidget {
     super.key,
     required this.displayName,
     required this.unreadChatsCount,
+    required this.pendingAlertsCount,
+    required this.onOpenAlerts,
     required this.onOpenRequests,
     required this.onOpenSchedule,
     required this.onOpenMessages,
@@ -20,6 +22,8 @@ class DashboardScreen extends StatelessWidget {
 
   final String displayName;
   final int? unreadChatsCount;
+  final int? pendingAlertsCount;
+  final VoidCallback onOpenAlerts;
   final VoidCallback onOpenRequests;
   final VoidCallback onOpenSchedule;
   final VoidCallback onOpenMessages;
@@ -106,6 +110,21 @@ class DashboardScreen extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          SizedBox(
+            width: double.infinity,
+            child: _QuickActionCard(
+              title: 'Risk alerts',
+              subtitle: pendingAlertsCount == null
+                  ? 'Open review list'
+                  : '${_twoDigits(pendingAlertsCount!)} awaiting review',
+              icon: Icons.flag_outlined,
+              iconColor: AppColors.primaryBlue,
+              backgroundColor: AppColors.orange,
+              textColor: AppColors.textDark,
+              onTap: onOpenAlerts,
             ),
           ),
           const SizedBox(height: 18),

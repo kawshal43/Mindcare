@@ -83,6 +83,33 @@ class MindCareMessaging {
     return result['conversationId'] as String;
   }
 
+  Future<Conversation> loadConversation(String conversationId) async {
+    try {
+      final snapshot = await _firestore
+          .collection('conversations')
+          .doc(conversationId)
+          .get(const GetOptions(source: Source.server));
+      final data = snapshot.data();
+      if (data == null) {
+        throw StateError('This conversation is no longer available.');
+      }
+      return Conversation(
+          id: snapshot.id,
+          studentId: data['studentId'] as String,
+          counsellorId: data['counsellorId'] as String,
+          studentAlias: data['studentAlias'] as String,
+          counsellorName: data['counsellorName'] as String,
+          lastMessage: data['lastMessage'] as String? ?? '',
+          lastSenderId: data['lastSenderId'] as String? ?? '',
+          lastMessageAt: _date(data['lastMessageAt']),
+          studentReadAt: _date(data['studentReadAt']),
+          counsellorReadAt: _date(data['counsellorReadAt']));
+    } catch (_) {
+      throw StateError(
+          'Unable to open this conversation. Please retry from your inbox.');
+    }
+  }
+
   Stream<List<ChatMessage>> watchMessages(String conversationId) {
     return _messages(conversationId)
         .orderBy('sentAt', descending: true)
@@ -165,7 +192,6 @@ class MindCareMessaging {
         .collection('riskAlerts')
         .where('counsellorId', isEqualTo: counsellorId)
         .orderBy('createdAt', descending: true)
-        .limit(100)
         .snapshots()
         .map((snapshot) {
       final alerts = <RiskAlert>[];
@@ -190,8 +216,9 @@ class MindCareMessaging {
 
   Future<ChatMessage> loadAlertMessage(RiskAlert alert) async {
     try {
-      final snapshot =
-          await _messages(alert.conversationId).doc(alert.messageId).get();
+      final snapshot = await _messages(alert.conversationId)
+          .doc(alert.messageId)
+          .get(const GetOptions(source: Source.server));
       if (!snapshot.exists) {
         throw StateError('The source message is no longer available.');
       }

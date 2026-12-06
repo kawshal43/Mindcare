@@ -6,6 +6,7 @@ import '../mood/journal_models.dart';
 import '../mood/student_journal_screen.dart';
 import '../support/student_support_screen.dart';
 import '../breathing/student_breathing_screen.dart';
+import '../support/student_emergency_support_screen.dart';
 
 class StudentDashboardScreen extends StatefulWidget {
   const StudentDashboardScreen({super.key});
@@ -17,6 +18,7 @@ class StudentDashboardScreen extends StatefulWidget {
 class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   int _selectedTab = 0;
   bool _showBreathing = false;
+  bool _showEmergencySupport = false;
   List<MoodEntry>? _sessionMoods;
   List<JournalEntry>? _sessionJournals;
   List<MoodEntry> get _moods => _sessionMoods ??= [];
@@ -73,6 +75,11 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
             StudentBreathingScreen(
               active: _selectedTab == 0,
               onBack: () => setState(() => _showBreathing = false),
+            )
+          else if (_showEmergencySupport)
+            StudentEmergencySupportScreen(
+              onBack: () => setState(() => _showEmergencySupport = false),
+              onOpenBreathing: () => setState(() => _showBreathing = true),
             )
           else
             _buildHome(context),
@@ -237,7 +244,8 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                             style:
                                 TextStyle(fontSize: 11, color: Colors.white)),
                         FilledButton(
-                          onPressed: () => setState(() => _selectedTab = 1),
+                          onPressed: () =>
+                              setState(() => _showEmergencySupport = true),
                           style: FilledButton.styleFrom(
                               backgroundColor: Colors.white,
                               foregroundColor: _blue,
@@ -248,7 +256,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Flexible(
-                                  child: Text('Check in now',
+                                  child: Text('Need Help',
                                       style: TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w700))),

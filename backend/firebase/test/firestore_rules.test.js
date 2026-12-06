@@ -485,3 +485,28 @@ test('disabling an assigned counsellor hides alerts without deleting pending rev
   const restored = await assertSucceeds(getDoc(doc(firestore, 'riskAlerts/alert-demo')));
   assert.equal(restored.data().status, 'new');
 });
+
+test('device bindings and push receipts remain server-only even for their owner or an admin', async () => {
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'deviceRegistrations/device-demo'), {
+      uid: 'student-demo', installationId: 'SyntheticFID000000000001', platform: 'web',
+      updatedAt: Timestamp.fromMillis(1000), targetType: 'fid',
+    });
+    await setDoc(doc(context.firestore(), 'pushDeliveries/delivery-demo'), {
+      uid: 'student-demo', notificationId: 'notification-demo', status: 'claimed',
+    });
+  });
+  for (const firestore of [
+    userDatabase('student-demo'),
+    userDatabase('other-student-demo'),
+    userDatabase('admin-demo', { admin: true }),
+  ]) {
+    await assertFails(getDoc(doc(firestore, 'deviceRegistrations/device-demo')));
+    await assertFails(getDocs(collection(firestore, 'deviceRegistrations')));
+    await assertFails(updateDoc(doc(firestore, 'deviceRegistrations/device-demo'), { uid: 'other-student-demo' }));
+    await assertFails(deleteDoc(doc(firestore, 'deviceRegistrations/device-demo')));
+    await assertFails(getDoc(doc(firestore, 'pushDeliveries/delivery-demo')));
+    await assertFails(updateDoc(doc(firestore, 'pushDeliveries/delivery-demo'), { status: 'accepted' }));
+    await assertFails(getDoc(doc(firestore, 'pushSettings/current')));
+  }
+});

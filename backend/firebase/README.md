@@ -109,6 +109,7 @@ In a separate terminal with the three emulator environment variables shown above
 node --test backend/functions/integration/student_profile.js
 node --test backend/functions/integration/messaging.js
 node --test backend/functions/integration/risk_alerts.js
+node --test backend/functions/integration/push_notifications.js
 ```
 
 These integration fixtures have separate synthetic UIDs and are removed after testing. The messaging suite checks persistent conversation reuse, aliases, active-role access, history and preview ordering, read-marker races and safe directory synchronization. It invokes the same helpers as the callable/Firestore wrappers; a full app demonstration must also run the Functions emulator.
@@ -135,7 +136,7 @@ Private `messageProcessing/{messageHash}` records hold only routing IDs, a gener
 
 Every accepted message creates one durable `userNotifications/{recipientUid}/items/message-{messageHash}` record for the other participant. A qualifying student message also creates `alert-{messageHash}` for the assigned counsellor. Titles and bodies remain generic; source text, student identity, matched phrases and review notes are never copied into notification previews. Active recipients can read their own records and mark them read, but cannot change server-owned content or delivery status.
 
-In-app records are independent of push permission and preferences. Their initial `pushStatus: pending` does not mean a platform notification was delivered, viewed or reviewed. Push transport is a separate step.
+In-app records are independent of push permission and preferences. Their initial `pushStatus: pending` does not mean a platform notification was delivered, viewed or reviewed. The notification trigger records the separate push outcome described below.
 
 With Auth, Firestore and Functions emulators running and the demo accounts seeded, verify ordinary and qualifying messages, automatic flag creation, generic notifications, review permissions and review persistence:
 
@@ -147,3 +148,37 @@ node --test backend/functions/integration/risk_runtime.js
 ```
 
 This check leaves a new synthetic flag available for the app demonstration and restores the valid demo settings after its malformed-configuration fixture.
+
+## Device registration and push transport
+
+The client uses the current Firebase Messaging `register()` / `onRegistered` flow and sends the resulting Firebase Installation ID (FID) to `registerDevice({installationId, platform})`. Supported platforms are `android`, `ios` and `web`. The callable checks the current active Auth account and profile and derives the UID itself. Clients cannot choose a UID or directly read/write registration records.
+
+Private `deviceRegistrations/{sha256(installationId)}` records contain `uid`, `installationId`, `platform`, `updatedAt` and `targetType: fid`. Registering the same installation after an account switch moves its single binding to the current account. `unregisterDevice({installationId})` removes only the caller's binding; an old account's delayed logout cannot delete a newer account's registration. A disabled owner can still remove their own binding using their existing authenticated session during sign-out.
+
+`onNotificationCreated` checks the recipient's current Auth account, authoritative profile and notification preference. Live dispatch additionally requires private `pushSettings/current` with `enabled: true` after the team approves and configures the Firebase apps and FCM setup. No emulator seed enables live push. Web delivery also needs the approved app configuration, service worker and VAPID setup; Apple delivery needs the relevant push capabilities and APNs configuration.
+
+The server calls Firebase Admin `send({fid, notification, data})`. It always uses the generic title `MindCare update`, body `Open MindCare to view an update.` and only an opaque `notificationId` in `data`. It does not forward the durable record's title/body, source messages, student aliases, review notes or clinical type. The FID API is documented in the [Firebase Admin send guide](https://firebase.google.com/docs/cloud-messaging/send/admin-sdk).
+
+| Push status | Meaning |
+| --- | --- |
+| `pending` | The durable item exists and its push attempt has not finished. |
+| `accepted` | FCM accepted at least one device request; this does not establish device delivery, reading or human review. |
+| `failed` | Dispatch failed or a previous attempt's outcome is unknown. The in-app item remains available. |
+| `no_device` | No current usable registration was found. |
+| `disabled` | The account, preference or live push configuration prevents dispatch. |
+| `emulator` | The local demo intentionally skipped FCM. |
+
+Private `pushDeliveries/{hash}` receipts atomically claim one attempt per recipient/notification. Duplicate invocations do not resend. A later invocation that finds an unfinished claim older than five minutes records `failed` / `outcome_unknown` without sending again. No background timer or automatic retry is used to guess whether an ambiguous network send succeeded.
+
+Each attempt considers the ten most recently updated registrations. It checks the binding and profile again before dispatch and prunes encountered registrations older than 30 days. Explicit unregistered/invalid-FID responses remove only the same UID/FID/timestamp binding that failed; they cannot remove a refreshed or reassigned registration. The client should refresh registration on startup and the SDK registration callback. No raw FIDs, message contents or provider error payloads are logged.
+
+The default emulator path never initializes or calls real FCM, even if live settings and synthetic bindings exist. Helper tests inject a fake sender to exercise acceptance/failure and race handling without contacting FCM. Actual platform notification delivery has not been verified against live Firebase credentials.
+
+With all three local emulators running and accounts seeded, verify HTTP ownership changes, stale logout protection, disabled-owner cleanup, private records and automatic emulator/preference statuses:
+
+```powershell
+$env:GCLOUD_PROJECT = 'demo-mindcare'
+$env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
+$env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080'
+node --test backend/functions/integration/push_runtime.js
+```

@@ -112,5 +112,13 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead'])
         && request.resource.data.isRead == true;
     }
+
+    match /deviceRegistrations/{deviceId} {
+      allow read, write: if false;
+    }
+
+    match /pushDeliveries/{deliveryId} {
+      allow read, write: if false;
+    }
   }
 }

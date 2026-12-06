@@ -3,6 +3,7 @@ const { onCall } = require('firebase-functions/v2/https');
 const { onDocumentCreated, onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { completeStudentProfile } = require('./complete_student_profile');
 const { reviewAlert } = require('./risk_alerts');
+const { registerDevice, unregisterDevice, deliverNotification } = require('./push_notifications');
 const {
   openConversation,
   markConversationRead,
@@ -22,6 +23,15 @@ exports.completeStudentProfile = onCall(
 exports.openConversation = onCall({ region: 'us-central1' }, openConversation);
 exports.markConversationRead = onCall({ region: 'us-central1' }, markConversationRead);
 exports.reviewAlert = onCall({ region: 'us-central1' }, reviewAlert);
+exports.registerDevice = onCall({ region: 'us-central1' }, registerDevice);
+exports.unregisterDevice = onCall({ region: 'us-central1' }, unregisterDevice);
+
+exports.onNotificationCreated = onDocumentCreated(
+  { document: 'userNotifications/{uid}/items/{notificationId}', region: 'us-central1' },
+  async (event) => {
+    await deliverNotification(event.params.uid, event.params.notificationId);
+  },
+);
 
 exports.onMessageCreated = onDocumentCreated(
   {

@@ -122,7 +122,7 @@ test('automatic message triggers produce no ordinary alert and one qualifying hu
   assert.equal(messageNotification.body, 'Sign in to view a support update.');
   assert.equal(alertNotification.body, 'Sign in to review a support update.');
   assert.equal(alertNotification.alertId, flagged.key);
-  assert.equal(alertNotification.pushStatus, 'pending');
+  assert.equal(alertNotification.isRead, false);
 
   for (const token of [studentToken, otherCounsellorToken]) {
     const denied = await fetch(`${firestoreUrl}/documents/riskAlerts/${flagged.key}`, {

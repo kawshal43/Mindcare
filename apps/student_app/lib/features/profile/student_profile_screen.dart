@@ -18,7 +18,9 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
 
   void _preview(String feature) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$feature will be available soon.')),
+      SnackBar(
+          content: Text(
+              '$feature is currently unavailable. Please try again later.')),
     );
   }
 

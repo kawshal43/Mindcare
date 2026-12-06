@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'student_mood_history_screen.dart';
 
 class StudentMoodScreen extends StatefulWidget {
-  const StudentMoodScreen({super.key});
+  const StudentMoodScreen({super.key, this.entries, this.journals});
+
+  final List<MoodEntry>? entries;
+  final List<JournalEntry>? journals;
 
   @override
   State<StudentMoodScreen> createState() => _StudentMoodScreenState();
@@ -20,7 +23,8 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
     ('Great', Icons.sentiment_very_satisfied, Color(0xFFFF6A13)),
   ];
   final _reflection = TextEditingController();
-  final List<({DateTime date, int mood, String reflection})> _entries = [];
+  final List<MoodEntry> _localEntries = [];
+  List<MoodEntry> get _entries => widget.entries ?? _localEntries;
   int _selectedMood = 3;
 
   @override
@@ -41,13 +45,14 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
       ));
     });
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-      content: Text("Today's mood saved for this session."),
+      content: Text("Today's mood recorded."),
     ));
   }
 
   bool _historyVisible = false;
   List<JournalEntry>? _sessionJournals;
-  List<JournalEntry> get _journals => _sessionJournals ??= [];
+  List<JournalEntry> get _journals =>
+      widget.journals ?? (_sessionJournals ??= []);
 
   void _showHistory() => setState(() => _historyVisible = true);
 

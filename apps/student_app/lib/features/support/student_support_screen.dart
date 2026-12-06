@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../resources/student_resources_screen.dart';
 import 'student_counsellor_chat_screen.dart';
 
 class StudentSupportScreen extends StatefulWidget {
@@ -27,21 +28,6 @@ class _StudentSupportScreenState extends State<StudentSupportScreen> {
   }
 
   bool _matches(String text) => text.toLowerCase().contains(_query);
-
-  void _preview(String title, String message) {
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Close')),
-        ],
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -136,7 +122,7 @@ class _StudentSupportScreenState extends State<StudentSupportScreen> {
                               fontSize: 15,
                               fontWeight: FontWeight.w600,
                               color: _ink)),
-                      Text('Sample statuses',
+                      Text('Contact for availability',
                           style: TextStyle(fontSize: 10, color: _blue)),
                     ]),
                 const SizedBox(height: 10),
@@ -156,8 +142,10 @@ class _StudentSupportScreenState extends State<StudentSupportScreen> {
                     borderRadius: BorderRadius.circular(22),
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
-                      onTap: () => _preview('Wellbeing resources',
-                          'Student guidance and university wellbeing contacts will be available once campus resources are connected.'),
+                      onTap: () =>
+                          Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (context) => const StudentResourcesScreen(),
+                      )),
                       child: Padding(
                           padding: const EdgeInsets.all(16),
                           child: Row(children: [
@@ -225,7 +213,7 @@ class _StudentSupportScreenState extends State<StudentSupportScreen> {
                   style: const TextStyle(
                       fontSize: 13, fontWeight: FontWeight.w600, color: _ink)),
               const SizedBox(height: 8),
-              Text(available ? 'Available · sample' : 'Away · sample',
+              Text('Availability not confirmed',
                   style:
                       const TextStyle(fontSize: 12, color: Color(0xFF5B563F))),
               const SizedBox(height: 6),

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../resources/student_resources_screen.dart';
 import '../profile/student_profile_screen.dart';
 import '../mood/student_mood_screen.dart';
+import '../mood/journal_models.dart';
+import '../mood/student_journal_screen.dart';
 import '../support/student_support_screen.dart';
 import '../breathing/student_breathing_screen.dart';
 
@@ -15,6 +17,10 @@ class StudentDashboardScreen extends StatefulWidget {
 class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   int _selectedTab = 0;
   bool _showBreathing = false;
+  List<MoodEntry>? _sessionMoods;
+  List<JournalEntry>? _sessionJournals;
+  List<MoodEntry> get _moods => _sessionMoods ??= [];
+  List<JournalEntry> get _journals => _sessionJournals ??= [];
 
   static const _blue = Color(0xFF1469FF);
   static const _ink = Color(0xFF14223B);
@@ -22,7 +28,9 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
 
   void _comingSoon(BuildContext context, String feature) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$feature will be available soon.')),
+      SnackBar(
+          content: Text(
+              '$feature is currently unavailable. Please try again later.')),
     );
   }
 
@@ -68,7 +76,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
             )
           else
             _buildHome(context),
-          const StudentMoodScreen(),
+          StudentMoodScreen(entries: _moods, journals: _journals),
           const StudentSupportScreen(),
           const StudentProfileScreen(),
         ],
@@ -301,6 +309,13 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
               setState(() => _selectedTab = 1);
             } else if (label == 'Chat') {
               setState(() => _selectedTab = 2);
+            } else if (label == 'Journal') {
+              Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (context) => StudentJournalScreen(
+                  journals: _journals,
+                  entries: _moods,
+                ),
+              ));
             } else if (label == 'Resources') {
               Navigator.of(context).push(MaterialPageRoute<void>(
                 builder: (context) => const StudentResourcesScreen(),

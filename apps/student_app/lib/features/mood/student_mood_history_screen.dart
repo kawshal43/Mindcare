@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-
-typedef MoodEntry = ({DateTime date, int mood, String reflection});
-typedef JournalEntry = ({DateTime date, String title, String body, int mood});
+import 'student_journal_screen.dart';
+import 'journal_models.dart';
+export 'journal_models.dart';
 
 class StudentMoodHistoryScreen extends StatefulWidget {
   const StudentMoodHistoryScreen({
@@ -41,65 +41,13 @@ class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
       ]..sort((a, b) => b.date.compareTo(a.date));
 
   Future<void> _addJournal() async {
-    final title = TextEditingController();
-    final body = TextEditingController();
-    final entry = await showModalBottomSheet<JournalEntry>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-              24, 8, 24, 24 + MediaQuery.viewInsetsOf(context).bottom),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text('Add journal entry',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 20),
-              TextField(
-                  controller: title,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(labelText: 'Title')),
-              const SizedBox(height: 16),
-              TextField(
-                  controller: body,
-                  minLines: 4,
-                  maxLines: 8,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                      labelText: 'Your thoughts', alignLabelWithHint: true)),
-              const SizedBox(height: 20),
-              FilledButton(
-                onPressed: () {
-                  final today = widget.entries.where((entry) =>
-                      DateUtils.isSameDay(entry.date, DateTime.now()));
-                  Navigator.pop(context, (
-                    date: DateTime.now(),
-                    title: title.text.trim().isEmpty
-                        ? 'Journal entry'
-                        : title.text.trim(),
-                    body: body.text.trim(),
-                    mood: today.isEmpty ? -1 : today.first.mood,
-                  ));
-                },
-                style: FilledButton.styleFrom(
-                    backgroundColor: _blue,
-                    minimumSize: const Size.fromHeight(50)),
-                child: const Text('Save entry'),
-              ),
-            ],
-          ),
-        ),
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (context) => StudentJournalScreen(
+        journals: widget.journals,
+        entries: widget.entries,
       ),
-    );
-    // Wait for the sheet's closing transition before disposing its controllers.
-    if (mounted && entry != null) {
-      setState(() => widget.journals.insert(0, entry));
-    }
-    await Future<void>.delayed(const Duration(milliseconds: 400));
-    title.dispose();
-    body.dispose();
+    ));
+    if (mounted) setState(() {});
   }
 
   Widget _card(Widget child) => Container(
@@ -114,9 +62,7 @@ class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
     final now = DateTime.now();
     final monday =
         DateUtils.dateOnly(now).subtract(Duration(days: now.weekday - 1));
-    final demo = widget.entries.isEmpty;
     final values = List<int?>.generate(7, (index) {
-      if (demo) return [3, 4, 2, 3, 5, 4, 4][index];
       final matches = widget.entries.where((entry) =>
           DateUtils.isSameDay(entry.date, monday.add(Duration(days: index))));
       return matches.isEmpty ? null : matches.first.mood + 1;
@@ -243,8 +189,7 @@ class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
                                 child: Text('$average/5   avg mood',
                                     style: const TextStyle(
                                         fontSize: 11, color: _blue))),
-                            Text(
-                                '${recorded.length} check-ins${demo ? " · Sample week" : " this week"}',
+                            Text('${recorded.length} check-ins this week',
                                 style: const TextStyle(
                                     fontSize: 10, color: _muted)),
                           ]),
@@ -363,7 +308,7 @@ class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
                         style: TextStyle(
                             fontSize: 15, fontWeight: FontWeight.w600))),
                 const SizedBox(height: 10),
-                const Text('Entries are kept for this session only.',
+                const Text('Entries clear when the app restarts.',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 10, color: _muted)),
               ],

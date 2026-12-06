@@ -98,7 +98,7 @@ class _StudentCounsellorChatScreenState
                     color: message.fromStudent ? Colors.white : _ink)),
             const SizedBox(height: 8),
             Text(
-                '${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(message.time))}${message.fromStudent ? " · Preview" : " · Sample"}',
+                '${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(message.time))}${message.fromStudent ? " - Not sent" : ""}',
                 style: TextStyle(
                     fontSize: 10,
                     color: message.fromStudent ? Colors.white70 : _muted)),
@@ -165,10 +165,7 @@ class _StudentCounsellorChatScreenState
                                         color: const Color(0xFFFFB04F),
                                         borderRadius:
                                             BorderRadius.circular(20)),
-                                    child: Text(
-                                        widget.available
-                                            ? '◷ Available · sample'
-                                            : '◷ Away · sample',
+                                    child: Text('Availability not confirmed',
                                         style: const TextStyle(
                                             fontSize: 10, color: _ink))),
                                 const SizedBox(height: 8),
@@ -198,12 +195,12 @@ class _StudentCounsellorChatScreenState
                     const SizedBox(height: 12),
                     if (widget.messages.isEmpty)
                       _notice(widget.available
-                          ? 'Start a conversation below. This is a chat preview.'
-                          : 'This counsellor is away. You can compose a preview message below.'),
+                          ? 'Write what?s on your mind. Messages stay on this device until you close the app.'
+                          : 'You can write a message below. Delivery is currently unavailable.'),
                     for (final message in widget.messages) _bubble(message),
                     const SizedBox(height: 4),
                     _notice(
-                        'Preview only. Messages are not sent or monitored. This is not an emergency service.',
+                        'Messages are not being delivered or monitored. This is not an emergency service.',
                         warning: true),
                   ],
                 )),
@@ -236,7 +233,7 @@ class _StudentCounsellorChatScreenState
                         )),
                         const SizedBox(width: 12),
                         IconButton.filled(
-                          tooltip: 'Add preview message',
+                          tooltip: 'Add message',
                           onPressed: _send,
                           style: IconButton.styleFrom(
                               backgroundColor: _blue,

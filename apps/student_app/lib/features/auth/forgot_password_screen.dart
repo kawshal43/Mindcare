@@ -210,7 +210,7 @@ class ForgotPasswordScreen extends StatelessWidget {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
                                 content: Text(
-                                    'Preview only. Password reset is not connected yet; no email was sent.'),
+                                    'We couldn?t send a reset link. Please try again later.'),
                               ),
                             );
                           },

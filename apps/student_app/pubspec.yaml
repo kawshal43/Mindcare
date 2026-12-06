@@ -10,6 +10,7 @@ environment:
   flutter: ">=3.27.0"
 
 dependencies:
+  url_launcher: ^6.3.3
   flutter:
     sdk: flutter
   mindcare_core:

@@ -1,0 +1,288 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+class StudentResourcesScreen extends StatelessWidget {
+  const StudentResourcesScreen({super.key});
+
+  static const _blue = Color(0xFF1469FF);
+  static const _ink = Color(0xFF14223B);
+  static const _muted = Color(0xFF7C8798);
+  static const _website = 'https://ou.ac.lk/counselling-unit/';
+
+  Future<void> _open(BuildContext context, String url, String fallback) async {
+    try {
+      if (await launchUrl(Uri.parse(url))) return;
+    } catch (_) {
+      // Devices without a matching app can still copy the contact information.
+    }
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: const Text('Could not open an app. You can copy the details.'),
+      action: SnackBarAction(
+          label: 'Copy',
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: fallback));
+          }),
+    ));
+  }
+
+  Widget _section(String title, Widget child) => Container(
+        margin: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+            color: Colors.white, borderRadius: BorderRadius.circular(24)),
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(title,
+              style: const TextStyle(
+                  fontSize: 17, fontWeight: FontWeight.w700, color: _ink)),
+          const SizedBox(height: 14),
+          child,
+        ]),
+      );
+
+  Widget _contact(BuildContext context, IconData icon, String title,
+          String detail, String url,
+          {String? note}) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Material(
+            color: const Color(0xFFEAF0FF),
+            borderRadius: BorderRadius.circular(17),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => _open(context, url, detail),
+              child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(children: [
+                    Icon(icon, color: _blue, size: 23),
+                    const SizedBox(width: 12),
+                    Expanded(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                          Text(title,
+                              style:
+                                  const TextStyle(fontSize: 12, color: _muted)),
+                          const SizedBox(height: 5),
+                          Text(detail,
+                              style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: _ink)),
+                          if (note != null) ...[
+                            const SizedBox(height: 5),
+                            Text(note,
+                                style: const TextStyle(
+                                    fontSize: 11, color: _muted)),
+                          ],
+                        ])),
+                    const SizedBox(width: 8),
+                    const Icon(Icons.arrow_outward, size: 18, color: _blue),
+                  ])),
+            )),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF1F0EC),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFFF1F0EC),
+        foregroundColor: _ink,
+        surfaceTintColor: Colors.transparent,
+        leading: IconButton(
+            tooltip: 'Back to dashboard',
+            onPressed: () => Navigator.pop(context),
+            icon: const Icon(Icons.arrow_back)),
+        title: const Text('Resources',
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+      ),
+      body: SafeArea(
+        top: false,
+        child: Center(
+            child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: ListView(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+              children: [
+                Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                        color: _blue, borderRadius: BorderRadius.circular(26)),
+                    child: const Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(Icons.support_agent_rounded,
+                              color: Colors.white, size: 36),
+                          SizedBox(height: 18),
+                          Text('Someone to listen',
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 27,
+                                  fontWeight: FontWeight.w700)),
+                          SizedBox(height: 10),
+                          Text('OUSL Counselling Unit',
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600)),
+                          SizedBox(height: 12),
+                          Text(
+                              'Professional support for enrolled students and staff, through the Department of Psychology & Counselling.',
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                  height: 1.7)),
+                          SizedBox(height: 16),
+                          DecoratedBox(
+                              decoration: BoxDecoration(
+                                  color: Color(0xFFFFB04F),
+                                  borderRadius:
+                                      BorderRadius.all(Radius.circular(20))),
+                              child: Padding(
+                                  padding: EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 9),
+                                  child: Text('Free & confidential',
+                                      style: TextStyle(
+                                          color: _ink,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700)))),
+                        ])),
+                const SizedBox(height: 20),
+                _section(
+                    'Support for everyday challenges',
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      for (final topic in [
+                        'Stress & anxiety',
+                        'Low mood',
+                        'Study difficulties',
+                        'Adjusting to change',
+                        'Relationships & family',
+                        'Work concerns',
+                        'Addiction',
+                        'Confidence',
+                        'Peer pressure'
+                      ])
+                        Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 9),
+                            decoration: BoxDecoration(
+                                color: const Color(0xFFEAF0FF),
+                                borderRadius: BorderRadius.circular(14)),
+                            child: Text(topic,
+                                style: const TextStyle(
+                                    fontSize: 12, color: _ink))),
+                    ])),
+                _section(
+                    'Ways to get support',
+                    Column(children: [
+                      for (final service in [
+                        (
+                          'Individual counselling',
+                          'One-to-one support for personal and emotional concerns.',
+                          Icons.person_outline
+                        ),
+                        (
+                          'Group counselling',
+                          'Explore shared experiences in a confidential group.',
+                          Icons.groups_outlined
+                        ),
+                        (
+                          'Workshops & talks',
+                          'Wellbeing sessions arranged around campus needs.',
+                          Icons.menu_book_outlined
+                        ),
+                        (
+                          'Staff skills training',
+                          'Counselling and psychology development for staff.',
+                          Icons.school_outlined
+                        ),
+                      ])
+                        Padding(
+                            padding: const EdgeInsets.only(bottom: 14),
+                            child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(service.$3, color: _blue, size: 25),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                      child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                        Text(service.$1,
+                                            style: const TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w600,
+                                                color: _ink)),
+                                        const SizedBox(height: 6),
+                                        Text(service.$2,
+                                            style: const TextStyle(
+                                                fontSize: 12,
+                                                height: 1.6,
+                                                color: _muted)),
+                                      ])),
+                                ])),
+                    ])),
+                _section(
+                    'Plan your visit',
+                    const Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Monday–Friday · 8:30 am–4:00 pm',
+                              style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: _blue)),
+                          SizedBox(height: 12),
+                          Text(
+                              'Counselling Unit, Healthcare Centre\nOUSL, Nawala, Nugegoda',
+                              style: TextStyle(
+                                  fontSize: 13, height: 1.7, color: _ink)),
+                          SizedBox(height: 12),
+                          Text(
+                              'Drop in during consultation hours or arrange an appointment. Walk-ins are first come, first served.',
+                              style: TextStyle(
+                                  fontSize: 12, height: 1.7, color: _muted)),
+                        ])),
+                _section(
+                    'Get in touch',
+                    Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _contact(context, Icons.phone_outlined, 'Telephone',
+                              '011 2881361', 'tel:+94112881361',
+                              note:
+                                  'Extension 6702 · Call during consultation hours'),
+                          _contact(context, Icons.phone_android, 'Mobile',
+                              '070 251 0820', 'tel:+94702510820',
+                              note: 'WhatsApp calls also available'),
+                          _contact(
+                              context,
+                              Icons.mail_outline,
+                              'Email',
+                              'counsellor@ou.ac.lk',
+                              'mailto:counsellor@ou.ac.lk'),
+                        ])),
+                FilledButton.icon(
+                    onPressed: () => _open(context, _website, _website),
+                    icon: const Icon(Icons.open_in_new, size: 19),
+                    label: const Text('Visit OUSL counselling page',
+                        textAlign: TextAlign.center),
+                    style: FilledButton.styleFrom(
+                        backgroundColor: _blue,
+                        minimumSize: const Size.fromHeight(54),
+                        padding: const EdgeInsets.all(16))),
+                const SizedBox(height: 14),
+                const Text(
+                    'Source: OUSL Counselling Unit\nCheck the official page for updated hours and contact details.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: _muted, fontSize: 11, height: 1.6)),
+              ]),
+        )),
+      ),
+    );
+  }
+}

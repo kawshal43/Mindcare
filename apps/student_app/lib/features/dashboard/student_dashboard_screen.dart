@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../resources/student_resources_screen.dart';
 import '../profile/student_profile_screen.dart';
 import '../mood/student_mood_screen.dart';
 import '../support/student_support_screen.dart';
@@ -300,6 +301,10 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
               setState(() => _selectedTab = 1);
             } else if (label == 'Chat') {
               setState(() => _selectedTab = 2);
+            } else if (label == 'Resources') {
+              Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (context) => const StudentResourcesScreen(),
+              ));
             } else {
               _comingSoon(context, label);
             }

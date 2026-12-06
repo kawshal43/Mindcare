@@ -117,15 +117,7 @@ class ActivityItem {
 
 /// Synthetic mock records used while backend integration is pending.
 class AdminMockData {
-  // Base counts represent records outside the sample table rows so KPI totals
-  // start at the values shown in the MindCare Figma design and still update
-  // when counsellors or resources are added, edited, or deleted.
   static const String defaultAdminName = 'Alex Perera';
-
-  static const int extraStudentCount = 1246;
-  static const int extraActiveStudentCount = 1236;
-  static const int extraCounsellorCount = 20;
-  static const int extraActiveCounsellorCount = 15;
   static const int extraResourceCount = 13;
   static const int extraPublishedResourceCount = 11;
 

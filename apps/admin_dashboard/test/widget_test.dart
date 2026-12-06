@@ -5,11 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mindcare_admin/app/admin_app.dart';
 import 'package:mindcare_admin/features/auth/admin_auth.dart';
+import 'package:mindcare_admin/shared/admin_models.dart';
 
 void main() {
   Future<_TestFirebaseAuth> pumpAdminApp(
     WidgetTester tester, {
     User? restoredUser,
+    Future<List<AdminUser>> Function()? loadUsers,
   }) async {
     tester.view.physicalSize = const Size(1440, 960);
     tester.view.devicePixelRatio = 1.0;
@@ -18,7 +20,10 @@ void main() {
 
     final firebaseAuth = _TestFirebaseAuth(restoredUser);
     addTearDown(firebaseAuth.close);
-    await tester.pumpWidget(MindCareAdminApp(auth: AdminAuth(firebaseAuth)));
+    await tester.pumpWidget(MindCareAdminApp(
+      auth: AdminAuth(firebaseAuth),
+      loadUsers: loadUsers ?? () async => AdminMockData.initialUsers(),
+    ));
     await tester.pumpAndSettle();
     return firebaseAuth;
   }
@@ -134,7 +139,7 @@ void main() {
     expect(find.text('Total Students'), findsNothing);
   });
 
-  testWidgets('allows searching users and toggling account status',
+  testWidgets('shows account statuses and searches the loaded directory',
       (tester) async {
     await signInAsAdmin(tester);
 
@@ -150,39 +155,34 @@ void main() {
     expect(find.text('R. Jayasinghe'), findsOneWidget);
     expect(find.text('K. Fernando'), findsNothing);
 
-    await tester.tap(find.text('Enable'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Disable'), findsOneWidget);
+    expect(find.text('Disabled'), findsOneWidget);
   });
 
-  testWidgets('creates a new counsellor account and displays it in View Users',
+  testWidgets('shows a directory error and reloads accounts on refresh',
       (tester) async {
-    await signInAsAdmin(tester);
+    var attempts = 0;
+    await pumpAdminApp(
+      tester,
+      restoredUser: _TestUser(_testAdminEmail, isAdmin: true),
+      loadUsers: () async {
+        attempts++;
+        if (attempts == 1) {
+          throw StateError('Directory unavailable');
+        }
+        return AdminMockData.initialUsers();
+      },
+    );
+    expect(find.text('Could not load user accounts.'), findsOneWidget);
+    await tester.tap(find.text('View All Users'));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not load user accounts.'), findsOneWidget);
 
-    await tester.tap(find.text('Create Counsellor Account'));
+    await tester.tap(find.text('Refresh users'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Counsellor details'), findsOneWidget);
-
-    await tester.enterText(
-      find.byType(TextFormField).at(0),
-      'Dr. Kamal Perera',
-    );
-    await tester.enterText(
-      find.byType(TextFormField).at(1),
-      'kamal.perera@mindcare.edu',
-    );
-    await tester.enterText(
-      find.byType(TextFormField).at(2),
-      'securePass123',
-    );
-
-    await tester.tap(find.text('Create Account'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Dr. Kamal Perera'), findsOneWidget);
-    expect(find.text('kamal.perera@mindcare.edu'), findsOneWidget);
+    expect(attempts, 2);
+    expect(find.text('Could not load user accounts.'), findsNothing);
+    expect(find.text('R. Jayasinghe'), findsOneWidget);
   });
 
   testWidgets(

@@ -10,6 +10,7 @@ class AdminDashboardScreen extends StatelessWidget {
     super.key,
     required this.greetingName,
     required this.users,
+    required this.userListMessage,
     required this.resources,
     required this.onCreateCounsellor,
     required this.onViewAllUsers,
@@ -19,7 +20,8 @@ class AdminDashboardScreen extends StatelessWidget {
   });
 
   final String greetingName;
-  final List<AdminUser> users;
+  final List<AdminUser>? users;
+  final String? userListMessage;
   final List<SupportResource> resources;
   final VoidCallback onCreateCounsellor;
   final VoidCallback onViewAllUsers;
@@ -35,7 +37,7 @@ class AdminDashboardScreen extends StatelessWidget {
     int activeCounsellorRows = 0;
     final recentCounsellors = <AdminUser>[];
 
-    for (final user in users) {
+    for (final user in users ?? const <AdminUser>[]) {
       if (user.role == AdminUserRole.student) {
         studentRows += 1;
         if (user.isActive) {
@@ -52,14 +54,10 @@ class AdminDashboardScreen extends StatelessWidget {
       }
     }
 
-    final totalStudents = AdminMockData.extraStudentCount + studentRows;
-    final totalCounsellors =
-        AdminMockData.extraCounsellorCount + counsellorRows;
-    final activeAccounts = AdminMockData.extraActiveStudentCount +
-        AdminMockData.extraActiveCounsellorCount +
-        activeStudentRows +
-        activeCounsellorRows;
-    final totalAccounts = totalStudents + totalCounsellors;
+    final totalStudents = users == null ? null : studentRows;
+    final totalCounsellors = users == null ? null : counsellorRows;
+    final activeAccounts =
+        users == null ? null : activeStudentRows + activeCounsellorRows;
     final totalResources = AdminMockData.extraResourceCount + resources.length;
     final publishedResources =
         AdminMockData.extraPublishedResourceCount + resources.length;
@@ -73,7 +71,7 @@ class AdminDashboardScreen extends StatelessWidget {
           totalStudents: totalStudents,
           totalCounsellors: totalCounsellors,
           activeAccounts: activeAccounts,
-          totalAccounts: totalAccounts,
+          totalAccounts: users?.length,
           totalResources: totalResources,
           publishedResources: publishedResources,
         ),
@@ -133,10 +131,10 @@ class AdminDashboardScreen extends StatelessWidget {
   }
 
   Widget _buildStatCardsGrid({
-    required int totalStudents,
-    required int totalCounsellors,
-    required int activeAccounts,
-    required int totalAccounts,
+    required int? totalStudents,
+    required int? totalCounsellors,
+    required int? activeAccounts,
+    required int? totalAccounts,
     required int totalResources,
     required int publishedResources,
   }) {
@@ -144,22 +142,24 @@ class AdminDashboardScreen extends StatelessWidget {
       _StatCard(
         icon: Icons.people_outline,
         label: 'Total Students',
-        value: '$totalStudents',
+        value: totalStudents?.toString() ?? '—',
         subtitle: 'Self-registered',
         color: AdminTheme.accentPurple,
       ),
       _StatCard(
         icon: Icons.people_outline,
         label: 'Total Counsellors',
-        value: '$totalCounsellors',
+        value: totalCounsellors?.toString() ?? '—',
         subtitle: 'Admin-created',
         color: AdminTheme.accentGreen,
       ),
       _StatCard(
         icon: Icons.verified_user_outlined,
         label: 'Active Accounts',
-        value: '$activeAccounts',
-        subtitle: 'Of $totalAccounts total',
+        value: activeAccounts?.toString() ?? '—',
+        subtitle: totalAccounts == null
+            ? 'Count unavailable'
+            : 'Of $totalAccounts total',
         color: AdminTheme.accentOrange,
       ),
       _StatCard(
@@ -249,11 +249,11 @@ class AdminDashboardScreen extends StatelessWidget {
             ),
           ),
           if (recentCounsellors.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(24),
+            Padding(
+              padding: const EdgeInsets.all(24),
               child: Text(
-                'No counsellors created yet.',
-                style: TextStyle(color: AdminTheme.textSecondary),
+                userListMessage ?? 'No counsellors created yet.',
+                style: const TextStyle(color: AdminTheme.textSecondary),
               ),
             )
           else

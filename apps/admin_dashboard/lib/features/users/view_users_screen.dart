@@ -9,14 +9,14 @@ class ViewUsersScreen extends StatefulWidget {
   const ViewUsersScreen({
     super.key,
     required this.users,
-    required this.onAddCounsellor,
-    required this.onToggleUserStatus,
+    required this.onRefresh,
+    this.userListMessage,
     this.initialSearchQuery = '',
   });
 
   final List<AdminUser> users;
-  final VoidCallback onAddCounsellor;
-  final ValueChanged<AdminUser> onToggleUserStatus;
+  final VoidCallback onRefresh;
+  final String? userListMessage;
   final String initialSearchQuery;
 
   @override
@@ -100,9 +100,10 @@ class _ViewUsersScreenState extends State<ViewUsersScreen> {
                 ),
               ],
             ),
-            ElevatedButton(
-              onPressed: widget.onAddCounsellor,
-              child: const Text('Add Counsellor'),
+            OutlinedButton.icon(
+              onPressed: widget.onRefresh,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Refresh users'),
             ),
           ],
         ),
@@ -161,12 +162,15 @@ class _ViewUsersScreenState extends State<ViewUsersScreen> {
               ),
               const SizedBox(height: 20),
               if (filteredUsers.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 40),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 40),
                   child: Center(
                     child: Text(
-                      'No matching user accounts found.',
-                      style: TextStyle(
+                      widget.userListMessage ??
+                          (widget.users.isEmpty
+                              ? 'No user accounts found.'
+                              : 'No matching user accounts found.'),
+                      style: const TextStyle(
                         fontSize: 14,
                         color: AdminTheme.textSecondary,
                       ),
@@ -222,16 +226,6 @@ class _ViewUsersScreenState extends State<ViewUsersScreen> {
                                 ),
                               ),
                             ),
-                            DataColumn(
-                              label: Text(
-                                'Action',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: AdminTheme.textSecondary,
-                                ),
-                              ),
-                            ),
                           ],
                           rows: [
                             for (final user in filteredUsers)
@@ -273,20 +267,6 @@ class _ViewUsersScreenState extends State<ViewUsersScreen> {
                                     ),
                                   ),
                                   DataCell(StatusBadge(status: user.status)),
-                                  DataCell(
-                                    TextButton(
-                                      onPressed: () =>
-                                          widget.onToggleUserStatus(user),
-                                      child: Text(
-                                        user.isActive ? 'Disable' : 'Enable',
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                          color: AdminTheme.primaryBlue,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
                                 ],
                               ),
                           ],

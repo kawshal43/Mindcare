@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../features/auth/admin_auth.dart';
 import '../features/auth/admin_login_screen.dart';
-import '../features/counsellors/add_counsellor_screen.dart';
 import '../features/dashboard/admin_dashboard_screen.dart';
 import '../features/dashboard/recent_activity_panel.dart';
 import '../features/resources/support_resources_screen.dart';
@@ -13,9 +12,14 @@ import 'admin_theme.dart';
 
 /// Root widget for the MindCare administrator web dashboard.
 class MindCareAdminApp extends StatelessWidget {
-  const MindCareAdminApp({super.key, required this.auth});
+  const MindCareAdminApp({
+    super.key,
+    required this.auth,
+    required this.loadUsers,
+  });
 
   final AdminAuth auth;
+  final Future<List<AdminUser>> Function() loadUsers;
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +42,7 @@ class MindCareAdminApp extends StatelessWidget {
               key: ValueKey(email),
               email: email,
               signOut: auth.signOut,
+              loadUsers: loadUsers,
             );
           }
 
@@ -53,12 +58,18 @@ class MindCareAdminApp extends StatelessWidget {
   }
 }
 
-/// Manages the current navigation section and mock data for a signed-in admin.
+/// Manages navigation and data for a signed-in admin.
 class _AdminRootFlow extends StatefulWidget {
-  const _AdminRootFlow({super.key, required this.email, required this.signOut});
+  const _AdminRootFlow({
+    super.key,
+    required this.email,
+    required this.signOut,
+    required this.loadUsers,
+  });
 
   final String email;
   final Future<void> Function() signOut;
+  final Future<List<AdminUser>> Function() loadUsers;
 
   @override
   State<_AdminRootFlow> createState() => _AdminRootFlowState();
@@ -71,17 +82,16 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
   AdminSection _currentSection = AdminSection.dashboard;
   String _userSearchFilter = '';
 
-  late List<AdminUser> _users;
+  late Future<List<AdminUser>> _users;
   late List<SupportResource> _resources;
   late List<ActivityItem> _activities;
-  int _nextCounsellorNumber = 105;
   int _nextResourceNumber = 106;
 
   @override
   void initState() {
     super.initState();
     _adminEmail = widget.email;
-    _users = List<AdminUser>.from(AdminMockData.initialUsers());
+    _users = widget.loadUsers();
     _resources = List<SupportResource>.from(AdminMockData.initialResources());
     _activities = List<ActivityItem>.from(AdminMockData.initialActivities());
   }
@@ -128,79 +138,10 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
     });
   }
 
-  void _handleToggleUserStatus(AdminUser targetUser) {
-    final nextStatus =
-        targetUser.isActive ? AccountStatus.disabled : AccountStatus.active;
-    final updatedUsers = <AdminUser>[];
-
-    for (final user in _users) {
-      if (user.id == targetUser.id) {
-        updatedUsers.add(user.copyWith(status: nextStatus));
-      } else {
-        updatedUsers.add(user);
-      }
-    }
-
-    final isNowDisabled = nextStatus == AccountStatus.disabled;
-    final newActivity = ActivityItem(
-      title: isNowDisabled
-          ? '${targetUser.roleLabel} account disabled'
-          : 'Account status changed',
-      description: isNowDisabled
-          ? '${targetUser.fullName} was disabled. Access has been revoked.'
-          : '${targetUser.fullName} was enabled.',
-      timeAndActor: 'Just now • $_adminName',
-      type: isNowDisabled
-          ? ActivityType.accountDisabled
-          : ActivityType.statusChanged,
-    );
-
+  void _reloadUsers() {
     setState(() {
-      _users = updatedUsers;
-      _activities = [newActivity, ..._activities];
+      _users = widget.loadUsers();
     });
-
-    final statusWord = isNowDisabled ? 'disabled' : 'enabled';
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('${targetUser.fullName} has been $statusWord.'),
-      ),
-    );
-  }
-
-  void _handleCreateCounsellor({
-    required String fullName,
-    required String email,
-  }) {
-    final newUser = AdminUser(
-      id: 'c-$_nextCounsellorNumber',
-      fullName: fullName,
-      email: email,
-      role: AdminUserRole.counsellor,
-      status: AccountStatus.active,
-      createdDateLabel: formatAdminDate(DateTime.now()),
-    );
-    _nextCounsellorNumber += 1;
-
-    final newActivity = ActivityItem(
-      title: 'Counsellor account created',
-      description: '$fullName was added to your care team.',
-      timeAndActor: 'Just now • $_adminName',
-      type: ActivityType.counsellorCreated,
-    );
-
-    setState(() {
-      _users = [newUser, ..._users];
-      _activities = [newActivity, ..._activities];
-      _currentSection = AdminSection.viewUsers;
-      _userSearchFilter = '';
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Counsellor account created for $fullName.'),
-      ),
-    );
   }
 
   void _recordResourceChange({
@@ -301,12 +242,13 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
     }
   }
 
-  Widget _buildSectionBody() {
+  Widget _buildSectionBody(List<AdminUser>? users, String? userListMessage) {
     switch (_currentSection) {
       case AdminSection.dashboard:
         return AdminDashboardScreen(
           greetingName: _adminName,
-          users: _users,
+          users: users,
+          userListMessage: userListMessage,
           resources: _resources,
           onCreateCounsellor: () => _openSection(AdminSection.addCounsellor),
           onViewAllUsers: () => _openSection(AdminSection.viewUsers),
@@ -319,16 +261,15 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
         );
       case AdminSection.viewUsers:
         return ViewUsersScreen(
-          users: _users,
+          users: users ?? const [],
+          userListMessage: userListMessage,
           initialSearchQuery: _userSearchFilter,
-          onAddCounsellor: () => _openSection(AdminSection.addCounsellor),
-          onToggleUserStatus: _handleToggleUserStatus,
+          onRefresh: _reloadUsers,
         );
       case AdminSection.addCounsellor:
-        return AddCounsellorScreen(
-          existingUsers: _users,
-          onCreateCounsellor: _handleCreateCounsellor,
-          onCancel: () => _openSection(AdminSection.viewUsers),
+        return const _SectionPlaceholderCard(
+          title: 'Add Counsellor',
+          message: 'Counsellor account setup is pending.',
         );
       case AdminSection.supportResources:
         return SupportResourcesScreen(
@@ -361,7 +302,18 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
       rightPanel: showActivityPanel
           ? RecentActivityPanel(activities: _activities)
           : null,
-      body: _buildSectionBody(),
+      body: FutureBuilder<List<AdminUser>>(
+        future: _users,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return _buildSectionBody(null, 'Loading user accounts…');
+          }
+          if (snapshot.hasError) {
+            return _buildSectionBody(null, 'Could not load user accounts.');
+          }
+          return _buildSectionBody(snapshot.requireData, null);
+        },
+      ),
     );
   }
 }

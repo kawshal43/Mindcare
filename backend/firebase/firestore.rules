@@ -2,8 +2,54 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isActiveUser() {
+      return request.auth != null
+        && get(/databases/$(database)/documents/userProfiles/$(request.auth.uid)).data.status == 'active'
+        && get(/databases/$(database)/documents/userProfiles/$(request.auth.uid)).data.role in ['student', 'counsellor'];
+    }
+
+    function hasValidProfileValues() {
+      let profile = request.resource.data;
+      return profile.displayName is string
+        && profile.displayName.size() > 0
+        && profile.displayName.size() <= 80
+        && profile.displayName.matches('.*\\S.*')
+        && profile.anonymousChat is bool
+        && profile.notificationsEnabled is bool
+        && profile.isOnDuty is bool
+        && profile.workingStartMinutes is int
+        && profile.workingEndMinutes is int
+        && profile.workingStartMinutes >= 0
+        && profile.workingEndMinutes <= 1440
+        && profile.workingStartMinutes < profile.workingEndMinutes;
+    }
+
     match /accountDirectory/{uid} {
       allow read: if request.auth != null && request.auth.token.admin == true;
+    }
+
+    match /userProfiles/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow update: if request.auth != null
+        && request.auth.uid == uid
+        && isActiveUser()
+        && hasValidProfileValues()
+        && (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'displayName', 'anonymousChat', 'notificationsEnabled'
+          ])
+          || (
+            resource.data.role == 'counsellor'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'displayName', 'anonymousChat', 'notificationsEnabled',
+              'isOnDuty', 'workingStartMinutes', 'workingEndMinutes'
+            ])
+          )
+        );
+    }
+
+    match /counsellorDirectory/{uid} {
+      allow read: if isActiveUser() && resource.data.status == 'active';
     }
   }
 }

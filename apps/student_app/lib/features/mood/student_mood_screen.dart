@@ -19,7 +19,7 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
     ('Very low', Icons.sentiment_very_dissatisfied, Color(0xFF7954FF)),
     ('Low', Icons.sentiment_dissatisfied, Color(0xFFFF5598)),
     ('Okay', Icons.sentiment_neutral, Color(0xFFFFB04F)),
-    ('Good', Icons.sentiment_satisfied_alt, Color(0xFF41F54E)),
+    ('Good', Icons.sentiment_satisfied_alt, Color(0xFF40CA49)),
     ('Great', Icons.sentiment_very_satisfied, Color(0xFFFF6A13)),
   ];
   final _reflection = TextEditingController();
@@ -150,16 +150,14 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
                                   child: Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      Icon(mood.$2, size: 24, color: _ink),
+                                      Icon(mood.$2, size: 24, color: Colors.white),
                                       const SizedBox(height: 8),
                                       Text(mood.$1,
                                           textAlign: TextAlign.center,
-                                          style: TextStyle(
+                                          style: const TextStyle(
                                               fontSize: 11,
                                               fontWeight: FontWeight.w600,
-                                              color: index == 0
-                                                  ? Colors.white
-                                                  : _ink)),
+                                              color: Colors.white)),
                                     ],
                                   ),
                                 ),

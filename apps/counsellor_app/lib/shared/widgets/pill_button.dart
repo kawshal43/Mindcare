@@ -6,7 +6,7 @@ class PillButton extends StatelessWidget {
     super.key,
     required this.text,
     required this.onPressed,
-    this.backgroundColor = AppColors.primaryBlue,
+    this.backgroundColor = AppColors.buttonBlue,
     this.textColor = AppColors.surface,
     this.height = 52,
     this.fontSize = 15,

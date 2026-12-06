@@ -6,6 +6,7 @@ import '../../../shared/widgets/code_avatar.dart';
 import '../../../shared/widgets/notice_banner.dart';
 import '../../../shared/widgets/page_header.dart';
 import '../../../shared/widgets/pill_button.dart';
+import '../../../shared/widgets/responsive_page.dart';
 import '../../../shared/widgets/status_badge.dart';
 
 class SessionRequestsScreen extends StatefulWidget {
@@ -35,10 +36,11 @@ class _SessionRequestsScreenState extends State<SessionRequestsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isSmallPhone = MediaQuery.sizeOf(context).width < 360;
     final visibleRequests = _getVisibleRequests();
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+    return ResponsivePage(
+      maxWidth: 680,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -95,6 +97,7 @@ class _SessionRequestsScreenState extends State<SessionRequestsScreen> {
             for (final request in visibleRequests) ...[
               _RequestCard(
                 request: request,
+                isSmallPhone: isSmallPhone,
                 onViewSchedule: widget.onViewSchedule,
               ),
               const SizedBox(height: 16),
@@ -151,10 +154,12 @@ class _FilterChipPill extends StatelessWidget {
 class _RequestCard extends StatelessWidget {
   const _RequestCard({
     required this.request,
+    required this.isSmallPhone,
     required this.onViewSchedule,
   });
 
   final SessionRequestItem request;
+  final bool isSmallPhone;
   final VoidCallback onViewSchedule;
 
   Color _getBadgeColor() {
@@ -167,11 +172,21 @@ class _RequestCard extends StatelessWidget {
     return AppColors.orange;
   }
 
+  double _getBadgePadding() {
+    if (isSmallPhone) {
+      return 14;
+    }
+    if (request.isHighPriority) {
+      return 26;
+    }
+    return 22;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(isSmallPhone ? 16 : 20),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(24),
@@ -182,17 +197,21 @@ class _RequestCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CodeAvatar(code: request.studentCode, size: 48),
-              const SizedBox(width: 14),
+              CodeAvatar(
+                code: request.studentCode,
+                size: isSmallPhone ? 42 : 48,
+                fontSize: isSmallPhone ? 13 : 14,
+              ),
+              SizedBox(width: isSmallPhone ? 12 : 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       request.displayName,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppColors.textDark,
-                        fontSize: 18,
+                        fontSize: isSmallPhone ? 16 : 18,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -200,7 +219,7 @@ class _RequestCard extends StatelessWidget {
                     StatusBadge(
                       text: request.badgeText,
                       backgroundColor: _getBadgeColor(),
-                      horizontalPadding: request.isHighPriority ? 26 : 22,
+                      horizontalPadding: _getBadgePadding(),
                     ),
                   ],
                 ),
@@ -225,11 +244,13 @@ class _RequestCard extends StatelessWidget {
                 size: 16,
               ),
               const SizedBox(width: 8),
-              Text(
-                request.timeLabel,
-                style: const TextStyle(
-                  color: AppColors.textMuted,
-                  fontSize: 13,
+              Expanded(
+                child: Text(
+                  request.timeLabel,
+                  style: const TextStyle(
+                    color: AppColors.textMuted,
+                    fontSize: 13,
+                  ),
                 ),
               ),
             ],

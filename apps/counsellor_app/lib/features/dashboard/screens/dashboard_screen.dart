@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../app/theme.dart';
 import '../../../shared/mock_data.dart';
 import '../../../shared/widgets/page_header.dart';
+import '../../../shared/widgets/responsive_page.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({
@@ -31,8 +32,12 @@ class DashboardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isSmallPhone = screenWidth < 360;
+    final statGap = isSmallPhone ? 8.0 : 10.0;
+
+    return ResponsivePage(
+      maxWidth: 680,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -51,41 +56,52 @@ class DashboardScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: _OverviewStatCard(
-                  count: _twoDigits(MockCounsellorData.newRequestsCount),
-                  label: 'New requests',
-                  backgroundColor: AppColors.pink,
-                  textColor: AppColors.textDark,
-                  onTap: onOpenRequests,
+          // Keep all three overview cards the same height if labels wrap.
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _OverviewStatCard(
+                    count: _twoDigits(MockCounsellorData.newRequestsCount),
+                    label: 'New requests',
+                    backgroundColor: AppColors.pink,
+                    textColor: AppColors.textDark,
+                    isSmallPhone: isSmallPhone,
+                    onTap: onOpenRequests,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _OverviewStatCard(
-                  count: _twoDigits(MockCounsellorData.scheduledSessionsCount),
-                  label: 'Sessions',
-                  backgroundColor: AppColors.primaryBlue,
-                  textColor: AppColors.surface,
-                  onTap: onOpenSchedule,
+                SizedBox(width: statGap),
+                Expanded(
+                  child: _OverviewStatCard(
+                    count:
+                        _twoDigits(MockCounsellorData.scheduledSessionsCount),
+                    label: 'Sessions',
+                    backgroundColor: AppColors.primaryBlue,
+                    textColor: AppColors.surface,
+                    isSmallPhone: isSmallPhone,
+                    onTap: onOpenSchedule,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _OverviewStatCard(
-                  count: _twoDigits(unreadChatsCount),
-                  label: 'Unread chats',
-                  backgroundColor: AppColors.orange,
-                  textColor: AppColors.textDark,
-                  onTap: onOpenMessages,
+                SizedBox(width: statGap),
+                Expanded(
+                  child: _OverviewStatCard(
+                    count: _twoDigits(unreadChatsCount),
+                    label: 'Unread chats',
+                    backgroundColor: AppColors.orange,
+                    textColor: AppColors.textDark,
+                    isSmallPhone: isSmallPhone,
+                    onTap: onOpenMessages,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 18),
-          _NextSessionCard(onViewSchedule: onOpenSchedule),
+          _NextSessionCard(
+            isSmallPhone: isSmallPhone,
+            onViewSchedule: onOpenSchedule,
+          ),
           const SizedBox(height: 24),
           const Text(
             'Quick actions',
@@ -96,63 +112,92 @@ class DashboardScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: _QuickActionCard(
-                  title: 'Session requests',
-                  subtitle: 'Review pending',
-                  icon: Icons.calendar_today_outlined,
-                  iconColor: AppColors.primaryBlue,
-                  backgroundColor: AppColors.pink,
-                  textColor: AppColors.textDark,
-                  onTap: onOpenRequests,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _QuickActionCard(
-                  title: 'Messages',
-                  subtitle: 'Read conversations',
-                  icon: Icons.chat_bubble_outline,
-                  iconColor: AppColors.primaryBlue,
-                  backgroundColor: AppColors.orange,
-                  textColor: AppColors.textDark,
-                  onTap: onOpenMessages,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _QuickActionCard(
-                  title: 'Session notes',
-                  subtitle: 'Continue a draft',
-                  icon: Icons.edit_outlined,
-                  iconColor: AppColors.purple,
-                  backgroundColor: AppColors.purple,
-                  textColor: AppColors.surface,
-                  onTap: onOpenNotes,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _QuickActionCard(
-                  title: 'Availability',
-                  subtitle: 'Update your hours',
-                  icon: Icons.access_time,
-                  iconColor: AppColors.primaryBlue,
-                  backgroundColor: AppColors.green,
-                  textColor: AppColors.textDark,
-                  onTap: onOpenAvailability,
-                ),
-              ),
-            ],
-          ),
+          _buildQuickActions(),
         ],
       ),
+    );
+  }
+
+  Widget _buildQuickActions() {
+    final cards = [
+      _QuickActionCard(
+        title: 'Session requests',
+        subtitle: 'Review pending',
+        icon: Icons.calendar_today_outlined,
+        iconColor: AppColors.primaryBlue,
+        backgroundColor: AppColors.pink,
+        textColor: AppColors.textDark,
+        onTap: onOpenRequests,
+      ),
+      _QuickActionCard(
+        title: 'Messages',
+        subtitle: 'Read conversations',
+        icon: Icons.chat_bubble_outline,
+        iconColor: AppColors.primaryBlue,
+        backgroundColor: AppColors.orange,
+        textColor: AppColors.textDark,
+        onTap: onOpenMessages,
+      ),
+      _QuickActionCard(
+        title: 'Session notes',
+        subtitle: 'Continue a draft',
+        icon: Icons.edit_outlined,
+        iconColor: AppColors.purple,
+        backgroundColor: AppColors.purple,
+        textColor: AppColors.surface,
+        onTap: onOpenNotes,
+      ),
+      _QuickActionCard(
+        title: 'Availability',
+        subtitle: 'Update your hours',
+        icon: Icons.access_time,
+        iconColor: AppColors.primaryBlue,
+        backgroundColor: AppColors.green,
+        textColor: AppColors.textDark,
+        onTap: onOpenAvailability,
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 280) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (int i = 0; i < cards.length; i++) ...[
+                cards[i],
+                if (i < cards.length - 1) const SizedBox(height: 12),
+              ],
+            ],
+          );
+        }
+
+        return Column(
+          children: [
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: cards[0]),
+                  const SizedBox(width: 12),
+                  Expanded(child: cards[1]),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: cards[2]),
+                  const SizedBox(width: 12),
+                  Expanded(child: cards[3]),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -163,6 +208,7 @@ class _OverviewStatCard extends StatelessWidget {
     required this.label,
     required this.backgroundColor,
     required this.textColor,
+    required this.isSmallPhone,
     required this.onTap,
   });
 
@@ -170,6 +216,7 @@ class _OverviewStatCard extends StatelessWidget {
   final String label;
   final Color backgroundColor;
   final Color textColor;
+  final bool isSmallPhone;
   final VoidCallback onTap;
 
   @override
@@ -181,7 +228,12 @@ class _OverviewStatCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(20),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 22, 10, 18),
+          padding: EdgeInsets.fromLTRB(
+            isSmallPhone ? 10 : 12,
+            isSmallPhone ? 16 : 22,
+            isSmallPhone ? 8 : 10,
+            isSmallPhone ? 14 : 18,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -189,18 +241,18 @@ class _OverviewStatCard extends StatelessWidget {
                 count,
                 style: TextStyle(
                   color: textColor,
-                  fontSize: 24,
+                  fontSize: isSmallPhone ? 20 : 24,
                   fontWeight: FontWeight.bold,
                 ),
               ),
               const SizedBox(height: 8),
               Text(
                 label,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: textColor,
-                  fontSize: 12,
+                  fontSize: isSmallPhone ? 11 : 12,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -213,15 +265,21 @@ class _OverviewStatCard extends StatelessWidget {
 }
 
 class _NextSessionCard extends StatelessWidget {
-  const _NextSessionCard({required this.onViewSchedule});
+  const _NextSessionCard({
+    required this.isSmallPhone,
+    required this.onViewSchedule,
+  });
 
+  final bool isSmallPhone;
   final VoidCallback onViewSchedule;
 
   @override
   Widget build(BuildContext context) {
+    final iconCircleSize = isSmallPhone ? 42.0 : 48.0;
+
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(isSmallPhone ? 16 : 20),
       decoration: BoxDecoration(
         color: AppColors.primaryBlue,
         borderRadius: BorderRadius.circular(24),
@@ -257,9 +315,10 @@ class _NextSessionCard extends StatelessWidget {
                   ],
                 ),
               ),
+              const SizedBox(width: 12),
               Container(
-                width: 48,
-                height: 48,
+                width: iconCircleSize,
+                height: iconCircleSize,
                 decoration: const BoxDecoration(
                   color: AppColors.surface,
                   shape: BoxShape.circle,
@@ -289,7 +348,9 @@ class _NextSessionCard extends StatelessWidget {
                 backgroundColor: AppColors.surface,
                 foregroundColor: AppColors.primaryBlue,
                 elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 34),
+                padding: EdgeInsets.symmetric(
+                  horizontal: isSmallPhone ? 24 : 34,
+                ),
                 shape: const StadiumBorder(),
               ),
               child: const Text(
@@ -348,7 +409,7 @@ class _QuickActionCard extends StatelessWidget {
               const SizedBox(height: 14),
               Text(
                 title,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: textColor,
@@ -359,7 +420,7 @@ class _QuickActionCard extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 subtitle,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: textColor,

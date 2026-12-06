@@ -221,40 +221,46 @@ class _CounsellorShellState extends State<CounsellorShell> {
             top: BorderSide(color: AppColors.navDivider, width: 1),
           ),
         ),
-        child: BottomNavigationBar(
-          currentIndex: selectedTab,
-          onTap: _onBottomTabTapped,
-          type: BottomNavigationBarType.fixed,
-          backgroundColor: AppColors.background,
-          elevation: 0,
-          selectedItemColor: AppColors.primaryBlue,
-          unselectedItemColor: AppColors.textDark,
-          selectedLabelStyle: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: BottomNavigationBar(
+              currentIndex: selectedTab,
+              onTap: _onBottomTabTapped,
+              type: BottomNavigationBarType.fixed,
+              backgroundColor: AppColors.background,
+              elevation: 0,
+              selectedItemColor: AppColors.primaryBlue,
+              unselectedItemColor: AppColors.textDark,
+              selectedLabelStyle: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+              ),
+              unselectedLabelStyle: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+              ),
+              items: const [
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.home_outlined),
+                  label: 'Home',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.calendar_today_outlined),
+                  label: 'Sessions',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.chat_bubble_outline),
+                  label: 'Chat',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.person_outline),
+                  label: 'Profile',
+                ),
+              ],
+            ),
           ),
-          unselectedLabelStyle: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w500,
-          ),
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.home_outlined),
-              label: 'Home',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.calendar_today_outlined),
-              label: 'Sessions',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.chat_bubble_outline),
-              label: 'Chat',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline),
-              label: 'Profile',
-            ),
-          ],
         ),
       ),
     );

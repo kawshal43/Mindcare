@@ -7,13 +7,11 @@ import '../../../shared/mock_data.dart';
 import '../../../shared/widgets/code_avatar.dart';
 import '../../../shared/widgets/page_header.dart';
 import '../../../shared/widgets/pill_button.dart';
+import '../../../shared/widgets/responsive_page.dart';
 import '../../../shared/widgets/status_badge.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({
-    super.key,
-    required this.onSignInSuccess,
-  });
+  const LoginScreen({super.key, required this.onSignInSuccess});
 
   final VoidCallback onSignInSuccess;
 
@@ -63,8 +61,7 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    // Mock sign-in only until Firebase Authentication is integrated.
-    // Never log or store raw email/password values here.
+    // Mock login until Firebase Auth is added. Do not print user credentials.
     widget.onSignInSuccess();
   }
 
@@ -76,15 +73,21 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isSmallPhone = screenWidth < 360;
+
     return Scaffold(
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+        child: ResponsivePage(
+          maxWidth: 480,
+          topPadding: isSmallPhone ? 20 : 28,
+          bottomPadding: 24,
+          centerVertically: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const _MindCareLogo(),
-              const SizedBox(height: 36),
+              SizedBox(height: isSmallPhone ? 24 : 36),
               const PageHeader(
                 label: 'COUNSELLOR PORTAL',
                 title: 'Welcome back',
@@ -93,7 +96,7 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(height: 24),
               const _WelcomeBannerCard(),
               const SizedBox(height: 20),
-              _buildFormCard(),
+              _buildFormCard(isSmallPhone),
             ],
           ),
         ),
@@ -101,7 +104,7 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _buildFormCard() {
+  Widget _buildFormCard(bool isSmallPhone) {
     IconData toggleIcon = Icons.visibility_off_outlined;
     String toggleTooltip = 'Show password';
     if (!_hidePassword) {
@@ -109,8 +112,10 @@ class _LoginScreenState extends State<LoginScreen> {
       toggleTooltip = 'Hide password';
     }
 
+    final sidePadding = isSmallPhone ? 16.0 : 20.0;
+
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 22, 20, 26),
+      padding: EdgeInsets.fromLTRB(sidePadding, 22, sidePadding, 26),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(28),
@@ -169,11 +174,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
             const SizedBox(height: 28),
-            PillButton(
-              text: 'Sign in',
-              height: 54,
-              onPressed: _handleSignIn,
-            ),
+            PillButton(text: 'Sign in', height: 54, onPressed: _handleSignIn),
           ],
         ),
       ),
@@ -184,75 +185,101 @@ class _LoginScreenState extends State<LoginScreen> {
 class _WelcomeBannerCard extends StatelessWidget {
   const _WelcomeBannerCard();
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
-      decoration: BoxDecoration(
-        color: AppColors.orange,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Row(
+  Widget _buildAvatarBadge(double outerSize, double innerSize) {
+    return SizedBox(
+      width: outerSize + 4,
+      height: outerSize + 4,
+      child: Stack(
+        alignment: Alignment.center,
         children: [
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                StatusBadge(
-                  text: 'CARE WITH CONFIDENCE',
-                  backgroundColor: AppColors.surface,
-                  textColor: AppColors.textDark,
-                  horizontalPadding: 14,
-                  verticalPadding: 8,
-                  fontSize: 10,
-                ),
-                SizedBox(height: 18),
-                Text(
-                  'Your presence\nmatters.',
-                  style: TextStyle(
-                    color: AppColors.textDark,
-                    fontSize: 21,
-                    fontWeight: FontWeight.bold,
-                    height: 1.3,
-                  ),
-                ),
-              ],
+          Container(
+            width: outerSize,
+            height: outerSize,
+            decoration: const BoxDecoration(
+              color: AppColors.softBlue,
+              shape: BoxShape.circle,
             ),
           ),
-          const SizedBox(width: 12),
-          SizedBox(
-            width: 96,
-            height: 96,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Container(
-                  width: 92,
-                  height: 92,
-                  decoration: const BoxDecoration(
-                    color: AppColors.softBlue,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const CodeAvatar(
-                  code: MockCounsellorData.profileInitials,
-                  backgroundColor: AppColors.surface,
-                  size: 46,
-                  fontSize: 13,
-                ),
-                const Positioned(
-                  bottom: 0,
-                  child: Icon(
-                    Icons.favorite_border,
-                    color: AppColors.primaryBlue,
-                    size: 20,
-                  ),
-                ),
-              ],
+          CodeAvatar(
+            code: MockCounsellorData.profileInitials,
+            backgroundColor: AppColors.surface,
+            size: innerSize,
+            fontSize: 13,
+          ),
+          const Positioned(
+            bottom: 0,
+            child: Icon(
+              Icons.favorite_border,
+              color: AppColors.primaryBlue,
+              size: 20,
             ),
           ),
         ],
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isVeryNarrow = constraints.maxWidth < 290;
+        final isCompact = constraints.maxWidth < 330;
+
+        final textBlock = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            StatusBadge(
+              text: 'CARE WITH CONFIDENCE',
+              backgroundColor: AppColors.surface,
+              textColor: AppColors.textDark,
+              horizontalPadding: isCompact ? 10 : 14,
+              verticalPadding: 8,
+              fontSize: 10,
+            ),
+            SizedBox(height: isCompact ? 14 : 18),
+            Text(
+              'Your presence\nmatters.',
+              style: TextStyle(
+                color: AppColors.textDark,
+                fontSize: isCompact ? 19 : 21,
+                fontWeight: FontWeight.bold,
+                height: 1.3,
+              ),
+            ),
+          ],
+        );
+
+        final outerSize = isCompact ? 76.0 : 92.0;
+        final innerSize = isCompact ? 40.0 : 46.0;
+
+        return Container(
+          padding: EdgeInsets.all(isCompact ? 16 : 18),
+          decoration: BoxDecoration(
+            color: AppColors.orange,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: isVeryNarrow
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    textBlock,
+                    const SizedBox(height: 14),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: _buildAvatarBadge(outerSize, innerSize),
+                    ),
+                  ],
+                )
+              : Row(
+                  children: [
+                    Expanded(child: textBlock),
+                    const SizedBox(width: 12),
+                    _buildAvatarBadge(outerSize, innerSize),
+                  ],
+                ),
+        );
+      },
     );
   }
 }
@@ -295,7 +322,7 @@ class _MindCareLogo extends StatelessWidget {
   }
 }
 
-// Temporary vector drawing until the official Figma logo asset is exported.
+// Temporary drawn logo until the image asset is exported from Figma.
 class _HeartLogoPainter extends CustomPainter {
   const _HeartLogoPainter();
 

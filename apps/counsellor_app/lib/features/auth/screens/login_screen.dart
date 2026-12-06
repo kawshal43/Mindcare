@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../../../app/theme.dart';
@@ -86,7 +84,15 @@ class _LoginScreenState extends State<LoginScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const _MindCareLogo(),
+              Center(
+                child: Image.asset(
+                  'assets/images/mindcare_logo.png',
+                  width: 150,
+                  height: 68,
+                  fit: BoxFit.contain,
+                  semanticLabel: 'MindCare',
+                ),
+              ),
               SizedBox(height: isSmallPhone ? 24 : 36),
               const PageHeader(
                 label: 'COUNSELLOR PORTAL',
@@ -282,94 +288,4 @@ class _WelcomeBannerCard extends StatelessWidget {
       },
     );
   }
-}
-
-class _MindCareLogo extends StatelessWidget {
-  const _MindCareLogo();
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        const SizedBox(
-          width: 44,
-          height: 36,
-          child: CustomPaint(painter: _HeartLogoPainter()),
-        ),
-        const SizedBox(width: 8),
-        RichText(
-          text: const TextSpan(
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              letterSpacing: -0.2,
-            ),
-            children: [
-              TextSpan(
-                text: 'Mind',
-                style: TextStyle(color: AppColors.textDark),
-              ),
-              TextSpan(
-                text: 'Care',
-                style: TextStyle(color: AppColors.primaryBlue),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// Temporary drawn logo until the image asset is exported from Figma.
-class _HeartLogoPainter extends CustomPainter {
-  const _HeartLogoPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final centerX = size.width / 2;
-    final centerY = size.height / 2 + 1;
-    final lobeWidth = size.width * 0.44;
-    final lobeLength = size.height * 0.92;
-    final capsuleRadius = Radius.circular(lobeWidth / 2);
-
-    canvas.save();
-    canvas.translate(centerX + 4, centerY - 2);
-    canvas.rotate(math.pi / 4);
-    final pinkRect = RRect.fromRectAndRadius(
-      Rect.fromCenter(
-          center: Offset.zero, width: lobeWidth, height: lobeLength),
-      capsuleRadius,
-    );
-    canvas.drawRRect(pinkRect, Paint()..color = AppColors.logoPink);
-    canvas.restore();
-
-    canvas.save();
-    canvas.translate(centerX - 3, centerY + 1);
-    canvas.rotate(-math.pi / 4);
-    final blueRect = RRect.fromRectAndRadius(
-      Rect.fromCenter(
-          center: Offset.zero, width: lobeWidth, height: lobeLength),
-      capsuleRadius,
-    );
-    canvas.drawRRect(blueRect, Paint()..color = AppColors.primaryBlue);
-    canvas.restore();
-
-    final smilePaint = Paint()
-      ..color = AppColors.surface
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.4
-      ..strokeCap = StrokeCap.round;
-
-    final smileRect = Rect.fromCenter(
-      center: Offset(centerX, centerY + 2),
-      width: 13,
-      height: 11,
-    );
-    canvas.drawArc(smileRect, 0.2, math.pi - 0.4, false, smilePaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

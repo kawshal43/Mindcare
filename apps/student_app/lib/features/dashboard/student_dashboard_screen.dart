@@ -11,9 +11,11 @@ import '../breathing/student_breathing_screen.dart';
 import '../support/student_emergency_support_screen.dart';
 
 class StudentDashboardScreen extends StatefulWidget {
-  const StudentDashboardScreen({super.key, this.auth, this.profile});
+  const StudentDashboardScreen(
+      {super.key, this.auth, this.messaging, this.profile});
 
   final MindCareAuth? auth;
+  final MindCareMessaging? messaging;
   final UserProfile? profile;
 
   @override
@@ -85,7 +87,12 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           else
             _buildHome(context),
           StudentMoodScreen(entries: _moods, journals: _journals),
-          const StudentSupportScreen(),
+          StudentSupportScreen(
+            key: ValueKey(widget.profile?.uid),
+            messaging: widget.messaging,
+            profile: widget.profile,
+            active: _selectedTab == 2,
+          ),
           StudentProfileScreen(auth: widget.auth, profile: widget.profile),
         ],
       ),

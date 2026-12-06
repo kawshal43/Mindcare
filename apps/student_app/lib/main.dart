@@ -9,9 +9,11 @@ void main() {
 }
 
 class MindCareApp extends StatelessWidget {
-  const MindCareApp({super.key, this.auth, this.onRetryConnection});
+  const MindCareApp(
+      {super.key, this.auth, this.messaging, this.onRetryConnection});
 
   final MindCareAuth? auth;
+  final MindCareMessaging? messaging;
   final VoidCallback? onRetryConnection;
 
   @override
@@ -24,7 +26,10 @@ class MindCareApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
         useMaterial3: true,
       ),
-      home: StudentAuthGate(auth: auth, onRetryConnection: onRetryConnection),
+      home: StudentAuthGate(
+          auth: auth,
+          messaging: messaging,
+          onRetryConnection: onRetryConnection),
     );
   }
 }
@@ -38,9 +43,11 @@ class _StudentStartup extends StatefulWidget {
 
 class _StudentStartupState extends State<_StudentStartup> {
   late Future<MindCareAuth> _connection = _connect();
+  MindCareMessaging? _messaging;
 
   Future<MindCareAuth> _connect() async {
     await FirebaseConnection.initialize();
+    _messaging = MindCareMessaging();
     return MindCareAuth();
   }
 
@@ -60,6 +67,7 @@ class _StudentStartupState extends State<_StudentStartup> {
         }
         return MindCareApp(
           auth: snapshot.data,
+          messaging: snapshot.hasData ? _messaging : null,
           onRetryConnection: _retry,
         );
       },

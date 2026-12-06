@@ -321,7 +321,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                     const SizedBox(height: 8),
                     _setting(
                       title: 'Anonymous chat',
-                      subtitle: 'Hide my name in chat',
+                      subtitle: 'Hide my name in new conversations',
                       icon: Icons.lock_outline,
                       highlightedIcon: true,
                       value: _anonymousChat,
@@ -355,8 +355,8 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                     Expanded(
                       child: Text(
                         _anonymousChat
-                            ? 'Anonymous chat is enabled in your saved preferences. Safety concerns may need authorised follow-up.'
-                            : 'Anonymous chat is disabled in your saved preferences. Safety concerns may need authorised follow-up.',
+                            ? 'Anonymous chat is enabled for new conversations. Existing conversations keep their saved display name. Safety concerns may need authorised follow-up.'
+                            : 'Anonymous chat is disabled for new conversations. Existing conversations keep their saved display name. Safety concerns may need authorised follow-up.',
                         style: const TextStyle(
                             fontSize: 12,
                             height: 1.6,

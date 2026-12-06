@@ -7,9 +7,11 @@ import '../onboarding/welcome_screen.dart';
 import 'student_auth_message.dart';
 
 class StudentAuthGate extends StatefulWidget {
-  const StudentAuthGate({super.key, this.auth, this.onRetryConnection});
+  const StudentAuthGate(
+      {super.key, this.auth, this.messaging, this.onRetryConnection});
 
   final MindCareAuth? auth;
+  final MindCareMessaging? messaging;
   final VoidCallback? onRetryConnection;
 
   @override
@@ -72,6 +74,7 @@ class _StudentAuthGateState extends State<StudentAuthGate> {
           onGenerateRoute: (_) => MaterialPageRoute<void>(
             builder: (context) => _StudentProfileGate(
               auth: auth,
+              messaging: widget.messaging,
               userId: userId,
             ),
           ),
@@ -85,9 +88,11 @@ class _StudentProfileGate extends StatefulWidget {
   const _StudentProfileGate({
     required this.auth,
     required this.userId,
+    this.messaging,
   });
 
   final MindCareAuth auth;
+  final MindCareMessaging? messaging;
   final String userId;
 
   @override
@@ -158,6 +163,7 @@ class _StudentProfileGateState extends State<_StudentProfileGate> {
         return StudentDashboardScreen(
           key: ValueKey(profile.uid),
           auth: widget.auth,
+          messaging: widget.messaging,
           profile: profile,
         );
       },

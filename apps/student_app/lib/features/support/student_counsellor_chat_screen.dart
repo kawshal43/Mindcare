@@ -1,19 +1,27 @@
 import 'package:flutter/material.dart';
-
-typedef ChatMessage = ({String text, bool fromStudent, DateTime time});
+import 'package:mindcare_core/mindcare_core.dart';
+import 'package:mindcare_data/mindcare_data.dart';
 
 class StudentCounsellorChatScreen extends StatefulWidget {
   const StudentCounsellorChatScreen({
     super.key,
-    required this.counsellor,
-    required this.available,
-    required this.messages,
+    required this.messaging,
+    required this.conversationId,
+    required this.studentId,
+    required this.counsellorName,
     required this.onBack,
+    this.studentAlias,
+    this.isOnDuty,
+    this.active = true,
   });
 
-  final String counsellor;
-  final bool available;
-  final List<ChatMessage> messages;
+  final MindCareMessaging messaging;
+  final String conversationId;
+  final String studentId;
+  final String counsellorName;
+  final String? studentAlias;
+  final bool? isOnDuty;
+  final bool active;
   final VoidCallback onBack;
 
   @override
@@ -22,89 +30,335 @@ class StudentCounsellorChatScreen extends StatefulWidget {
 }
 
 class _StudentCounsellorChatScreenState
-    extends State<StudentCounsellorChatScreen> {
+    extends State<StudentCounsellorChatScreen> with WidgetsBindingObserver {
   final _message = TextEditingController();
   final _scroll = ScrollController();
+  final _history = <String, ChatMessage>{};
+  late Stream<List<ChatMessage>> _messages =
+      widget.messaging.watchMessages(widget.conversationId);
+  List<ChatMessage> _liveMessages = [];
+  bool _sending = false;
+  bool _failed = false;
+  String? _draftMessageId;
+  String? _submittedText;
+  String? _sendError;
+  bool _loadingOlder = false;
+  bool _hasOlder = true;
+  String? _historyError;
+  bool _atBottom = true;
+  bool _markingRead = false;
+  String? _lastReadMessageId;
+  String? _readError;
+  AppLifecycleState? _lifecycleState = WidgetsBinding.instance.lifecycleState;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _scroll.addListener(_onScroll);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (mounted) {
+      setState(() => _lifecycleState = state);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant StudentCounsellorChatScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.studentId != widget.studentId ||
+        oldWidget.conversationId != widget.conversationId ||
+        oldWidget.messaging != widget.messaging) {
+      _message.clear();
+      _history.clear();
+      _liveMessages = [];
+      _messages = widget.messaging.watchMessages(widget.conversationId);
+      _sending = false;
+      _failed = false;
+      _draftMessageId = null;
+      _submittedText = null;
+      _sendError = null;
+      _loadingOlder = false;
+      _hasOlder = true;
+      _historyError = null;
+      _lastReadMessageId = null;
+      _readError = null;
+      _markingRead = false;
+      _atBottom = true;
+    }
+  }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _message.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
-  void _send() {
-    final text = _message.text.trim();
-    if (text.isEmpty) return;
-    setState(() {
-      widget.messages
-          .add((text: text, fromStudent: true, time: DateTime.now()));
-    });
-    _message.clear();
+  bool _sameConversation(String studentId, String conversationId) {
+    return mounted &&
+        widget.studentId == studentId &&
+        widget.conversationId == conversationId;
+  }
+
+  void _onScroll() {
+    if (!_scroll.hasClients) return;
+    final atBottom =
+        _scroll.position.maxScrollExtent - _scroll.position.pixels < 48;
+    if (atBottom != _atBottom) {
+      setState(() => _atBottom = atBottom);
+    }
+  }
+
+  void _showLatest() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _scroll.hasClients) {
-        _scroll.animateTo(_scroll.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+        _scroll.jumpTo(_scroll.position.maxScrollExtent);
       }
     });
   }
 
-  Widget _notice(String text, {bool warning = false}) => Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: warning ? const Color(0xFFFF5598) : const Color(0xFFEAF0FF),
-          borderRadius: BorderRadius.circular(19),
-        ),
-        child: Row(children: [
-          Icon(warning ? Icons.warning_amber_rounded : Icons.shield_outlined,
-              color:
-                  warning ? const Color(0xFF14223B) : const Color(0xFF1469FF),
-              size: 20),
-          const SizedBox(width: 10),
-          Expanded(
-              child: Text(text,
-                  style: TextStyle(
-                      fontSize: 12,
-                      height: 1.6,
-                      color: warning
-                          ? const Color(0xFF14223B)
-                          : const Color(0xFF7C8798)))),
-        ]),
-      );
+  void _mergeMessages(List<ChatMessage> messages) {
+    bool changed = false;
+    for (final message in messages) {
+      final previous = _history[message.id];
+      if (previous == null ||
+          previous.sentAt != message.sentAt ||
+          previous.isPending != message.isPending ||
+          previous.text != message.text) {
+        changed = true;
+      }
+      _history[message.id] = message;
+    }
+    if (changed && _atBottom) _showLatest();
+  }
+
+  List<ChatMessage> _sortedHistory() {
+    final messages = _history.values.toList();
+    messages.sort((first, second) {
+      if (first.sentAt == null && second.sentAt == null) {
+        return first.id.compareTo(second.id);
+      }
+      if (first.sentAt == null) return 1;
+      if (second.sentAt == null) return -1;
+      final order = first.sentAt!.compareTo(second.sentAt!);
+      if (order == 0) return first.id.compareTo(second.id);
+      return order;
+    });
+    return messages;
+  }
+
+  void _queueRead() {
+    final currentRoute = ModalRoute.of(context)?.isCurrent ?? false;
+    final foreground =
+        _lifecycleState == null || _lifecycleState == AppLifecycleState.resumed;
+    if (!widget.active ||
+        !currentRoute ||
+        !foreground ||
+        !_atBottom ||
+        _markingRead ||
+        _readError != null) {
+      return;
+    }
+    ChatMessage? latest;
+    for (final message in _liveMessages) {
+      if (!message.isPending && message.sentAt != null) latest = message;
+    }
+    if (latest == null || latest.id == _lastReadMessageId) return;
+    // Bound this acknowledgement to the confirmed messages already displayed.
+    final messageId = latest.id;
+    final studentId = widget.studentId;
+    final conversationId = widget.conversationId;
+    _markingRead = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!_sameConversation(studentId, conversationId)) return;
+      final currentRoute = ModalRoute.of(context)?.isCurrent ?? false;
+      final foreground = _lifecycleState == null ||
+          _lifecycleState == AppLifecycleState.resumed;
+      final atBottom = _scroll.hasClients &&
+          _scroll.position.maxScrollExtent - _scroll.position.pixels < 48;
+      if (!widget.active || !currentRoute || !foreground || !atBottom) {
+        _markingRead = false;
+        return;
+      }
+      try {
+        await widget.messaging
+            .markConversationRead(conversationId, messageId: messageId);
+        if (_sameConversation(studentId, conversationId)) {
+          setState(() => _lastReadMessageId = messageId);
+        }
+      } catch (_) {
+        if (_sameConversation(studentId, conversationId)) {
+          setState(() =>
+              _readError = 'Read status could not be updated. Please retry.');
+        }
+      } finally {
+        if (_sameConversation(studentId, conversationId)) {
+          setState(() => _markingRead = false);
+        }
+      }
+    });
+  }
+
+  Future<void> _send() async {
+    if (_sending) return;
+    final text = _message.text.trim();
+    if (text.isEmpty || text.length > 4000) {
+      setState(
+          () => _sendError = 'Enter a message between 1 and 4000 characters.');
+      return;
+    }
+    final studentId = widget.studentId;
+    final conversationId = widget.conversationId;
+    try {
+      // Keep the same ID when retrying the same draft.
+      if (_draftMessageId == null || _submittedText != text) {
+        _draftMessageId = widget.messaging.createMessageId(conversationId);
+        _submittedText = text;
+      }
+      setState(() {
+        _sending = true;
+        _failed = false;
+        _sendError = null;
+      });
+      await widget.messaging
+          .sendMessage(conversationId, text, messageId: _draftMessageId!);
+      if (_sameConversation(studentId, conversationId)) {
+        _message.clear();
+        _draftMessageId = null;
+        _submittedText = null;
+        _showLatest();
+      }
+    } catch (error) {
+      if (_sameConversation(studentId, conversationId)) {
+        setState(() {
+          _failed = true;
+          _sendError = error is StateError
+              ? error.message.toString()
+              : 'Message not confirmed. Your draft is still here; please retry.';
+        });
+      }
+    } finally {
+      if (_sameConversation(studentId, conversationId)) {
+        setState(() => _sending = false);
+      }
+    }
+  }
+
+  Future<void> _loadOlder() async {
+    if (_loadingOlder) return;
+    ChatMessage? oldest;
+    for (final message in _sortedHistory()) {
+      if (message.sentAt != null && !message.isPending) {
+        oldest = message;
+        break;
+      }
+    }
+    if (oldest == null) return;
+    final studentId = widget.studentId;
+    final conversationId = widget.conversationId;
+    final oldOffset = _scroll.hasClients ? _scroll.offset : 0.0;
+    final oldExtent =
+        _scroll.hasClients ? _scroll.position.maxScrollExtent : 0.0;
+    setState(() {
+      _loadingOlder = true;
+      _historyError = null;
+    });
+    try {
+      final older = await widget.messaging.loadOlderMessages(
+          conversationId, oldest.sentAt!,
+          beforeMessageId: oldest.id);
+      if (_sameConversation(studentId, conversationId)) {
+        setState(() {
+          for (final message in older) {
+            _history[message.id] = message;
+          }
+          _hasOlder = older.length == 100;
+        });
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (_sameConversation(studentId, conversationId) &&
+              _scroll.hasClients) {
+            final offset =
+                oldOffset + _scroll.position.maxScrollExtent - oldExtent;
+            _scroll.jumpTo(offset.clamp(0.0, _scroll.position.maxScrollExtent));
+          }
+        });
+      }
+    } catch (error) {
+      if (_sameConversation(studentId, conversationId)) {
+        setState(() => _historyError = error is StateError
+            ? error.message.toString()
+            : 'Unable to load older messages. Please retry.');
+      }
+    } finally {
+      if (_sameConversation(studentId, conversationId)) {
+        setState(() => _loadingOlder = false);
+      }
+    }
+  }
+
+  void _retryHistory() {
+    setState(() {
+      _history.clear();
+      _liveMessages = [];
+      _hasOlder = true;
+      _historyError = null;
+      _messages = widget.messaging.watchMessages(widget.conversationId);
+    });
+  }
+
+  Widget _notice(String text, {bool warning = false}) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+          color: warning ? const Color(0xFFFFDCE7) : const Color(0xFFEAF0FF),
+          borderRadius: BorderRadius.circular(19)),
+      child: Text(text,
+          style: const TextStyle(
+              fontSize: 12, height: 1.6, color: Color(0xFF14223B))),
+    );
+  }
 
   Widget _bubble(ChatMessage message) {
+    final fromStudent = message.senderId == widget.studentId;
+    String status = 'Awaiting confirmation';
+    if (message.isPending) {
+      status = 'Sending...';
+    } else if (message.sentAt != null) {
+      final localTime = message.sentAt!.toLocal();
+      final localizations = MaterialLocalizations.of(context);
+      final date = localizations.formatShortDate(localTime);
+      final time =
+          localizations.formatTimeOfDay(TimeOfDay.fromDateTime(localTime));
+      status = '$date $time';
+      if (fromStudent) status += ' · Sent';
+    }
     return Align(
-      alignment:
-          message.fromStudent ? Alignment.centerRight : Alignment.centerLeft,
+      alignment: fromStudent ? Alignment.centerRight : Alignment.centerLeft,
       child: FractionallySizedBox(
         widthFactor: 0.86,
         child: Container(
-          margin: const EdgeInsets.only(bottom: 12),
+          margin: const EdgeInsets.only(top: 10),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: message.fromStudent ? const Color(0xFF1469FF) : Colors.white,
-            borderRadius: BorderRadius.only(
-              topLeft: const Radius.circular(21),
-              topRight: const Radius.circular(21),
-              bottomLeft: Radius.circular(message.fromStudent ? 21 : 5),
-              bottomRight: Radius.circular(message.fromStudent ? 5 : 21),
-            ),
-          ),
+              color: fromStudent ? const Color(0xFF1469FF) : Colors.white,
+              borderRadius: BorderRadius.circular(21)),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(message.text,
                 style: TextStyle(
                     fontSize: 13,
                     height: 1.7,
-                    color: message.fromStudent
-                        ? Colors.white
-                        : const Color(0xFF14223B))),
+                    color:
+                        fromStudent ? Colors.white : const Color(0xFF14223B))),
             const SizedBox(height: 8),
-            Text(
-                '${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(message.time))}${message.fromStudent ? " - Not sent" : ""}',
+            Text(status,
                 style: TextStyle(
                     fontSize: 10,
-                    color: message.fromStudent
+                    color: fromStudent
                         ? Colors.white70
                         : const Color(0xFF7C8798))),
           ]),
@@ -113,151 +367,236 @@ class _StudentCounsellorChatScreenState
     );
   }
 
+  Widget _buildComposer(bool ready) {
+    return SingleChildScrollView(
+      child: Column(children: [
+        if (_readError != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Row(children: [
+              Expanded(
+                  child:
+                      Text(_readError!, style: const TextStyle(fontSize: 11))),
+              TextButton(
+                  onPressed: () => setState(() => _readError = null),
+                  child: const Text('Retry read status')),
+            ]),
+          ),
+        if (!_atBottom && ready)
+          TextButton(
+              onPressed: () {
+                _showLatest();
+                setState(() => _atBottom = true);
+              },
+              child: const Text('Go to latest messages')),
+        if (_sending)
+          const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 24),
+              child: Text('Sending... Awaiting confirmation.',
+                  style: TextStyle(fontSize: 12))),
+        if (_sendError != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Row(children: [
+              Expanded(
+                  child: Semantics(
+                      liveRegion: true,
+                      child: Text(_sendError!,
+                          style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                              fontSize: 12)))),
+              if (_failed)
+                TextButton(
+                    onPressed: _sending || !ready ? null : _send,
+                    child: const Text('Retry message')),
+            ]),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 10, 24, 12),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Expanded(
+              child: TextField(
+                controller: _message,
+                enabled: !_sending && ready,
+                minLines: 1,
+                maxLines: 4,
+                maxLength: 4000,
+                textCapitalization: TextCapitalization.sentences,
+                onChanged: (value) {
+                  if (_failed && value.trim() != _submittedText) {
+                    setState(() {
+                      _failed = false;
+                      _sendError = null;
+                      _draftMessageId = null;
+                    });
+                  }
+                },
+                decoration: InputDecoration(
+                    hintText: 'Type a message...',
+                    counterText: '',
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(28),
+                        borderSide: BorderSide.none)),
+              ),
+            ),
+            const SizedBox(width: 12),
+            IconButton.filled(
+                tooltip: 'Send message',
+                onPressed: _sending || !ready ? null : _send,
+                icon: const Icon(Icons.send_outlined, size: 25)),
+          ]),
+        ),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, result) {
-        if (!didPop) widget.onBack();
-      },
-      child: SafeArea(
-        bottom: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: LayoutBuilder(builder: (context, constraints) {
-              return Column(children: [
-                ConstrainedBox(
-                  constraints:
-                      BoxConstraints(maxHeight: constraints.maxHeight * 0.5),
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                    child: Column(children: [
-                      Align(
-                          alignment: Alignment.centerLeft,
-                          child: TextButton.icon(
-                              onPressed: widget.onBack,
-                              icon: const Icon(Icons.arrow_back, size: 20),
-                              label: const Text('Back'),
-                              style: TextButton.styleFrom(
-                                  foregroundColor: const Color(0xFF14223B),
-                                  padding: EdgeInsets.zero))),
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(23)),
-                        child: Row(children: [
-                          const CircleAvatar(
-                              radius: 28,
-                              backgroundColor: Color(0xFFF9EBCB),
-                              child: Icon(Icons.person,
-                                  color: Color(0xFF14223B), size: 34)),
-                          const SizedBox(width: 14),
-                          Expanded(
-                              child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                Text(widget.counsellor,
-                                    style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w700,
-                                        color: Color(0xFF14223B))),
-                                const SizedBox(height: 6),
-                                Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 6),
-                                    decoration: BoxDecoration(
-                                        color: const Color(0xFFFFB04F),
-                                        borderRadius:
-                                            BorderRadius.circular(20)),
-                                    child: Text('Availability not confirmed',
-                                        style: const TextStyle(
-                                            fontSize: 10,
-                                            color: Color(0xFF14223B)))),
-                                const SizedBox(height: 8),
-                                const Text('Anonymous · Confidential',
-                                    style: TextStyle(
-                                        fontSize: 12,
-                                        color: Color(0xFF7C8798))),
-                                const SizedBox(height: 6),
-                                const Text('Wellbeing support',
-                                    style: TextStyle(
-                                        fontSize: 12,
-                                        color: Color(0xFF7C8798))),
-                              ])),
-                        ]),
+    return StreamBuilder<List<ChatMessage>>(
+      stream: _messages,
+      builder: (context, snapshot) {
+        if (snapshot.hasData &&
+            !snapshot.hasError &&
+            snapshot.connectionState != ConnectionState.waiting) {
+          _liveMessages = snapshot.data!;
+          _mergeMessages(_liveMessages);
+          _queueRead();
+        }
+        final history = _sortedHistory();
+        final ready = !snapshot.hasError &&
+            snapshot.connectionState != ConnectionState.waiting;
+        String duty = 'Availability unavailable';
+        if (widget.isOnDuty != null) {
+          duty = widget.isOnDuty! ? 'On duty' : 'Off duty';
+        }
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, result) {
+            if (!didPop) widget.onBack();
+          },
+          child: SafeArea(
+            bottom: false,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: LayoutBuilder(builder: (context, constraints) {
+                  return Column(children: [
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                          maxHeight: constraints.maxHeight * 0.25),
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: TextButton.icon(
+                                      onPressed: widget.onBack,
+                                      icon: const Icon(Icons.arrow_back,
+                                          size: 20),
+                                      label: const Text('Back'))),
+                              Container(
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(23)),
+                                child: Row(children: [
+                                  const CircleAvatar(
+                                      radius: 24,
+                                      backgroundColor: Color(0xFFF9EBCB),
+                                      child: Icon(Icons.person,
+                                          color: Color(0xFF14223B), size: 30)),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                      child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                        Text(widget.counsellorName,
+                                            style: const TextStyle(
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w700,
+                                                color: Color(0xFF14223B))),
+                                        const SizedBox(height: 6),
+                                        Text(duty,
+                                            style: const TextStyle(
+                                                fontSize: 11,
+                                                color: Color(0xFF7C8798))),
+                                        const Text('Confidential conversation',
+                                            style: TextStyle(
+                                                fontSize: 12,
+                                                color: Color(0xFF7C8798))),
+                                      ])),
+                                ]),
+                              ),
+                            ]),
                       ),
-                    ]),
-                  ),
-                ),
-                Expanded(
-                    child: ListView(
-                  controller: _scroll,
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
-                  children: [
-                    const SizedBox(height: 12),
-                    _notice(
-                        'Your name is hidden in chat. Safety concerns may require additional support.'),
-                    const SizedBox(height: 12),
-                    if (widget.messages.isEmpty)
-                      _notice(widget.available
-                          ? 'Write what?s on your mind. Messages stay on this device until you close the app.'
-                          : 'You can write a message below. Delivery is currently unavailable.'),
-                    for (final message in widget.messages) _bubble(message),
-                    const SizedBox(height: 4),
-                    _notice(
-                        'Messages are not being delivered or monitored. This is not an emergency service.',
-                        warning: true),
-                  ],
-                )),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 10, 24, 12),
-                  child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Expanded(
-                            child: TextField(
-                          controller: _message,
-                          minLines: 1,
-                          maxLines: 4,
-                          textCapitalization: TextCapitalization.sentences,
-                          style: const TextStyle(
-                              fontSize: 13, color: Color(0xFF14223B)),
-                          decoration: InputDecoration(
-                            hintText: 'Type a message...',
-                            hintStyle: const TextStyle(
-                                fontSize: 13, color: Color(0xFF7C8798)),
-                            prefixIcon: const Icon(Icons.chat_bubble_outline,
-                                color: Color(0xFF7C8798), size: 20),
-                            filled: true,
-                            fillColor: Colors.white,
-                            contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 16),
-                            border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(28),
-                                borderSide: BorderSide.none),
-                          ),
-                        )),
-                        const SizedBox(width: 12),
-                        IconButton.filled(
-                          tooltip: 'Add message',
-                          onPressed: _send,
-                          style: IconButton.styleFrom(
-                              backgroundColor: const Color(0xFF1469FF),
-                              foregroundColor: Colors.white,
-                              minimumSize: const Size(54, 54)),
-                          icon: const Icon(Icons.send_outlined, size: 25),
-                        ),
-                      ]),
-                ),
-              ]);
-            }),
+                    ),
+                    Expanded(
+                      child: ListView(
+                        key: const ValueKey('student-message-history'),
+                        controller: _scroll,
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
+                        children: [
+                          _notice(widget.studentAlias == null
+                              ? 'This conversation keeps its saved privacy setting. New preferences apply to new conversations.'
+                              : 'Counsellor sees: ${widget.studentAlias!}. New privacy preferences apply to new conversations.'),
+                          const SizedBox(height: 10),
+                          _notice(
+                              'Replies may be delayed, including when a counsellor is off duty. This chat is not an emergency service.',
+                              warning: true),
+                          if (snapshot.hasError) ...[
+                            const SizedBox(height: 12),
+                            const Text(
+                                'Unable to load messages. Reconnect and retry.'),
+                            TextButton(
+                                onPressed: _retryHistory,
+                                child: const Text('Retry history')),
+                          ] else if (snapshot.connectionState ==
+                              ConnectionState.waiting)
+                            const Padding(
+                                padding: EdgeInsets.all(16),
+                                child:
+                                    Center(child: CircularProgressIndicator()))
+                          else ...[
+                            if (history.isEmpty)
+                              const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 20),
+                                  child: Text(
+                                      'No messages yet. Write a message below.')),
+                            if (_hasOlder && _liveMessages.length >= 100)
+                              TextButton(
+                                  onPressed: _loadingOlder ? null : _loadOlder,
+                                  child: Text(_loadingOlder
+                                      ? 'Loading older messages...'
+                                      : 'Load older messages')),
+                            if (_historyError != null)
+                              Text(_historyError!,
+                                  style: TextStyle(
+                                      color:
+                                          Theme.of(context).colorScheme.error)),
+                            for (final message in history) _bubble(message),
+                          ],
+                        ],
+                      ),
+                    ),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                          maxHeight: constraints.maxHeight * 0.45),
+                      child: _buildComposer(ready),
+                    ),
+                  ]);
+                }),
+              ),
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

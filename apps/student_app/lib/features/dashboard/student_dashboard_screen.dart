@@ -152,7 +152,17 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-              _sectionHeader(context, 'Quick actions', 'Services'),
+              const SizedBox(
+                height: 40,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('Quick actions',
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: _ink)),
+                ),
+              ),
               _AdaptiveCards(
                 minWidth: 66,
                 children: [

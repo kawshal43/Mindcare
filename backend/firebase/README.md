@@ -29,13 +29,13 @@ npm.cmd --prefix backend/firebase ci
 npm.cmd --prefix backend/functions ci
 ```
 
-Start Authentication on port 9099 and Firestore on port 8080:
+Start Authentication on port 9099, Firestore on port 8080 and Functions on port 5001:
 
 ```powershell
 npm.cmd --prefix backend/firebase run emulators
 ```
 
-The emulator UI is at `http://127.0.0.1:4000`. Functions port 5001 is reserved in the configuration; the functions entry point is added with the messaging implementation.
+The emulator UI is at `http://127.0.0.1:4000`. Callables and Firestore triggers run through the local Functions emulator.
 
 In a separate PowerShell terminal, seed the synthetic accounts:
 
@@ -65,7 +65,7 @@ Emulator password: `MindCareDemo123!`
 
 Owners can get their own profile, including when disabled, but cannot list profiles or create/delete one. Active owners may change their name and boolean preferences. Active counsellors may also change duty status and valid working hours. No client can change a role or access status. The admin account uses its existing Auth claim; it has no student/counsellor profile.
 
-`counsellorDirectory/{uid}` contains only `displayName`, `isOnDuty`, `status`, `workingStartMinutes` and `workingEndMinutes`. Active students/counsellors can read active records. Directory queries must include `where('status', '==', 'active')`. Directory writes remain trusted-server operations. A later profile trigger will keep counsellor display names, duty and working hours in sync.
+`counsellorDirectory/{uid}` contains only `displayName`, `isOnDuty`, `status`, `workingStartMinutes` and `workingEndMinutes`. Active students/counsellors can read active records. Directory queries must include `where('status', '==', 'active')`. Directory writes remain trusted-server operations. A profile trigger keeps counsellor display names, status, duty and working hours in sync by reading the current authoritative profile. Older trigger deliveries cannot restore stale availability.
 
 Admin access to `accountDirectory` remains unchanged. An admin claim does not grant access to private student/counsellor profiles. Missing or disabled profiles must not grant access to protected messaging data when that feature is added.
 
@@ -86,3 +86,36 @@ npm.cmd --prefix backend/functions test
 ```
 
 No live rules or functions are deployed by these commands. Native student/counsellor application targets and live Firebase configuration still require a separate setup handoff.
+
+## Student registration and messaging
+
+`completeStudentProfile` creates a student profile and administrative directory entry together. Repeated and concurrent retries reuse the same Auth UID without overwriting the existing profile. Admin, counsellor and disabled identities cannot use this operation to become students. The demo environment accepts synthetic `.test` email domains only. Live registration requires a verified Auth email and an exact domain match in the private `registrationSettings/current.allowedEmailDomains` array; it stays unavailable until the team configures eligibility.
+
+`openConversation` lets an active student choose an active counsellor. It checks both current Auth accounts and profiles, and uses a stable SHA-256 ID for the pair. New anonymous conversations use a `Student ABC123` alias. If the student has disabled anonymous chat, a new conversation uses their profile display name. Changing that preference does not rewrite existing conversation aliases.
+
+Conversation documents and read markers are server-owned. Only active participants can read their conversation and saved message history. New messages require both participants' profiles to be active, the authenticated sender ID, 1–4000 non-blank characters and a server timestamp. Sent messages cannot be edited or deleted by clients. Trusted account-disabling operations must update `userProfiles.status` together with the Firebase Auth disabled flag, because Firestore rules use the authoritative profile.
+
+Inbox queries filter on the signed-in `studentId` or `counsellorId` and sort by `lastMessageAt` descending; the composite indexes are included. `onMessageCreated` updates the private inbox preview to at most 160 characters and ignores older/duplicate events using the stored timestamp and message ID. The complete text remains in the message document. `markConversationRead` advances only to a stored message timestamp, or the current inbox timestamp if no message ID is supplied; it never marks a future message read using the server clock.
+
+To run server helper integration tests, start only Auth and Firestore so automatic Functions triggers do not race the explicitly invoked handlers:
+
+```powershell
+.\backend\firebase\node_modules\.bin\firebase.cmd emulators:start --project demo-mindcare --only auth,firestore --config backend/firebase/firebase.json
+```
+
+In a separate terminal with the three emulator environment variables shown above:
+
+```powershell
+node --test backend/functions/integration/student_profile.js
+node --test backend/functions/integration/messaging.js
+```
+
+These integration fixtures have separate synthetic UIDs and are removed after testing. The messaging suite checks persistent conversation reuse, aliases, active-role access, history and preview ordering, read-marker races and safe directory synchronization. It invokes the same helpers as the callable/Firestore wrappers; a full app demonstration must also run the Functions emulator.
+
+With all three emulators running and the six demo accounts seeded, verify the actual HTTP callable and automatic trigger wiring:
+
+```powershell
+node --test backend/functions/integration/messaging_runtime.js
+```
+
+This runtime check uses only local emulator addresses and synthetic messages. It verifies a student send, counsellor reply, read marker, unrelated-account denial, sender-spoof denial and directory synchronization. It leaves the synthetic conversation available for the app demonstration.

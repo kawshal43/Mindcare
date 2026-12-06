@@ -14,7 +14,10 @@ const {
   getDoc,
   getDocs,
   query,
+  orderBy,
+  serverTimestamp,
   setDoc,
+  Timestamp,
   updateDoc,
   where,
 } = require('firebase/firestore');
@@ -84,6 +87,23 @@ beforeEach(async () => {
       status: 'disabled',
       workingStartMinutes: 540,
       workingEndMinutes: 1020,
+    });
+    await setDoc(doc(firestore, 'conversations/conversation-demo'), {
+      studentId: 'student-demo',
+      counsellorId: 'counsellor-demo',
+      studentAlias: 'Student DEMO01',
+      counsellorName: 'Sample Counsellor',
+      lastMessage: 'Synthetic history message',
+      lastSenderId: 'student-demo',
+      lastMessageId: 'original-demo',
+      lastMessageAt: Timestamp.fromMillis(1000),
+      studentReadAt: null,
+      counsellorReadAt: null,
+    });
+    await setDoc(doc(firestore, 'conversations/conversation-demo/messages/original-demo'), {
+      senderId: 'student-demo',
+      text: 'Synthetic history message',
+      sentAt: Timestamp.fromMillis(1000),
     });
   });
 });
@@ -253,4 +273,116 @@ test('account directory remains read-only and admin-only', async () => {
     }),
   );
   await assertFails(getDoc(doc(adminDatabase, 'userProfiles/student-demo')));
+});
+
+test('only active participants can read conversation history', async () => {
+  for (const uid of ['student-demo', 'counsellor-demo']) {
+    const firestore = userDatabase(uid);
+    await assertSucceeds(getDoc(doc(firestore, 'conversations/conversation-demo')));
+    const history = await assertSucceeds(
+      getDocs(collection(firestore, 'conversations/conversation-demo/messages')),
+    );
+    assert.equal(history.size, 1);
+  }
+  for (const uid of ['other-student-demo', 'disabled-student-demo']) {
+    const firestore = userDatabase(uid);
+    await assertFails(getDoc(doc(firestore, 'conversations/conversation-demo')));
+    await assertFails(getDocs(collection(firestore, 'conversations/conversation-demo/messages')));
+  }
+  const adminDatabase = userDatabase('admin-demo', { admin: true });
+  await assertFails(getDoc(doc(adminDatabase, 'conversations/conversation-demo')));
+});
+
+test('conversation lists must constrain the signed-in participant', async () => {
+  const studentDatabase = userDatabase('student-demo');
+  const studentInbox = query(
+    collection(studentDatabase, 'conversations'),
+    where('studentId', '==', 'student-demo'),
+    orderBy('lastMessageAt', 'desc'),
+  );
+  const studentResults = await assertSucceeds(getDocs(studentInbox));
+  assert.equal(studentResults.size, 1);
+  await assertFails(getDocs(collection(studentDatabase, 'conversations')));
+  await assertFails(getDocs(query(
+    collection(studentDatabase, 'conversations'),
+    where('studentId', '==', 'other-student-demo'),
+  )));
+
+  const counsellorDatabase = userDatabase('counsellor-demo');
+  await assertSucceeds(getDocs(query(
+    collection(counsellorDatabase, 'conversations'),
+    where('counsellorId', '==', 'counsellor-demo'),
+    orderBy('lastMessageAt', 'desc'),
+  )));
+});
+
+test('participants can send bounded multiline text with server timestamps', async () => {
+  const studentDatabase = userDatabase('student-demo');
+  const counsellorDatabase = userDatabase('counsellor-demo');
+  await assertSucceeds(setDoc(
+    doc(studentDatabase, 'conversations/conversation-demo/messages/student-reply'),
+    { senderId: 'student-demo', text: 'First synthetic line.\nSecond line.', sentAt: serverTimestamp() },
+  ));
+  await assertSucceeds(setDoc(
+    doc(counsellorDatabase, 'conversations/conversation-demo/messages/counsellor-reply'),
+    { senderId: 'counsellor-demo', text: 'x'.repeat(4000), sentAt: serverTimestamp() },
+  ));
+});
+
+test('message creation refuses sender spoofing, private metadata and invalid text', async () => {
+  const firestore = userDatabase('student-demo');
+  const invalidMessages = [
+    { senderId: 'counsellor-demo', text: 'Synthetic text', sentAt: serverTimestamp() },
+    { senderId: 'student-demo', text: '', sentAt: serverTimestamp() },
+    { senderId: 'student-demo', text: ' \n\t ', sentAt: serverTimestamp() },
+    { senderId: 'student-demo', text: 'x'.repeat(4001), sentAt: serverTimestamp() },
+    { senderId: 'student-demo', text: 42, sentAt: serverTimestamp() },
+    { senderId: 'student-demo', text: 'Synthetic text', sentAt: Timestamp.fromMillis(1000) },
+    { senderId: 'student-demo', text: 'Synthetic text', sentAt: serverTimestamp(), role: 'admin' },
+  ];
+  for (let index = 0; index < invalidMessages.length; index += 1) {
+    await assertFails(setDoc(
+      doc(firestore, `conversations/conversation-demo/messages/invalid-${index}`),
+      invalidMessages[index],
+    ));
+  }
+  const unrelatedDatabase = userDatabase('other-student-demo');
+  await assertFails(setDoc(
+    doc(unrelatedDatabase, 'conversations/conversation-demo/messages/unrelated-demo'),
+    { senderId: 'other-student-demo', text: 'Synthetic text', sentAt: serverTimestamp() },
+  ));
+});
+
+test('clients cannot edit sent messages or write conversation ownership and read markers', async () => {
+  const firestore = userDatabase('student-demo');
+  const original = doc(firestore, 'conversations/conversation-demo/messages/original-demo');
+  await assertFails(updateDoc(original, { text: 'Changed synthetic text' }));
+  await assertFails(deleteDoc(original));
+  await assertFails(setDoc(original, {
+    senderId: 'student-demo', text: 'Synthetic history message', sentAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(firestore, 'conversations/conversation-demo'), {
+    counsellorId: 'other-counsellor-demo',
+  }));
+  await assertFails(updateDoc(doc(firestore, 'conversations/conversation-demo'), {
+    studentReadAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(firestore, 'conversations/forged-conversation'), {
+    studentId: 'student-demo', counsellorId: 'counsellor-demo',
+  }));
+});
+
+test('disabled recipients block new sends while active participants retain history', async () => {
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), 'userProfiles/counsellor-demo'), { status: 'disabled' });
+  });
+  const firestore = userDatabase('student-demo');
+  await assertSucceeds(getDoc(doc(firestore, 'conversations/conversation-demo')));
+  await assertSucceeds(getDocs(collection(firestore, 'conversations/conversation-demo/messages')));
+  await assertFails(setDoc(
+    doc(firestore, 'conversations/conversation-demo/messages/blocked-send'),
+    { senderId: 'student-demo', text: 'Synthetic text', sentAt: serverTimestamp() },
+  ));
+  const disabledCounsellor = userDatabase('counsellor-demo');
+  await assertFails(getDoc(doc(disabledCounsellor, 'conversations/conversation-demo')));
 });

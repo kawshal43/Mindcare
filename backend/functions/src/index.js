@@ -1,6 +1,13 @@
 const { getApps, initializeApp } = require('firebase-admin/app');
 const { onCall } = require('firebase-functions/v2/https');
+const { onDocumentCreated, onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { completeStudentProfile } = require('./complete_student_profile');
+const {
+  openConversation,
+  markConversationRead,
+  processMessage,
+  syncCounsellorDirectory,
+} = require('./messaging');
 
 if (getApps().length === 0) {
   initializeApp();
@@ -9,4 +16,24 @@ if (getApps().length === 0) {
 exports.completeStudentProfile = onCall(
   { region: 'us-central1' },
   completeStudentProfile,
+);
+
+exports.openConversation = onCall({ region: 'us-central1' }, openConversation);
+exports.markConversationRead = onCall({ region: 'us-central1' }, markConversationRead);
+
+exports.onMessageCreated = onDocumentCreated(
+  {
+    document: 'conversations/{conversationId}/messages/{messageId}',
+    region: 'us-central1',
+  },
+  async (event) => {
+    await processMessage(event.params.conversationId, event.params.messageId);
+  },
+);
+
+exports.syncCounsellorDirectory = onDocumentWritten(
+  { document: 'userProfiles/{uid}', region: 'us-central1' },
+  async (event) => {
+    await syncCounsellorDirectory(event.params.uid);
+  },
 );

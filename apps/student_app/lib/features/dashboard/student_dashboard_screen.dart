@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../profile/student_profile_screen.dart';
 import '../mood/student_mood_screen.dart';
 import '../support/student_support_screen.dart';
+import '../breathing/student_breathing_screen.dart';
 
 class StudentDashboardScreen extends StatefulWidget {
   const StudentDashboardScreen({super.key});
@@ -12,6 +13,7 @@ class StudentDashboardScreen extends StatefulWidget {
 
 class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   int _selectedTab = 0;
+  bool _showBreathing = false;
 
   static const _blue = Color(0xFF1469FF);
   static const _ink = Color(0xFF14223B);
@@ -58,7 +60,13 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
       body: IndexedStack(
         index: _selectedTab,
         children: [
-          _buildHome(context),
+          if (_showBreathing)
+            StudentBreathingScreen(
+              active: _selectedTab == 0,
+              onBack: () => setState(() => _showBreathing = false),
+            )
+          else
+            _buildHome(context),
           const StudentMoodScreen(),
           const StudentSupportScreen(),
           const StudentProfileScreen(),
@@ -342,6 +350,8 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           onTap: () {
             if (title == 'Counsellor support') {
               setState(() => _selectedTab = 2);
+            } else if (title == 'Mindful breathing') {
+              setState(() => _showBreathing = true);
             } else {
               _comingSoon(context, title);
             }

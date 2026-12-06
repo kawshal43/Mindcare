@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'forgot_password_screen.dart';
 import 'student_registration_screen.dart';
 import '../dashboard/student_dashboard_screen.dart';
 
@@ -14,11 +15,6 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
   static const _muted = Color(0xFF7C8798);
   final _formKey = GlobalKey<FormState>();
   bool _hidePassword = true;
-
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
-  }
 
   InputDecoration _decoration(String hint, IconData icon) {
     return InputDecoration(
@@ -171,8 +167,12 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
                             Align(
                               alignment: Alignment.centerRight,
                               child: TextButton(
-                                onPressed: () => _showMessage(
-                                    'Password reset will be available soon.'),
+                                onPressed: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (context) =>
+                                        const ForgotPasswordScreen(),
+                                  ),
+                                ),
                                 child: const Text('Forgot password?',
                                     style: TextStyle(
                                         color: _blue,

@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
-import 'features/onboarding/welcome_screen.dart';
+import 'package:mindcare_data/mindcare_data.dart';
+
+import 'features/auth/student_auth_gate.dart';
 
 void main() {
-  runApp(const MindCareApp());
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const _StudentStartup());
 }
 
-/// Temporary entry point for the MindCare student-support application.
-/// Screens, services, and data sources can be added as the project evolves.
 class MindCareApp extends StatelessWidget {
-  const MindCareApp({super.key});
+  const MindCareApp({super.key, this.auth, this.onRetryConnection});
+
+  final MindCareAuth? auth;
+  final VoidCallback? onRetryConnection;
 
   @override
   Widget build(BuildContext context) {
@@ -20,22 +24,45 @@ class MindCareApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
         useMaterial3: true,
       ),
-      home: const WelcomeScreen(),
+      home: StudentAuthGate(auth: auth, onRetryConnection: onRetryConnection),
     );
   }
 }
 
-/// A deliberately empty landing screen for the initial project scaffold.
-class PlaceholderHomePage extends StatelessWidget {
-  const PlaceholderHomePage({super.key});
+class _StudentStartup extends StatefulWidget {
+  const _StudentStartup();
+
+  @override
+  State<_StudentStartup> createState() => _StudentStartupState();
+}
+
+class _StudentStartupState extends State<_StudentStartup> {
+  late Future<MindCareAuth> _connection = _connect();
+
+  Future<MindCareAuth> _connect() async {
+    await FirebaseConnection.initialize();
+    return MindCareAuth();
+  }
+
+  void _retry() {
+    setState(() => _connection = _connect());
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('MindCare')),
-      body: const Center(
-        child: Text('University mental health support'),
-      ),
+    return FutureBuilder<MindCareAuth>(
+      future: _connection,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const MaterialApp(
+            home: Scaffold(body: Center(child: CircularProgressIndicator())),
+          );
+        }
+        return MindCareApp(
+          auth: snapshot.data,
+          onRetryConnection: _retry,
+        );
+      },
     );
   }
 }

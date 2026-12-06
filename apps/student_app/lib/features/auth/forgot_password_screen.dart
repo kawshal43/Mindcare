@@ -1,7 +1,75 @@
 import 'package:flutter/material.dart';
+import 'package:mindcare_data/mindcare_data.dart';
 
-class ForgotPasswordScreen extends StatelessWidget {
-  const ForgotPasswordScreen({super.key});
+import 'student_auth_message.dart';
+
+class ForgotPasswordScreen extends StatefulWidget {
+  const ForgotPasswordScreen(
+      {super.key, this.auth, this.backLabel = 'Back to sign in'});
+
+  final MindCareAuth? auth;
+  final String backLabel;
+
+  @override
+  State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
+}
+
+class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
+  final _emailFieldKey = GlobalKey<FormFieldState<String>>();
+  final _email = TextEditingController();
+  bool _sending = false;
+  String? _message;
+  bool _failed = false;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    super.dispose();
+  }
+
+  Future<void> _sendResetLink() async {
+    if (_sending) {
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    final isValid = _emailFieldKey.currentState?.validate() ?? false;
+    if (!isValid) {
+      return;
+    }
+    final auth = widget.auth;
+    if (auth == null) {
+      setState(() {
+        _failed = true;
+        _message = 'Password reset is unavailable. Please try again later.';
+      });
+      return;
+    }
+    setState(() {
+      _sending = true;
+      _message = null;
+    });
+    try {
+      await auth.resetPassword(_email.text.trim());
+      if (mounted) {
+        setState(() {
+          _failed = false;
+          _message =
+              'If this email is registered, a password reset link has been sent.';
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _failed = true;
+          _message = studentAuthMessage(error);
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _sending = false);
+      }
+    }
+  }
 
   Widget _illustration() {
     return SizedBox(
@@ -56,7 +124,7 @@ class ForgotPasswordScreen extends StatelessWidget {
                 Row(
                   children: [
                     IconButton(
-                      tooltip: 'Back to sign in',
+                      tooltip: widget.backLabel,
                       onPressed: () => Navigator.pop(context),
                       style: IconButton.styleFrom(
                         backgroundColor: Colors.white,
@@ -170,7 +238,19 @@ class ForgotPasswordScreen extends StatelessWidget {
                                 fontWeight: FontWeight.w600,
                                 color: Color(0xFF7C8798))),
                         const SizedBox(height: 12),
-                        TextField(
+                        TextFormField(
+                          key: _emailFieldKey,
+                          controller: _email,
+                          enabled: !_sending,
+                          textInputAction: TextInputAction.done,
+                          onFieldSubmitted: (_) => _sendResetLink(),
+                          validator: (value) {
+                            if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+                                .hasMatch(value?.trim() ?? '')) {
+                              return 'Enter a valid university email';
+                            }
+                            return null;
+                          },
                           keyboardType: TextInputType.emailAddress,
                           autofillHints: const [AutofillHints.email],
                           autocorrect: false,
@@ -199,6 +279,18 @@ class ForgotPasswordScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 14),
+                        if (_message != null)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Semantics(
+                              liveRegion: true,
+                              child: Text(_message!,
+                                  style: TextStyle(
+                                      color: _failed
+                                          ? Theme.of(context).colorScheme.error
+                                          : const Color(0xFF1469FF))),
+                            ),
+                          ),
                         const Text(
                             "If this email is registered, we'll send a secure password reset link.",
                             style: TextStyle(
@@ -207,23 +299,16 @@ class ForgotPasswordScreen extends StatelessWidget {
                                 color: Color(0xFF7C8798))),
                         const SizedBox(height: 12),
                         FilledButton(
-                          onPressed: () {
-                            FocusScope.of(context).unfocus();
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                    'We couldn?t send a reset link. Please try again later.'),
-                              ),
-                            );
-                          },
+                          onPressed: _sending ? null : _sendResetLink,
                           style: FilledButton.styleFrom(
                             backgroundColor: const Color(0xFF1469FF),
                             minimumSize: const Size.fromHeight(56),
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 16, vertical: 16),
                           ),
-                          child: const Text('Send reset link',
-                              style: TextStyle(
+                          child: Text(
+                              _sending ? 'Sending...' : 'Send reset link',
+                              style: const TextStyle(
                                   fontSize: 15, fontWeight: FontWeight.w600)),
                         ),
                       ],
@@ -234,8 +319,8 @@ class ForgotPasswordScreen extends StatelessWidget {
                 Center(
                   child: TextButton(
                     onPressed: () => Navigator.pop(context),
-                    child: const Text('Back to sign in',
-                        style: TextStyle(
+                    child: Text(widget.backLabel,
+                        style: const TextStyle(
                             fontSize: 12,
                             color: Color(0xFF1469FF),
                             fontWeight: FontWeight.w600)),

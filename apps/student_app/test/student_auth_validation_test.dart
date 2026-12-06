@@ -33,7 +33,7 @@ void main() {
     }
   }
 
-  testWidgets('login rejects an invalid email before preview navigation',
+  testWidgets('login rejects an invalid email before signing in',
       (tester) async {
     await tester.pumpWidget(const MaterialApp(home: StudentLoginScreen()));
     final fields = find.byType(TextFormField);
@@ -46,7 +46,7 @@ void main() {
     expect(find.byType(StudentDashboardScreen), findsNothing);
   });
 
-  testWidgets('valid login inputs keep the existing dashboard preview',
+  testWidgets('valid login inputs cannot bypass a missing auth service',
       (tester) async {
     await tester.pumpWidget(const MaterialApp(home: StudentLoginScreen()));
     final fields = find.byType(TextFormField);
@@ -55,7 +55,9 @@ void main() {
 
     await submit(tester, 'Sign in');
 
-    expect(find.byType(StudentDashboardScreen), findsOneWidget);
+    expect(find.byType(StudentDashboardScreen), findsNothing);
+    expect(find.text('Sign-in is unavailable. Please try again later.'),
+        findsOneWidget);
   });
 
   testWidgets('registration rejects a blank name and invalid email',
@@ -113,7 +115,8 @@ void main() {
     expect(find.byType(StudentDashboardScreen), findsNothing);
   });
 
-  testWidgets('registration requires terms before the valid dashboard preview',
+  testWidgets(
+      'registration requires terms and cannot bypass a missing auth service',
       (tester) async {
     await tester.pumpWidget(
       const MaterialApp(home: StudentRegistrationScreen()),
@@ -132,6 +135,8 @@ void main() {
 
     await submit(tester, 'Create account');
 
-    expect(find.byType(StudentDashboardScreen), findsOneWidget);
+    expect(find.byType(StudentDashboardScreen), findsNothing);
+    expect(find.text('Registration is unavailable. Please try again later.'),
+        findsOneWidget);
   });
 }

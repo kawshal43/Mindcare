@@ -1,23 +1,218 @@
 import 'package:flutter/material.dart';
+import 'package:mindcare_core/mindcare_core.dart';
+import 'package:mindcare_data/mindcare_data.dart';
 
-/// Profile settings preview. Preferences remain local until a backend is added.
+import '../auth/forgot_password_screen.dart';
+import '../auth/student_auth_message.dart';
+
 class StudentProfileScreen extends StatefulWidget {
-  const StudentProfileScreen({super.key});
+  const StudentProfileScreen({super.key, this.auth, this.profile});
+
+  final MindCareAuth? auth;
+  final UserProfile? profile;
 
   @override
   State<StudentProfileScreen> createState() => _StudentProfileScreenState();
 }
 
 class _StudentProfileScreenState extends State<StudentProfileScreen> {
-  bool _anonymousChat = true;
-  bool _notifications = true;
+  late bool _anonymousChat = widget.profile?.anonymousChat ?? true;
+  late bool _notifications = widget.profile?.notificationsEnabled ?? true;
+  bool _busy = false;
+  String? _error;
 
-  void _preview(String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-          content: Text(
-              '$feature is currently unavailable. Please try again later.')),
+  @override
+  void didUpdateWidget(covariant StudentProfileScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.profile != oldWidget.profile) {
+      _anonymousChat = widget.profile?.anonymousChat ?? true;
+      _notifications = widget.profile?.notificationsEnabled ?? true;
+    }
+  }
+
+  Future<void> _run(
+    Future<void> Function(MindCareAuth auth) action, {
+    String? successMessage,
+  }) async {
+    if (_busy) {
+      return;
+    }
+    final auth = widget.auth;
+    if (auth == null) {
+      setState(() =>
+          _error = 'Account settings are unavailable. Please try again later.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await action(auth);
+      if (mounted && successMessage != null) {
+        final messenger = ScaffoldMessenger.of(context);
+        messenger.hideCurrentSnackBar();
+        messenger.showSnackBar(SnackBar(content: Text(successMessage)));
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = studentAuthMessage(error));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  Future<void> _savePreferences(bool anonymousChat, bool notifications) async {
+    await _run((auth) async {
+      await auth.savePreferences(
+          anonymousChat: anonymousChat, notificationsEnabled: notifications);
+      if (mounted) {
+        setState(() {
+          _anonymousChat = anonymousChat;
+          _notifications = notifications;
+        });
+      }
+    });
+  }
+
+  Future<void> _editName() async {
+    final formKey = GlobalKey<FormState>();
+    String studentName = widget.profile?.displayName ?? '';
+    final savedName = await showDialog<String>(
+      context: context,
+      useRootNavigator: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Personal information'),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            initialValue: studentName,
+            decoration: const InputDecoration(labelText: 'Full name'),
+            keyboardType: TextInputType.name,
+            onChanged: (value) => studentName = value,
+            validator: (value) {
+              if (value == null || value.trim().isEmpty) {
+                return 'Enter your full name';
+              }
+              if (value.trim().length > 80) {
+                return 'Use 80 characters or fewer for your name';
+              }
+              return null;
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState?.validate() ?? false) {
+                Navigator.pop(dialogContext, studentName.trim());
+              }
+            },
+            child: const Text('Save name'),
+          ),
+        ],
+      ),
     );
+    if (savedName != null && mounted) {
+      await _run((auth) => auth.updateDisplayName(savedName),
+          successMessage: 'Name saved.');
+    }
+  }
+
+  Future<void> _changePassword() async {
+    final formKey = GlobalKey<FormState>();
+    String currentPassword = '';
+    String newPassword = '';
+    final passwords = await showDialog<List<String>>(
+      context: context,
+      useRootNavigator: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Change password'),
+        content: SingleChildScrollView(
+          child: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  decoration:
+                      const InputDecoration(labelText: 'Current password'),
+                  obscureText: true,
+                  enableSuggestions: false,
+                  autocorrect: false,
+                  onChanged: (value) => currentPassword = value,
+                  validator: (value) => value == null || value.isEmpty
+                      ? 'Enter your current password'
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  decoration: const InputDecoration(
+                      labelText: 'New password',
+                      helperText:
+                          'Use 8+ characters, including a number and a symbol.',
+                      helperMaxLines: 2,
+                      errorMaxLines: 2),
+                  obscureText: true,
+                  enableSuggestions: false,
+                  autocorrect: false,
+                  onChanged: (value) => newPassword = value,
+                  validator: (value) {
+                    final password = value ?? '';
+                    if (password.length < 8 ||
+                        !RegExp(r'[0-9]').hasMatch(password) ||
+                        !RegExp(r'[^\w\s]|_').hasMatch(password)) {
+                      return 'Use 8+ characters, including a number and a symbol.';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  decoration:
+                      const InputDecoration(labelText: 'Confirm new password'),
+                  obscureText: true,
+                  enableSuggestions: false,
+                  autocorrect: false,
+                  validator: (value) {
+                    if (value == null || value.isEmpty) {
+                      return 'Confirm your new password';
+                    }
+                    if (value != newPassword) {
+                      return 'Passwords do not match';
+                    }
+                    return null;
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState?.validate() ?? false) {
+                Navigator.pop(dialogContext, [currentPassword, newPassword]);
+              }
+            },
+            child: const Text('Change password'),
+          ),
+        ],
+      ),
+    );
+    if (passwords != null && mounted) {
+      await _run((auth) => auth.changePassword(passwords[0], passwords[1]),
+          successMessage: 'Password changed.');
+    }
   }
 
   @override
@@ -52,28 +247,27 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(22),
                 ),
-                child: const Row(
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Replace with the student's photo once profiles are connected.
-                    CircleAvatar(
+                    const CircleAvatar(
                       radius: 32,
                       backgroundColor: Color(0xFFE5DECF),
                       child: Icon(Icons.person,
                           color: Color(0xFF14223B), size: 38),
                     ),
-                    SizedBox(width: 18),
+                    const SizedBox(width: 18),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Dilini Rangika',
-                              style: TextStyle(
+                          Text(widget.profile?.displayName ?? 'Student',
+                              style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w700,
                                   color: Color(0xFF14223B))),
-                          SizedBox(height: 8),
-                          Text('Open University Of Sri Lanka',
+                          const SizedBox(height: 8),
+                          const Text('Open University Of Sri Lanka',
                               style: TextStyle(
                                   fontSize: 12, color: Color(0xFF7C8798))),
                         ],
@@ -104,14 +298,25 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                       title: 'Personal information',
                       subtitle: 'Edit your account details',
                       icon: Icons.person_outline,
-                      onTap: () => _preview('Personal information'),
+                      onTap: _editName,
                     ),
                     const SizedBox(height: 8),
                     _setting(
                       title: 'Security',
                       subtitle: 'Protect your account',
                       icon: Icons.shield_outlined,
-                      onTap: () => _preview('Security settings'),
+                      onTap: _changePassword,
+                    ),
+                    const SizedBox(height: 8),
+                    _setting(
+                      title: 'Password reset',
+                      subtitle: 'Request a reset email',
+                      icon: Icons.mail_outline,
+                      onTap: () =>
+                          Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (context) => ForgotPasswordScreen(
+                            auth: widget.auth, backLabel: 'Back to profile'),
+                      )),
                     ),
                     const SizedBox(height: 8),
                     _setting(
@@ -121,16 +326,16 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                       highlightedIcon: true,
                       value: _anonymousChat,
                       onChanged: (value) =>
-                          setState(() => _anonymousChat = value),
+                          _savePreferences(value, _notifications),
                     ),
                     const SizedBox(height: 8),
                     _setting(
                       title: 'Notifications',
-                      subtitle: 'Manage reminders',
+                      subtitle: 'Receive account notifications',
                       icon: Icons.notifications_none_rounded,
                       value: _notifications,
                       onChanged: (value) =>
-                          setState(() => _notifications = value),
+                          _savePreferences(_anonymousChat, value),
                     ),
                   ],
                 ),
@@ -150,8 +355,8 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                     Expanded(
                       child: Text(
                         _anonymousChat
-                            ? 'Your name stays hidden in chat. Safety concerns may need follow-up.'
-                            : 'Your name is visible in chat. Safety concerns may need follow-up.',
+                            ? 'Anonymous chat is enabled in your saved preferences. Safety concerns may need authorised follow-up.'
+                            : 'Anonymous chat is disabled in your saved preferences. Safety concerns may need authorised follow-up.',
                         style: const TextStyle(
                             fontSize: 12,
                             height: 1.6,
@@ -160,6 +365,24 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                     ),
                   ],
                 ),
+              ),
+              if (_busy) ...[
+                const SizedBox(height: 16),
+                const LinearProgressIndicator(),
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: 16),
+                Semantics(
+                    liveRegion: true,
+                    child: Text(_error!,
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.error))),
+              ],
+              const SizedBox(height: 20),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : () => _run((auth) => auth.signOut()),
+                icon: const Icon(Icons.logout),
+                label: const Text('Sign out'),
               ),
             ],
           ),
@@ -182,7 +405,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: onTap ?? () => onChanged!(!value!),
+        onTap: _busy ? null : onTap ?? () => onChanged!(!value!),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
           child: Row(
@@ -223,7 +446,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
               if (onChanged != null)
                 Switch.adaptive(
                   value: value!,
-                  onChanged: onChanged,
+                  onChanged: _busy ? null : onChanged,
                   activeTrackColor: const Color(0xFF1469FF),
                   activeThumbColor: Colors.white,
                 )

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:mindcare_core/mindcare_core.dart';
+import 'package:mindcare_data/mindcare_data.dart';
 import '../resources/student_resources_screen.dart';
 import '../profile/student_profile_screen.dart';
 import '../mood/student_mood_screen.dart';
@@ -9,7 +11,10 @@ import '../breathing/student_breathing_screen.dart';
 import '../support/student_emergency_support_screen.dart';
 
 class StudentDashboardScreen extends StatefulWidget {
-  const StudentDashboardScreen({super.key});
+  const StudentDashboardScreen({super.key, this.auth, this.profile});
+
+  final MindCareAuth? auth;
+  final UserProfile? profile;
 
   @override
   State<StudentDashboardScreen> createState() => _StudentDashboardScreenState();
@@ -81,7 +86,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
             _buildHome(context),
           StudentMoodScreen(entries: _moods, journals: _journals),
           const StudentSupportScreen(),
-          const StudentProfileScreen(),
+          StudentProfileScreen(auth: widget.auth, profile: widget.profile),
         ],
       ),
     );
@@ -105,16 +110,16 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                         Icon(Icons.person, color: Color(0xFF14223B), size: 28),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Good afternoon,',
+                        const Text('Good afternoon,',
                             style: TextStyle(
                                 fontSize: 11, color: Color(0xFF555957))),
-                        SizedBox(height: 6),
-                        Text('Dilini Rangika',
-                            style: TextStyle(
+                        const SizedBox(height: 6),
+                        Text(widget.profile?.displayName ?? 'Student',
+                            style: const TextStyle(
                                 fontSize: 23,
                                 fontWeight: FontWeight.w700,
                                 color: Color(0xFF14223B))),

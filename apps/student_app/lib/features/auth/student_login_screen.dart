@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:mindcare_data/mindcare_data.dart';
+
 import 'forgot_password_screen.dart';
+import 'student_auth_message.dart';
 import 'student_registration_screen.dart';
-import '../dashboard/student_dashboard_screen.dart';
 
 class StudentLoginScreen extends StatefulWidget {
-  const StudentLoginScreen({super.key});
+  const StudentLoginScreen({super.key, this.auth});
+
+  final MindCareAuth? auth;
 
   @override
   State<StudentLoginScreen> createState() => _StudentLoginScreenState();
@@ -12,19 +16,53 @@ class StudentLoginScreen extends StatefulWidget {
 
 class _StudentLoginScreenState extends State<StudentLoginScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
   bool _hidePassword = true;
+  bool _isSubmitting = false;
+  String? _errorMessage;
 
-  void _submit() {
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_isSubmitting) {
+      return;
+    }
     FocusScope.of(context).unfocus();
     final isValid = _formKey.currentState?.validate() ?? false;
     if (!isValid) {
       return;
     }
 
-    // Preview navigation until backend authentication is connected.
-    Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
-      builder: (context) => const StudentDashboardScreen(),
-    ));
+    final auth = widget.auth;
+    if (auth == null) {
+      setState(() =>
+          _errorMessage = 'Sign-in is unavailable. Please try again later.');
+      return;
+    }
+    setState(() {
+      _isSubmitting = true;
+      _errorMessage = null;
+    });
+    try {
+      await auth.signIn(_email.text.trim(), _password.text, role: 'student');
+      if (mounted) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _errorMessage = studentAuthMessage(error));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
   }
 
   InputDecoration _decoration(String hint, IconData icon) {
@@ -130,6 +168,8 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
                           children: [
                             const _FieldLabel('UNIVERSITY EMAIL'),
                             TextFormField(
+                              controller: _email,
+                              enabled: !_isSubmitting,
                               keyboardType: TextInputType.emailAddress,
                               textInputAction: TextInputAction.next,
                               autofillHints: const [AutofillHints.username],
@@ -148,6 +188,10 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
                             const SizedBox(height: 16),
                             const _FieldLabel('PASSWORD'),
                             TextFormField(
+                              controller: _password,
+                              enabled: !_isSubmitting,
+                              onFieldSubmitted: (_) => _submit(),
+                              textInputAction: TextInputAction.done,
                               obscureText: _hidePassword,
                               enableSuggestions: false,
                               autocorrect: false,
@@ -181,7 +225,7 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
                                 onPressed: () => Navigator.of(context).push(
                                   MaterialPageRoute<void>(
                                     builder: (context) =>
-                                        const ForgotPasswordScreen(),
+                                        ForgotPasswordScreen(auth: widget.auth),
                                   ),
                                 ),
                                 child: const Text('Forgot password?',
@@ -191,9 +235,21 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
                                         fontWeight: FontWeight.w600)),
                               ),
                             ),
+                            if (_errorMessage != null)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: Semantics(
+                                  liveRegion: true,
+                                  child: Text(_errorMessage!,
+                                      style: TextStyle(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .error)),
+                                ),
+                              ),
                             SizedBox(
                               child: ElevatedButton(
-                                onPressed: _submit,
+                                onPressed: _isSubmitting ? null : _submit,
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: const Color(0xFF1469FF),
                                   foregroundColor: Colors.white,
@@ -203,8 +259,9 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
                                   elevation: 0,
                                   shape: const StadiumBorder(),
                                 ),
-                                child: const Text('Sign in',
-                                    style: TextStyle(
+                                child: Text(
+                                    _isSubmitting ? 'Signing in...' : 'Sign in',
+                                    style: const TextStyle(
                                         color: Colors.white,
                                         fontSize: 15,
                                         fontWeight: FontWeight.w600)),
@@ -227,7 +284,7 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
                         onPressed: () => Navigator.of(context).pushReplacement(
                           MaterialPageRoute<void>(
                             builder: (context) =>
-                                const StudentRegistrationScreen(),
+                                StudentRegistrationScreen(auth: widget.auth),
                           ),
                         ),
                         child: const Text('Create account',

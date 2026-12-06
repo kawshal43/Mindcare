@@ -64,6 +64,11 @@ async function seedEmulator() {
     ];
 
     const batch = firestore.batch();
+    batch.set(firestore.collection('riskSettings').doc('prototype'), {
+      enabled: true,
+      keywords: ['demo review'],
+      detectorVersion: 'keywords-demo-v1',
+    });
     for (const account of accounts) {
       const authValues = {
         email: account.email,

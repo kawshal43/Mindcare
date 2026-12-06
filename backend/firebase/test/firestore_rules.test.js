@@ -65,6 +65,10 @@ beforeEach(async () => {
       sampleProfile('counsellor'),
     );
     await setDoc(
+      doc(firestore, 'userProfiles/other-counsellor-demo'),
+      sampleProfile('counsellor'),
+    );
+    await setDoc(
       doc(firestore, 'userProfiles/disabled-student-demo'),
       sampleProfile('student', 'disabled'),
     );
@@ -105,6 +109,31 @@ beforeEach(async () => {
       text: 'Synthetic history message',
       sentAt: Timestamp.fromMillis(1000),
     });
+    await setDoc(doc(firestore, 'riskAlerts/alert-demo'), {
+      conversationId: 'conversation-demo',
+      messageId: 'original-demo',
+      counsellorId: 'counsellor-demo',
+      studentAlias: 'Student DEMO01',
+      reason: 'Prototype keyword flag',
+      status: 'new',
+      createdAt: Timestamp.fromMillis(1000),
+      acknowledgedAt: null,
+      reviewedAt: null,
+      reviewNote: '',
+      detectorVersion: 'keywords-demo-v1',
+    });
+    for (const uid of ['student-demo', 'counsellor-demo', 'disabled-student-demo']) {
+      await setDoc(doc(firestore, `userNotifications/${uid}/items/notification-demo`), {
+        title: 'New support message',
+        body: 'Sign in to view a support update.',
+        type: 'message',
+        conversationId: 'conversation-demo',
+        alertId: null,
+        createdAt: Timestamp.fromMillis(1000),
+        isRead: false,
+        pushStatus: 'pending',
+      });
+    }
   });
 });
 
@@ -385,4 +414,74 @@ test('disabled recipients block new sends while active participants retain histo
   ));
   const disabledCounsellor = userDatabase('counsellor-demo');
   await assertFails(getDoc(doc(disabledCounsellor, 'conversations/conversation-demo')));
+});
+
+test('risk alerts are readable only by the assigned active counsellor', async () => {
+  const firestore = userDatabase('counsellor-demo');
+  await assertSucceeds(getDoc(doc(firestore, 'riskAlerts/alert-demo')));
+  const alerts = await assertSucceeds(getDocs(query(
+    collection(firestore, 'riskAlerts'),
+    where('counsellorId', '==', 'counsellor-demo'),
+    orderBy('createdAt', 'desc'),
+  )));
+  assert.equal(alerts.size, 1);
+  await assertFails(getDocs(collection(firestore, 'riskAlerts')));
+  for (const uid of ['student-demo', 'other-student-demo', 'other-counsellor-demo']) {
+    await assertFails(getDoc(doc(userDatabase(uid), 'riskAlerts/alert-demo')));
+  }
+  await assertFails(getDoc(doc(userDatabase('admin-demo', { admin: true }), 'riskAlerts/alert-demo')));
+});
+
+test('even the assigned counsellor cannot forge or directly review an alert', async () => {
+  const firestore = userDatabase('counsellor-demo');
+  const alert = doc(firestore, 'riskAlerts/alert-demo');
+  await assertFails(updateDoc(alert, { status: 'reviewed' }));
+  await assertFails(deleteDoc(alert));
+  await assertFails(setDoc(doc(firestore, 'riskAlerts/forged-alert'), {
+    counsellorId: 'counsellor-demo', status: 'new',
+  }));
+  await assertFails(getDoc(doc(firestore, 'riskSettings/prototype')));
+  await assertFails(getDoc(doc(firestore, 'messageProcessing/private-demo')));
+});
+
+test('notifications are private to their active recipient', async () => {
+  for (const uid of ['student-demo', 'counsellor-demo']) {
+    const firestore = userDatabase(uid);
+    await assertSucceeds(getDoc(doc(firestore, `userNotifications/${uid}/items/notification-demo`)));
+    await assertSucceeds(getDocs(collection(firestore, `userNotifications/${uid}/items`)));
+  }
+  await assertFails(getDoc(doc(
+    userDatabase('other-student-demo'), 'userNotifications/student-demo/items/notification-demo',
+  )));
+  await assertFails(getDoc(doc(
+    userDatabase('disabled-student-demo'), 'userNotifications/disabled-student-demo/items/notification-demo',
+  )));
+});
+
+test('notification recipients may only mark an existing notification read', async () => {
+  const firestore = userDatabase('student-demo');
+  const notification = doc(firestore, 'userNotifications/student-demo/items/notification-demo');
+  await assertSucceeds(updateDoc(notification, { isRead: true }));
+  await assertSucceeds(updateDoc(notification, { isRead: true }));
+  await assertFails(updateDoc(notification, { isRead: false }));
+  await assertFails(updateDoc(notification, { isRead: 'true' }));
+  await assertFails(updateDoc(notification, { isRead: true, title: 'Forged title' }));
+  await assertFails(updateDoc(notification, { pushStatus: 'accepted' }));
+  await assertFails(deleteDoc(notification));
+  await assertFails(setDoc(doc(firestore, 'userNotifications/student-demo/items/forged'), {
+    title: 'Forged title', isRead: false,
+  }));
+});
+
+test('disabling an assigned counsellor hides alerts without deleting pending review', async () => {
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), 'userProfiles/counsellor-demo'), { status: 'disabled' });
+  });
+  const firestore = userDatabase('counsellor-demo');
+  await assertFails(getDoc(doc(firestore, 'riskAlerts/alert-demo')));
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), 'userProfiles/counsellor-demo'), { status: 'active' });
+  });
+  const restored = await assertSucceeds(getDoc(doc(firestore, 'riskAlerts/alert-demo')));
+  assert.equal(restored.data().status, 'new');
 });

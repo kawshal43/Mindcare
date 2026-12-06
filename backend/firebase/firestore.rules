@@ -98,5 +98,19 @@ service cloud.firestore {
           && request.resource.data.sentAt == request.time;
       }
     }
+
+    match /riskAlerts/{alertId} {
+      allow read: if isActiveUser()
+        && get(/databases/$(database)/documents/userProfiles/$(request.auth.uid)).data.role == 'counsellor'
+        && resource.data.counsellorId == request.auth.uid;
+    }
+
+    match /userNotifications/{uid}/items/{notificationId} {
+      allow read: if isActiveUser() && request.auth.uid == uid;
+      allow update: if isActiveUser()
+        && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead'])
+        && request.resource.data.isRead == true;
+    }
   }
 }

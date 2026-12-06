@@ -3,6 +3,7 @@ const { getAuth } = require('firebase-admin/auth');
 const { FieldValue, getFirestore, Timestamp } = require('firebase-admin/firestore');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { readDocumentId, requireActiveUser } = require('./access');
+const { messageKeyFor, decidePrototypeFlag, notificationData } = require('./risk_alerts');
 
 function conversationIdFor(studentId, counsellorId) {
   return createHash('sha256').update(JSON.stringify([studentId, counsellorId])).digest('hex');
@@ -160,16 +161,80 @@ async function processMessage(conversationId, messageId) {
       isNewer = comparison > 0
         || (comparison === 0 && messageId > (conversation.lastMessageId || ''));
     }
-    if (!isNewer) {
-      return { updated: false };
+    const messageKey = messageKeyFor(conversationId, messageId);
+    const processingReference = firestore.collection('messageProcessing').doc(messageKey);
+    const processingSnapshot = await transaction.get(processingReference);
+    let recipientId = conversation.studentId;
+    if (message.senderId === conversation.studentId) {
+      recipientId = conversation.counsellorId;
     }
-    transaction.update(reference, {
-      lastMessage: message.text.slice(0, 160),
-      lastSenderId: message.senderId,
-      lastMessageId: messageId,
-      lastMessageAt: message.sentAt,
-    });
-    return { updated: true };
+    const notificationReference = firestore.collection('userNotifications').doc(recipientId)
+      .collection('items').doc(`message-${messageKey}`);
+    const alertReference = firestore.collection('riskAlerts').doc(messageKey);
+    const alertNotificationReference = firestore.collection('userNotifications').doc(conversation.counsellorId)
+      .collection('items').doc(`alert-${messageKey}`);
+    let decision = { status: 'not_applicable', detectorVersion: null };
+    let notificationSnapshot;
+    let alertSnapshot;
+    let alertNotificationSnapshot;
+    if (!processingSnapshot.exists) {
+      if (message.senderId === conversation.studentId) {
+        const settingsSnapshot = await transaction.get(firestore.collection('riskSettings').doc('prototype'));
+        decision = decidePrototypeFlag(message.text, settingsSnapshot.data());
+      }
+      notificationSnapshot = await transaction.get(notificationReference);
+      if (decision.status === 'matched') {
+        alertSnapshot = await transaction.get(alertReference);
+        alertNotificationSnapshot = await transaction.get(alertNotificationReference);
+      }
+    }
+
+    if (isNewer) {
+      transaction.update(reference, {
+        lastMessage: message.text.slice(0, 160),
+        lastSenderId: message.senderId,
+        lastMessageId: messageId,
+        lastMessageAt: message.sentAt,
+      });
+    }
+    if (!processingSnapshot.exists) {
+      if (!notificationSnapshot.exists) {
+        transaction.create(notificationReference, notificationData('message', conversationId));
+      }
+      if (decision.status === 'matched') {
+        if (!alertSnapshot.exists) {
+          transaction.create(alertReference, {
+            conversationId,
+            messageId,
+            counsellorId: conversation.counsellorId,
+            studentAlias: conversation.studentAlias,
+            reason: 'Prototype keyword flag',
+            status: 'new',
+            createdAt: FieldValue.serverTimestamp(),
+            acknowledgedAt: null,
+            reviewedAt: null,
+            acknowledgedBy: null,
+            reviewedBy: null,
+            reviewNote: '',
+            detectorVersion: decision.detectorVersion,
+          });
+        }
+        if (!alertNotificationSnapshot.exists) {
+          transaction.create(
+            alertNotificationReference,
+            notificationData('alert', conversationId, messageKey),
+          );
+        }
+      }
+      transaction.create(processingReference, {
+        conversationId,
+        messageId,
+        status: decision.status,
+        detectorVersion: decision.detectorVersion,
+        processedAt: FieldValue.serverTimestamp(),
+      });
+    }
+    return { updated: isNewer };
   });
 }
 

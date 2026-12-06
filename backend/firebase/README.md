@@ -108,6 +108,7 @@ In a separate terminal with the three emulator environment variables shown above
 ```powershell
 node --test backend/functions/integration/student_profile.js
 node --test backend/functions/integration/messaging.js
+node --test backend/functions/integration/risk_alerts.js
 ```
 
 These integration fixtures have separate synthetic UIDs and are removed after testing. The messaging suite checks persistent conversation reuse, aliases, active-role access, history and preview ordering, read-marker races and safe directory synchronization. It invokes the same helpers as the callable/Firestore wrappers; a full app demonstration must also run the Functions emulator.
@@ -119,3 +120,30 @@ node --test backend/functions/integration/messaging_runtime.js
 ```
 
 This runtime check uses only local emulator addresses and synthetic messages. It verifies a student send, counsellor reply, read marker, unrelated-account denial, sender-spoof denial and directory synchronization. It leaves the synthetic conversation available for the app demonstration.
+
+## Prototype flags and human review
+
+The emulator seed writes private `riskSettings/prototype` configuration with `enabled: true`, `keywords: ['demo review']` and `detectorVersion: 'keywords-demo-v1'`. This phrase is a synthetic test marker, not a clinical rule. There is no built-in clinical lexicon and no external AI service. Live settings must be reviewed and configured separately; the emulator seed cannot write them.
+
+Only student messages are checked. Matching ignores case and repeated whitespace, uses complete phrase boundaries, and does not interpret context, negation, intent or diagnosis. It can miss concerning messages and flag ordinary ones. A flag requests human review by the assigned counsellor; it does not guarantee immediate support or an emergency response. The team still owns the escalation procedure and service expectations.
+
+`riskAlerts/{messageHash}` links the conversation, original message and assigned counsellor. It stores the existing conversation alias, the generic reason `Prototype keyword flag`, actual detector version and review state. It does not invent a severity or diagnosis. A qualifying message creates one alert even if its trigger arrives late, runs again, or the assigned counsellor becomes disabled after the message was accepted. Disabled counsellors cannot read or review alerts until reactivated.
+
+`reviewAlert` requires the current assigned counsellor's active Auth account and profile. Review moves from `new` to `acknowledged` to `reviewed`, with server timestamps and reviewer UIDs. Notes are limited to 2000 characters. Same-state retries do not overwrite notes or timestamps; clients cannot directly write alerts.
+
+Private `messageProcessing/{messageHash}` records hold only routing IDs, a generic status, detector version and processing time. Missing, disabled or malformed settings never supply an implicit rule or create an invented flag. Configuration errors are recorded without logging message content. The first processing decision stays fixed on retry; changing settings does not automatically rescan older messages. A separate approved reprocessing procedure would be needed for those records.
+
+Every accepted message creates one durable `userNotifications/{recipientUid}/items/message-{messageHash}` record for the other participant. A qualifying student message also creates `alert-{messageHash}` for the assigned counsellor. Titles and bodies remain generic; source text, student identity, matched phrases and review notes are never copied into notification previews. Active recipients can read their own records and mark them read, but cannot change server-owned content or delivery status.
+
+In-app records are independent of push permission and preferences. Their initial `pushStatus: pending` does not mean a platform notification was delivered, viewed or reviewed. Push transport is a separate step.
+
+With Auth, Firestore and Functions emulators running and the demo accounts seeded, verify ordinary and qualifying messages, automatic flag creation, generic notifications, review permissions and review persistence:
+
+```powershell
+$env:GCLOUD_PROJECT = 'demo-mindcare'
+$env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
+$env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080'
+node --test backend/functions/integration/risk_runtime.js
+```
+
+This check leaves a new synthetic flag available for the app demonstration and restores the valid demo settings after its malformed-configuration fixture.

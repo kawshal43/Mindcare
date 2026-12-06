@@ -2,6 +2,7 @@ const { getApps, initializeApp } = require('firebase-admin/app');
 const { onCall } = require('firebase-functions/v2/https');
 const { onDocumentCreated, onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { completeStudentProfile } = require('./complete_student_profile');
+const { reviewAlert } = require('./risk_alerts');
 const {
   openConversation,
   markConversationRead,
@@ -20,6 +21,7 @@ exports.completeStudentProfile = onCall(
 
 exports.openConversation = onCall({ region: 'us-central1' }, openConversation);
 exports.markConversationRead = onCall({ region: 'us-central1' }, markConversationRead);
+exports.reviewAlert = onCall({ region: 'us-central1' }, reviewAlert);
 
 exports.onMessageCreated = onDocumentCreated(
   {

@@ -54,12 +54,19 @@ async function cleanup() {
     for (const counsellor of ['counsellor', 'other-counsellor', 'disabled-counsellor']) {
       const id = conversationIdFor(uidFor(student), uidFor(counsellor));
       await firestore.recursiveDelete(firestore.collection('conversations').doc(id));
+      for (const collectionName of ['riskAlerts', 'messageProcessing']) {
+        const records = await firestore.collection(collectionName).where('conversationId', '==', id).get();
+        for (const record of records.docs) {
+          await record.ref.delete();
+        }
+      }
     }
   }
   for (const name of accountNames) {
     const uid = uidFor(name);
     await firestore.collection('userProfiles').doc(uid).delete();
     await firestore.collection('counsellorDirectory').doc(uid).delete();
+    await firestore.recursiveDelete(firestore.collection('userNotifications').doc(uid));
     try {
       await auth.deleteUser(uid);
     } catch (error) {

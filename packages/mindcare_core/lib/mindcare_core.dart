@@ -5,3 +5,5 @@
 library;
 
 export 'src/entities/user_profile.dart';
+export 'src/entities/messaging.dart';
+export 'src/entities/sessions.dart';

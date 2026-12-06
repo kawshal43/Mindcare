@@ -7,3 +7,4 @@ library;
 
 export 'src/firebase/firebase_connection.dart';
 export 'src/firebase/mindcare_auth.dart';
+export 'src/firebase/mindcare_messaging.dart';

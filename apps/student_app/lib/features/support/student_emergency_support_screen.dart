@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class StudentEmergencySupportScreen extends StatelessWidget {
   const StudentEmergencySupportScreen({
@@ -12,27 +14,149 @@ class StudentEmergencySupportScreen extends StatelessWidget {
 
   static const _blue = Color(0xFF1469FF);
 
-  void _showEmergencyGuidance(BuildContext context) {
-    showDialog<void>(
+  Future<void> _showEmergencyGuidance(BuildContext context) async {
+    final contactUrl = await showDialog<Uri>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Emergency contact guidance',
-            style: TextStyle(color: Color(0xFF14223B))),
-        content: const Text(
-          'If you are in immediate danger, contact local emergency services '
-          'or go to the nearest emergency department. Stay with someone you '
-          'trust. MINDCARE and campus chat are not emergency response services.',
-          style: TextStyle(color: Color(0xFF14223B)),
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+        contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
+        actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: const Color(0xFFEAF1FF),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: const Icon(Icons.support_agent_rounded,
+                  color: Color(0xFF1469FF), size: 30),
+            ),
+            const SizedBox(height: 18),
+            const Text('Contact options',
+                style: TextStyle(
+                    color: Color(0xFF14223B),
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            const Text('Choose how you would like to connect.',
+                style: TextStyle(
+                    color: Color(0xFF7C8798), fontSize: 13, height: 1.5)),
+          ],
+        ),
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF5F6F8),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.phone_outlined,
+                      color: Color(0xFF7C8798), size: 20),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Text('0714001710',
+                        style: TextStyle(
+                            color: Color(0xFF14223B),
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1)),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+            Material(
+              color: const Color(0xFF1469FF),
+              borderRadius: BorderRadius.circular(18),
+              clipBehavior: Clip.antiAlias,
+              child: ListTile(
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                onTap: () => Navigator.of(dialogContext)
+                    .pop(Uri(scheme: 'tel', path: '0714001710')),
+                leading: const Icon(Icons.call_rounded,
+                    color: Colors.white, size: 28),
+                title: const Text('Direct call',
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700)),
+                subtitle: const Text('Open your phone dialler',
+                    style: TextStyle(color: Color(0xFFDCE8FF), fontSize: 12)),
+                trailing: const Icon(Icons.arrow_forward_rounded,
+                    color: Colors.white, size: 20),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Material(
+              color: const Color(0xFFE8F7F0),
+              borderRadius: BorderRadius.circular(18),
+              clipBehavior: Clip.antiAlias,
+              child: ListTile(
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                onTap: () => Navigator.of(dialogContext)
+                    .pop(Uri.https('wa.me', '/94714001710')),
+                leading: const Icon(Icons.chat_outlined,
+                    color: Color(0xFF128C7E), size: 28),
+                title: const Text('WhatsApp call',
+                    style: TextStyle(
+                        color: Color(0xFF116C51),
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700)),
+                subtitle: const Text('Continue in WhatsApp',
+                    style: TextStyle(color: Color(0xFF467463), fontSize: 12)),
+                trailing: const Icon(Icons.arrow_forward_rounded,
+                    color: Color(0xFF128C7E), size: 20),
+              ),
+            ),
+          ],
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
+            style: TextButton.styleFrom(
+                minimumSize: const Size(double.infinity, 48)),
+            onPressed: () => Navigator.of(dialogContext).pop(),
             child:
                 const Text('Close', style: TextStyle(color: Color(0xFF1469FF))),
           ),
         ],
       ),
     );
+
+    if (contactUrl == null || !context.mounted) return;
+
+    try {
+      final opened =
+          await launchUrl(contactUrl, mode: LaunchMode.externalApplication);
+      if (opened) return;
+    } catch (_) {
+      // A phone dialler or WhatsApp may be unavailable on this device.
+    }
+
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: const Text('Could not open the app. You can copy 0714001710.'),
+      action: SnackBarAction(
+        label: 'Copy number',
+        onPressed: () async {
+          await Clipboard.setData(const ClipboardData(text: '0714001710'));
+        },
+      ),
+    ));
   }
 
   @override
@@ -110,14 +234,6 @@ class StudentEmergencySupportScreen extends StatelessWidget {
                         child: const Text('Emergency contact guidance',
                             textAlign: TextAlign.center,
                             style: TextStyle(color: Colors.white)),
-                      ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'MINDCARE and campus chat are not emergency response services.',
-                        style: TextStyle(
-                            color: Color(0xFF7C8798),
-                            fontSize: 12,
-                            height: 1.7),
                       ),
                     ],
                   ),

@@ -184,94 +184,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 ],
               ),
               const SizedBox(height: 22),
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                    color: const Color(0xFF1469FF),
-                    borderRadius: BorderRadius.circular(24)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        _checkInIcon(Icons.auto_awesome),
-                        const SizedBox(width: 8),
-                        const Expanded(
-                            child: Text('DAILY CHECK-IN',
-                                style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white))),
-                        _checkInIcon(Icons.access_time),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('A moment for you',
-                                  style: TextStyle(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.w700,
-                                      color: Colors.white)),
-                              SizedBox(height: 10),
-                              Text('How are you feeling today?',
-                                  style: TextStyle(
-                                      fontSize: 12, color: Colors.white)),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Image.asset(
-                          'assets/images/talking.png',
-                          width: 60,
-                          height: 68,
-                          fit: BoxFit.contain,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      alignment: WrapAlignment.spaceBetween,
-                      children: [
-                        const Text('2-minute check-in',
-                            style:
-                                TextStyle(fontSize: 11, color: Colors.white)),
-                        FilledButton(
-                          onPressed: () =>
-                              setState(() => _showEmergencySupport = true),
-                          style: FilledButton.styleFrom(
-                              backgroundColor: Colors.white,
-                              foregroundColor: const Color(0xFF1469FF),
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 14),
-                              minimumSize: const Size(0, 44)),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Flexible(
-                                  child: Text('Need Help',
-                                      style: TextStyle(
-                                          color: Color(0xFF1469FF),
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700))),
-                              SizedBox(width: 12),
-                              Icon(Icons.arrow_forward, size: 18),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+              _buildCheckInCard(),
               const SizedBox(height: 18),
               _sectionHeader(context, 'Recommended for you', 'View all'),
               _AdaptiveCards(
@@ -292,6 +205,220 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
         ),
       ),
     );
+  }
+
+  Widget _buildCheckInCard() {
+    return LayoutBuilder(builder: (context, constraints) {
+      final cardWidth = constraints.maxWidth;
+      final scale = cardWidth / 518;
+      final padding = 30 * scale;
+      final useLargeTextLayout =
+          MediaQuery.textScalerOf(context).scale(14) > 20;
+
+      final illustration = Image.asset(
+        'assets/images/check_in_support.png',
+        fit: BoxFit.contain,
+        alignment: Alignment.bottomRight,
+        excludeFromSemantics: true,
+        // Keep the text and support action usable if the asset cannot load.
+        errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+      );
+
+      final helpButton = FilledButton(
+        onPressed: () => setState(() => _showEmergencySupport = true),
+        style: FilledButton.styleFrom(
+          backgroundColor: Colors.white,
+          foregroundColor: const Color(0xFF1469FF),
+          minimumSize: const Size(0, 44),
+          padding: EdgeInsets.symmetric(
+            horizontal: 20 * scale,
+            vertical: 16 * scale,
+          ),
+          shape: const StadiumBorder(),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text('Need Help',
+                  style: TextStyle(
+                    color: const Color(0xFF1469FF),
+                    fontSize: (20 * scale).clamp(14, 20),
+                    fontWeight: FontWeight.w700,
+                  )),
+            ),
+            const SizedBox(width: 10),
+            const Icon(Icons.arrow_forward, color: Color(0xFF1469FF), size: 24),
+          ],
+        ),
+      );
+
+      if (!useLargeTextLayout) {
+        return Container(
+          height: 333 * scale,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: const Color(0xFF1469FF),
+            borderRadius: BorderRadius.circular(32 * scale),
+          ),
+          child: Stack(
+            children: [
+              Positioned(
+                right: -12 * scale,
+                bottom: 0,
+                width: cardWidth * 0.69,
+                height: cardWidth * 0.52,
+                child: illustration,
+              ),
+              Positioned(
+                left: padding,
+                top: 18 * scale,
+                right: padding,
+                child: Row(
+                  children: [
+                    Container(
+                      padding: EdgeInsets.all(12 * scale),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF3A85FF),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(Icons.auto_awesome_outlined,
+                          color: Colors.white, size: 24 * scale),
+                    ),
+                    SizedBox(width: 12 * scale),
+                    Text('DAILY CHECK-IN',
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 14 * scale,
+                            fontWeight: FontWeight.w700)),
+                  ],
+                ),
+              ),
+              Positioned(
+                left: padding,
+                top: 82 * scale,
+                child: Text('Are you\nokay?',
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 48 * scale,
+                        height: 1,
+                        fontWeight: FontWeight.w700)),
+              ),
+              Positioned(
+                left: padding,
+                top: 202 * scale,
+                child: Text('How are you\nfeeling today?',
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 21 * scale,
+                        height: 1.2)),
+              ),
+              Positioned(
+                left: padding,
+                bottom: 32 * scale,
+                child: Text('2-minute check-in',
+                    style:
+                        TextStyle(color: Colors.white, fontSize: 18 * scale)),
+              ),
+              Positioned(
+                right: padding,
+                bottom: 30 * scale,
+                width: cardWidth * 0.42,
+                child: helpButton,
+              ),
+            ],
+          ),
+        );
+      }
+
+      return Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: const Color(0xFF1469FF),
+          borderRadius: BorderRadius.circular(32),
+        ),
+        child: Stack(
+          children: [
+            Padding(
+              padding: EdgeInsets.all(padding),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: const BoxDecoration(
+                            color: Color(0xFF3A85FF), shape: BoxShape.circle),
+                        child: const Icon(Icons.auto_awesome_outlined,
+                            color: Colors.white, size: 24),
+                      ),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Text('DAILY CHECK-IN',
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700)),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: 20 * scale),
+                  FractionallySizedBox(
+                    widthFactor: useLargeTextLayout ? 1 : 0.52,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Are you\nokay?',
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontSize: (48 * scale).clamp(28, 48),
+                                height: 1,
+                                fontWeight: FontWeight.w700)),
+                        SizedBox(height: 26 * scale),
+                        Text('How are you\nfeeling today?',
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontSize: (21 * scale).clamp(14, 21),
+                                height: 1.2)),
+                      ],
+                    ),
+                  ),
+                  if (useLargeTextLayout)
+                    SizedBox(
+                        height: 180,
+                        width: double.infinity,
+                        child: illustration),
+                  SizedBox(height: 20 * scale),
+                  if (useLargeTextLayout) ...[
+                    const Text('2-minute check-in',
+                        style: TextStyle(color: Colors.white, fontSize: 14)),
+                    const SizedBox(height: 16),
+                    SizedBox(width: double.infinity, child: helpButton),
+                  ] else
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Text('2-minute check-in',
+                                style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: (18 * scale).clamp(11, 18))),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(child: helpButton),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    });
   }
 
   Widget _sectionHeader(BuildContext context, String title, String action) {
@@ -371,15 +498,6 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _checkInIcon(IconData icon) {
-    return Container(
-      padding: const EdgeInsets.all(6),
-      decoration:
-          const BoxDecoration(color: Color(0xFF3A85FF), shape: BoxShape.circle),
-      child: Icon(icon, color: Colors.white, size: 19),
     );
   }
 

@@ -5,9 +5,6 @@ import 'package:url_launcher/url_launcher.dart';
 class StudentResourcesScreen extends StatelessWidget {
   const StudentResourcesScreen({super.key});
 
-  static const _blue = Color(0xFF1469FF);
-  static const _ink = Color(0xFF14223B);
-  static const _muted = Color(0xFF7C8798);
   static const _website = 'https://ou.ac.lk/counselling-unit/';
 
   Future<void> _open(BuildContext context, String url, String fallback) async {
@@ -36,7 +33,9 @@ class StudentResourcesScreen extends StatelessWidget {
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(title,
               style: const TextStyle(
-                  fontSize: 17, fontWeight: FontWeight.w700, color: _ink)),
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF14223B))),
           const SizedBox(height: 14),
           child,
         ]),
@@ -56,30 +55,31 @@ class StudentResourcesScreen extends StatelessWidget {
               child: Padding(
                   padding: const EdgeInsets.all(14),
                   child: Row(children: [
-                    Icon(icon, color: _blue, size: 23),
+                    Icon(icon, color: const Color(0xFF1469FF), size: 23),
                     const SizedBox(width: 12),
                     Expanded(
                         child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                           Text(title,
-                              style:
-                                  const TextStyle(fontSize: 12, color: _muted)),
+                              style: const TextStyle(
+                                  fontSize: 12, color: Color(0xFF7C8798))),
                           const SizedBox(height: 5),
                           Text(detail,
                               style: const TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
-                                  color: _ink)),
+                                  color: Color(0xFF14223B))),
                           if (note != null) ...[
                             const SizedBox(height: 5),
                             Text(note,
                                 style: const TextStyle(
-                                    fontSize: 11, color: _muted)),
+                                    fontSize: 11, color: Color(0xFF7C8798))),
                           ],
                         ])),
                     const SizedBox(width: 8),
-                    const Icon(Icons.arrow_outward, size: 18, color: _blue),
+                    const Icon(Icons.arrow_outward,
+                        size: 18, color: Color(0xFF1469FF)),
                   ])),
             )),
       );
@@ -90,14 +90,17 @@ class StudentResourcesScreen extends StatelessWidget {
       backgroundColor: const Color(0xFFF1F0EC),
       appBar: AppBar(
         backgroundColor: const Color(0xFFF1F0EC),
-        foregroundColor: _ink,
+        foregroundColor: const Color(0xFF14223B),
         surfaceTintColor: Colors.transparent,
         leading: IconButton(
             tooltip: 'Back to dashboard',
             onPressed: () => Navigator.pop(context),
             icon: const Icon(Icons.arrow_back)),
         title: const Text('Resources',
-            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+            style: TextStyle(
+                color: Color(0xFF14223B),
+                fontSize: 17,
+                fontWeight: FontWeight.w600)),
       ),
       body: SafeArea(
         top: false,
@@ -110,7 +113,8 @@ class StudentResourcesScreen extends StatelessWidget {
                 Container(
                     padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
-                        color: _blue, borderRadius: BorderRadius.circular(26)),
+                        color: const Color(0xFF1469FF),
+                        borderRadius: BorderRadius.circular(26)),
                     child: const Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -146,7 +150,7 @@ class StudentResourcesScreen extends StatelessWidget {
                                       horizontal: 14, vertical: 9),
                                   child: Text('Free & confidential',
                                       style: TextStyle(
-                                          color: _ink,
+                                          color: Color(0xFF14223B),
                                           fontSize: 12,
                                           fontWeight: FontWeight.w700)))),
                         ])),
@@ -173,7 +177,7 @@ class StudentResourcesScreen extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(14)),
                             child: Text(topic,
                                 style: const TextStyle(
-                                    fontSize: 12, color: _ink))),
+                                    fontSize: 12, color: Color(0xFF14223B)))),
                     ])),
                 _section(
                     'Ways to get support',
@@ -205,7 +209,8 @@ class StudentResourcesScreen extends StatelessWidget {
                             child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Icon(service.$3, color: _blue, size: 25),
+                                  Icon(service.$3,
+                                      color: const Color(0xFF1469FF), size: 25),
                                   const SizedBox(width: 12),
                                   Expanded(
                                       child: Column(
@@ -216,13 +221,13 @@ class StudentResourcesScreen extends StatelessWidget {
                                             style: const TextStyle(
                                                 fontSize: 13,
                                                 fontWeight: FontWeight.w600,
-                                                color: _ink)),
+                                                color: Color(0xFF14223B))),
                                         const SizedBox(height: 6),
                                         Text(service.$2,
                                             style: const TextStyle(
                                                 fontSize: 12,
                                                 height: 1.6,
-                                                color: _muted)),
+                                                color: Color(0xFF7C8798))),
                                       ])),
                                 ])),
                     ])),
@@ -235,17 +240,21 @@ class StudentResourcesScreen extends StatelessWidget {
                               style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
-                                  color: _blue)),
+                                  color: Color(0xFF1469FF))),
                           SizedBox(height: 12),
                           Text(
                               'Counselling Unit, Healthcare Centre\nOUSL, Nawala, Nugegoda',
                               style: TextStyle(
-                                  fontSize: 13, height: 1.7, color: _ink)),
+                                  fontSize: 13,
+                                  height: 1.7,
+                                  color: Color(0xFF14223B))),
                           SizedBox(height: 12),
                           Text(
                               'Drop in during consultation hours or arrange an appointment. Walk-ins are first come, first served.',
                               style: TextStyle(
-                                  fontSize: 12, height: 1.7, color: _muted)),
+                                  fontSize: 12,
+                                  height: 1.7,
+                                  color: Color(0xFF7C8798))),
                         ])),
                 _section(
                     'Get in touch',
@@ -272,14 +281,15 @@ class StudentResourcesScreen extends StatelessWidget {
                     label: const Text('Visit OUSL counselling page',
                         textAlign: TextAlign.center),
                     style: FilledButton.styleFrom(
-                        backgroundColor: _blue,
+                        backgroundColor: const Color(0xFF1469FF),
                         minimumSize: const Size.fromHeight(54),
                         padding: const EdgeInsets.all(16))),
                 const SizedBox(height: 14),
                 const Text(
                     'Source: OUSL Counselling Unit\nCheck the official page for updated hours and contact details.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: _muted, fontSize: 11, height: 1.6)),
+                    style: TextStyle(
+                        color: Color(0xFF7C8798), fontSize: 11, height: 1.6)),
               ]),
         )),
       ),

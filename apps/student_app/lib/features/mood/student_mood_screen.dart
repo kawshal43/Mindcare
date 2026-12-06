@@ -12,9 +12,6 @@ class StudentMoodScreen extends StatefulWidget {
 }
 
 class _StudentMoodScreenState extends State<StudentMoodScreen> {
-  static const _blue = Color(0xFF1469FF);
-  static const _ink = Color(0xFF14223B);
-  static const _muted = Color(0xFF7C8798);
   static const _moods = [
     ('Very low', Icons.sentiment_very_dissatisfied, Color(0xFF7954FF)),
     ('Low', Icons.sentiment_dissatisfied, Color(0xFFFF5598)),
@@ -84,17 +81,19 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
             children: [
               const Text('DAILY CHECK-IN',
                   style: TextStyle(
-                      fontSize: 10, color: _blue, fontWeight: FontWeight.w700)),
+                      fontSize: 10,
+                      color: Color(0xFF1469FF),
+                      fontWeight: FontWeight.w700)),
               const SizedBox(height: 14),
               const Text('How are you feeling?',
                   style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.w700,
-                      color: _ink,
+                      color: Color(0xFF14223B),
                       letterSpacing: -0.5)),
               const SizedBox(height: 10),
               const Text('Every feeling matters.',
-                  style: TextStyle(fontSize: 12, color: _muted)),
+                  style: TextStyle(fontSize: 12, color: Color(0xFF7C8798))),
               const SizedBox(height: 22),
               _card(Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -103,7 +102,7 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
                       style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
-                          color: _ink)),
+                          color: Color(0xFF14223B))),
                   const SizedBox(height: 16),
                   LayoutBuilder(builder: (context, constraints) {
                     final scale =
@@ -150,7 +149,8 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
                                   child: Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      Icon(mood.$2, size: 24, color: Colors.white),
+                                      Icon(mood.$2,
+                                          size: 24, color: Colors.white),
                                       const SizedBox(height: 8),
                                       Text(mood.$1,
                                           textAlign: TextAlign.center,
@@ -171,7 +171,7 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
                   const SizedBox(height: 18),
                   Text('Selected · ${_moods[_selectedMood].$1}',
                       style: const TextStyle(
-                          color: _blue,
+                          color: Color(0xFF1469FF),
                           fontSize: 12,
                           fontWeight: FontWeight.w600)),
                   const SizedBox(height: 6),
@@ -186,17 +186,19 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
                       style: TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w600,
-                          color: _ink)),
+                          color: Color(0xFF14223B))),
                   const SizedBox(height: 12),
                   TextField(
                     controller: _reflection,
                     minLines: 3,
                     maxLines: 6,
                     textCapitalization: TextCapitalization.sentences,
-                    style: const TextStyle(fontSize: 13, color: _ink),
+                    style:
+                        const TextStyle(fontSize: 13, color: Color(0xFF14223B)),
                     decoration: InputDecoration(
                       hintText: "What's on your mind? (Optional)",
-                      hintStyle: const TextStyle(fontSize: 13, color: _muted),
+                      hintStyle: const TextStyle(
+                          fontSize: 13, color: Color(0xFF7C8798)),
                       contentPadding: const EdgeInsets.all(16),
                       border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(17)),
@@ -206,7 +208,7 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(17),
-                        borderSide: const BorderSide(color: _blue),
+                        borderSide: const BorderSide(color: Color(0xFF1469FF)),
                       ),
                     ),
                   ),
@@ -219,13 +221,16 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
                     ),
                     child: const Row(
                       children: [
-                        Icon(Icons.shield_outlined, color: _blue, size: 20),
+                        Icon(Icons.shield_outlined,
+                            color: Color(0xFF1469FF), size: 20),
                         SizedBox(width: 10),
                         Expanded(
                           child: Text(
                               'Your mood and reflection are private. Share only what feels comfortable.',
                               style: TextStyle(
-                                  fontSize: 12, height: 1.6, color: _muted)),
+                                  fontSize: 12,
+                                  height: 1.6,
+                                  color: Color(0xFF7C8798))),
                         ),
                       ],
                     ),
@@ -239,11 +244,13 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
                 child: TextButton(
                   onPressed: _showHistory,
                   style: TextButton.styleFrom(
-                      foregroundColor: _blue,
+                      foregroundColor: const Color(0xFF1469FF),
                       padding: const EdgeInsets.symmetric(horizontal: 2)),
                   child: const Text('Check Your Mood History',
-                      style:
-                          TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      style: TextStyle(
+                          color: Color(0xFF1469FF),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600)),
                 ),
               ),
               ElevatedButton(
@@ -252,14 +259,16 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
                   minimumSize: const Size.fromHeight(54),
                   padding:
                       const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                  backgroundColor: _blue,
+                  backgroundColor: const Color(0xFF1469FF),
                   foregroundColor: Colors.white,
                   elevation: 0,
                   shape: const StadiumBorder(),
                 ),
                 child: const Text("Save today's mood",
-                    style:
-                        TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600)),
               ),
             ],
           ),

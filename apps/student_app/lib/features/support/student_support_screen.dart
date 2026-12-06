@@ -10,9 +10,6 @@ class StudentSupportScreen extends StatefulWidget {
 }
 
 class _StudentSupportScreenState extends State<StudentSupportScreen> {
-  static const _blue = Color(0xFF1469FF);
-  static const _ink = Color(0xFF14223B);
-  static const _muted = Color(0xFF7C8798);
   String _query = '';
   String? _selectedCounsellor;
   bool _available = true;
@@ -54,26 +51,30 @@ class _StudentSupportScreenState extends State<StudentSupportScreen> {
             children: [
               const Text('FIND SUPPORT',
                   style: TextStyle(
-                      fontSize: 10, fontWeight: FontWeight.w700, color: _blue)),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF1469FF))),
               const SizedBox(height: 12),
               const Text('Talk to someone',
                   style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.w700,
-                      color: _ink,
+                      color: Color(0xFF14223B),
                       letterSpacing: -0.5)),
               const SizedBox(height: 10),
               const Text('Find campus support on your terms.',
-                  style: TextStyle(fontSize: 12, color: _muted)),
+                  style: TextStyle(fontSize: 12, color: Color(0xFF7C8798))),
               const SizedBox(height: 16),
               TextField(
                 onChanged: (value) =>
                     setState(() => _query = value.trim().toLowerCase()),
-                style: const TextStyle(fontSize: 13, color: _ink),
+                style: const TextStyle(fontSize: 13, color: Color(0xFF14223B)),
                 decoration: InputDecoration(
                   hintText: 'Search support options',
-                  hintStyle: const TextStyle(fontSize: 13, color: _muted),
-                  prefixIcon: const Icon(Icons.search, color: _blue),
+                  hintStyle:
+                      const TextStyle(fontSize: 13, color: Color(0xFF7C8798)),
+                  prefixIcon:
+                      const Icon(Icons.search, color: Color(0xFF1469FF)),
                   filled: true,
                   fillColor: Colors.white,
                   contentPadding:
@@ -100,12 +101,14 @@ class _StudentSupportScreenState extends State<StudentSupportScreen> {
                             style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
-                                color: _ink)),
+                                color: Color(0xFF14223B))),
                         SizedBox(height: 8),
                         Text(
                             'Chat without showing your name. Safety concerns may need follow-up.',
                             style: TextStyle(
-                                fontSize: 12, height: 1.6, color: _muted)),
+                                fontSize: 12,
+                                height: 1.6,
+                                color: Color(0xFF7C8798))),
                       ])),
                 ]),
               ),
@@ -121,9 +124,10 @@ class _StudentSupportScreenState extends State<StudentSupportScreen> {
                           style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w600,
-                              color: _ink)),
+                              color: Color(0xFF14223B))),
                       Text('Contact for availability',
-                          style: TextStyle(fontSize: 10, color: _blue)),
+                          style: TextStyle(
+                              fontSize: 10, color: Color(0xFF1469FF))),
                     ]),
                 const SizedBox(height: 10),
                 if (showA) _counsellor('Campus counsellor A', true),
@@ -135,7 +139,7 @@ class _StudentSupportScreenState extends State<StudentSupportScreen> {
                     style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: _ink)),
+                        color: Color(0xFF14223B))),
                 const SizedBox(height: 10),
                 Material(
                     color: const Color(0xFFFF6A13),
@@ -149,7 +153,8 @@ class _StudentSupportScreenState extends State<StudentSupportScreen> {
                       child: Padding(
                           padding: const EdgeInsets.all(16),
                           child: Row(children: [
-                            _icon(Icons.menu_book_outlined, _ink),
+                            _icon(Icons.menu_book_outlined,
+                                const Color(0xFF14223B)),
                             const SizedBox(width: 12),
                             const Expanded(
                                 child: Column(
@@ -165,7 +170,7 @@ class _StudentSupportScreenState extends State<StudentSupportScreen> {
                                   Text(
                                       'Student guidance and university wellbeing contacts.',
                                       style: TextStyle(
-                                          color: _ink,
+                                          color: Color(0xFF14223B),
                                           fontSize: 12,
                                           height: 1.6)),
                                 ])),
@@ -176,7 +181,7 @@ class _StudentSupportScreenState extends State<StudentSupportScreen> {
                 const Padding(
                     padding: EdgeInsets.symmetric(vertical: 24),
                     child: Text('No support options found. Try another search.',
-                        style: TextStyle(color: _muted))),
+                        style: TextStyle(color: Color(0xFF7C8798)))),
             ],
           ),
         ),
@@ -203,7 +208,8 @@ class _StudentSupportScreenState extends State<StudentSupportScreen> {
             radius: 21,
             backgroundColor:
                 available ? const Color(0xFFF9EBCB) : const Color(0xFFDAEEDF),
-            child: const Icon(Icons.person, color: _ink, size: 28)),
+            child:
+                const Icon(Icons.person, color: Color(0xFF14223B), size: 28)),
         const SizedBox(width: 12),
         Expanded(
             child: Column(
@@ -211,7 +217,9 @@ class _StudentSupportScreenState extends State<StudentSupportScreen> {
                 children: [
               Text(name,
                   style: const TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w600, color: _ink)),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF14223B))),
               const SizedBox(height: 8),
               Text('Availability not confirmed',
                   style:
@@ -220,7 +228,8 @@ class _StudentSupportScreenState extends State<StudentSupportScreen> {
               FilledButton(
                 onPressed: () => _openChat(name, available),
                 style: FilledButton.styleFrom(
-                    backgroundColor: available ? _blue : Colors.white,
+                    backgroundColor:
+                        available ? const Color(0xFF1469FF) : Colors.white,
                     foregroundColor:
                         available ? Colors.white : const Color(0xFF757575),
                     minimumSize: const Size.fromHeight(42),
@@ -229,8 +238,11 @@ class _StudentSupportScreenState extends State<StudentSupportScreen> {
                 child: Text(
                     available ? 'Start anonymous chat' : 'Leave a message',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                        fontSize: 12, fontWeight: FontWeight.w600)),
+                    style: TextStyle(
+                        color:
+                            available ? Colors.white : const Color(0xFF757575),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600)),
               ),
             ])),
       ]),

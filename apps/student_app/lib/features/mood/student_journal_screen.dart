@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
 import 'journal_models.dart';
 
-const _blue = Color(0xFF1469FF);
-const _ink = Color(0xFF14223B);
-const _muted = Color(0xFF7C8798);
 const _paper = [
   Color(0xFFEDE7F5),
   Color(0xFFDFF1EF),
@@ -59,8 +56,9 @@ class _StudentJournalScreenState extends State<StudentJournalScreen> {
       appBar: AppBar(
           backgroundColor: const Color(0xFFF1F0EC),
           surfaceTintColor: Colors.transparent,
-          foregroundColor: _ink,
-          title: const Text('My journal', style: TextStyle(fontSize: 17)),
+          foregroundColor: const Color(0xFF14223B),
+          title: const Text('My journal',
+              style: TextStyle(color: Color(0xFF14223B), fontSize: 17)),
           leading: IconButton(
               tooltip: 'Back to mood history',
               onPressed: () => Navigator.pop(context),
@@ -69,7 +67,7 @@ class _StudentJournalScreenState extends State<StudentJournalScreen> {
       floatingActionButton: FloatingActionButton(
           onPressed: _edit,
           tooltip: 'Create journal entry',
-          backgroundColor: _blue,
+          backgroundColor: const Color(0xFF1469FF),
           foregroundColor: Colors.white,
           shape: const CircleBorder(),
           child: const Icon(Icons.add, size: 30)),
@@ -100,12 +98,12 @@ class _StudentJournalScreenState extends State<StudentJournalScreen> {
                       style: TextStyle(
                           fontSize: 38,
                           fontWeight: FontWeight.w500,
-                          color: _ink,
+                          color: Color(0xFF14223B),
                           letterSpacing: -1)),
                   const SizedBox(height: 10),
                   const Text('A little space for what’s on your mind.',
-                      style:
-                          TextStyle(fontSize: 13, height: 1.6, color: _muted)),
+                      style: TextStyle(
+                          fontSize: 13, height: 1.6, color: Color(0xFF7C8798))),
                   const SizedBox(height: 28),
                   Row(children: [
                     IconButton.filledTonal(
@@ -116,20 +114,21 @@ class _StudentJournalScreenState extends State<StudentJournalScreen> {
                             setState(() => _newestFirst = !_newestFirst),
                         style: IconButton.styleFrom(
                             backgroundColor: Colors.white,
-                            foregroundColor: _muted),
+                            foregroundColor: const Color(0xFF7C8798)),
                         icon: const Icon(Icons.sort, size: 22)),
                     const SizedBox(width: 10),
                     Expanded(
                         child: TextField(
                             onChanged: (value) => setState(
                                 () => _search = value.toLowerCase().trim()),
-                            style: const TextStyle(fontSize: 13, color: _ink),
+                            style: const TextStyle(
+                                fontSize: 13, color: Color(0xFF14223B)),
                             decoration: InputDecoration(
                                 hintText: 'Search your notes',
                                 hintStyle: const TextStyle(
-                                    fontSize: 13, color: _muted),
-                                prefixIcon:
-                                    const Icon(Icons.search, color: _muted),
+                                    fontSize: 13, color: Color(0xFF7C8798)),
+                                prefixIcon: const Icon(Icons.search,
+                                    color: Color(0xFF7C8798)),
                                 filled: true,
                                 fillColor: Colors.white,
                                 border: OutlineInputBorder(
@@ -145,7 +144,7 @@ class _StudentJournalScreenState extends State<StudentJournalScreen> {
                             borderRadius: BorderRadius.circular(24)),
                         child: Column(children: [
                           const Icon(Icons.edit_note_rounded,
-                              color: _blue, size: 44),
+                              color: Color(0xFF1469FF), size: 44),
                           const SizedBox(height: 12),
                           Text(
                               _search.isEmpty
@@ -154,7 +153,7 @@ class _StudentJournalScreenState extends State<StudentJournalScreen> {
                               style: const TextStyle(
                                   fontSize: 19,
                                   fontWeight: FontWeight.w600,
-                                  color: _ink)),
+                                  color: Color(0xFF14223B))),
                           const SizedBox(height: 10),
                           Text(
                               _search.isEmpty
@@ -162,7 +161,9 @@ class _StudentJournalScreenState extends State<StudentJournalScreen> {
                                   : 'Try a different word.',
                               textAlign: TextAlign.center,
                               style: const TextStyle(
-                                  color: _muted, fontSize: 13, height: 1.7)),
+                                  color: Color(0xFF7C8798),
+                                  fontSize: 13,
+                                  height: 1.7)),
                           if (_search.isEmpty) ...[
                             const SizedBox(height: 18),
                             TextButton.icon(
@@ -211,7 +212,8 @@ class _StudentJournalScreenState extends State<StudentJournalScreen> {
                                                         height: 1.4,
                                                         fontWeight:
                                                             FontWeight.w600,
-                                                        color: _ink)),
+                                                        color:
+                                                            Color(0xFF14223B))),
                                                 const SizedBox(height: 10),
                                                 Text(
                                                     MaterialLocalizations.of(
@@ -219,7 +221,8 @@ class _StudentJournalScreenState extends State<StudentJournalScreen> {
                                                         .formatShortDate(
                                                             note.date),
                                                     style: const TextStyle(
-                                                        color: _muted,
+                                                        color:
+                                                            Color(0xFF7C8798),
                                                         fontSize: 10)),
                                                 const SizedBox(height: 12),
                                                 Text(
@@ -236,7 +239,8 @@ class _StudentJournalScreenState extends State<StudentJournalScreen> {
                                                             Color(0xFF536274))),
                                                 const SizedBox(height: 16),
                                                 const Icon(Icons.edit_outlined,
-                                                    size: 17, color: _muted),
+                                                    size: 17,
+                                                    color: Color(0xFF7C8798)),
                                               ])),
                                     )));
                           }));
@@ -244,7 +248,7 @@ class _StudentJournalScreenState extends State<StudentJournalScreen> {
                   const SizedBox(height: 22),
                   const Text('Just for you · Saved for this app session',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 11, color: _muted)),
+                      style: TextStyle(fontSize: 11, color: Color(0xFF7C8798))),
                 ]),
           )),
         ),
@@ -290,9 +294,9 @@ class _JournalEditorState extends State<_JournalEditor> {
       appBar: AppBar(
           backgroundColor: const Color(0xFFF1F0EC),
           surfaceTintColor: Colors.transparent,
-          foregroundColor: _ink,
+          foregroundColor: const Color(0xFF14223B),
           title: Text(widget.entry == null ? 'A new thought' : 'Your journal',
-              style: const TextStyle(fontSize: 17))),
+              style: const TextStyle(color: Color(0xFF14223B), fontSize: 17))),
       body: SafeArea(
           top: false,
           child: Center(
@@ -300,7 +304,8 @@ class _JournalEditorState extends State<_JournalEditor> {
             constraints: const BoxConstraints(maxWidth: 600),
             child: ListView(padding: const EdgeInsets.all(24), children: [
               const Text('Take a breath. Make this space yours.',
-                  style: TextStyle(fontSize: 13, height: 1.7, color: _muted)),
+                  style: TextStyle(
+                      fontSize: 13, height: 1.7, color: Color(0xFF7C8798))),
               const SizedBox(height: 20),
               Container(
                   padding: const EdgeInsets.all(22),
@@ -314,7 +319,7 @@ class _JournalEditorState extends State<_JournalEditor> {
                         style: const TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.w600,
-                            color: _ink),
+                            color: Color(0xFF14223B)),
                         maxLines: null,
                         decoration: const InputDecoration(
                             hintText: 'Give it a title...',
@@ -326,7 +331,9 @@ class _JournalEditorState extends State<_JournalEditor> {
                         maxLines: null,
                         textCapitalization: TextCapitalization.sentences,
                         style: const TextStyle(
-                            fontSize: 15, height: 1.8, color: _ink),
+                            fontSize: 15,
+                            height: 1.8,
+                            color: Color(0xFF14223B)),
                         decoration: const InputDecoration(
                             hintText:
                                 'What’s on your mind?\n\nA thought, a feeling, a little moment…',
@@ -338,13 +345,13 @@ class _JournalEditorState extends State<_JournalEditor> {
                   icon: const Icon(Icons.check, size: 20),
                   label: const Text('Save journal entry'),
                   style: FilledButton.styleFrom(
-                      backgroundColor: _blue,
+                      backgroundColor: const Color(0xFF1469FF),
                       minimumSize: const Size.fromHeight(54),
                       padding: const EdgeInsets.all(16))),
               const SizedBox(height: 14),
               const Text('Notes clear when the app restarts.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 11, color: _muted)),
+                  style: TextStyle(fontSize: 11, color: Color(0xFF7C8798))),
             ]),
           ))),
     );

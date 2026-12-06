@@ -11,16 +11,14 @@ class StudentLoginScreen extends StatefulWidget {
 }
 
 class _StudentLoginScreenState extends State<StudentLoginScreen> {
-  static const _blue = Color(0xFF1469FF);
-  static const _muted = Color(0xFF7C8798);
   final _formKey = GlobalKey<FormState>();
   bool _hidePassword = true;
 
   InputDecoration _decoration(String hint, IconData icon) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(color: _muted, fontSize: 13),
-      prefixIcon: Icon(icon, color: _muted, size: 21),
+      hintStyle: const TextStyle(color: Color(0xFF7C8798), fontSize: 13),
+      prefixIcon: Icon(icon, color: const Color(0xFF7C8798), size: 21),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(18)),
       enabledBorder: OutlineInputBorder(
@@ -29,7 +27,7 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(18),
-        borderSide: const BorderSide(color: _blue),
+        borderSide: const BorderSide(color: Color(0xFF1469FF)),
       ),
     );
   }
@@ -55,7 +53,7 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: _blue,
+                      color: const Color(0xFF1469FF),
                       borderRadius: BorderRadius.circular(26),
                     ),
                     child: Column(
@@ -154,7 +152,7 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
                                     _hidePassword
                                         ? Icons.visibility_off_outlined
                                         : Icons.visibility_outlined,
-                                    color: _muted,
+                                    color: const Color(0xFF7C8798),
                                     size: 21,
                                   ),
                                 ),
@@ -175,7 +173,7 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
                                 ),
                                 child: const Text('Forgot password?',
                                     style: TextStyle(
-                                        color: _blue,
+                                        color: Color(0xFF1469FF),
                                         fontSize: 11,
                                         fontWeight: FontWeight.w600)),
                               ),
@@ -192,7 +190,7 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
                                   );
                                 },
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: _blue,
+                                  backgroundColor: const Color(0xFF1469FF),
                                   foregroundColor: Colors.white,
                                   minimumSize: const Size.fromHeight(54),
                                   padding: const EdgeInsets.symmetric(
@@ -202,6 +200,7 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
                                 ),
                                 child: const Text('Sign in',
                                     style: TextStyle(
+                                        color: Colors.white,
                                         fontSize: 15,
                                         fontWeight: FontWeight.w600)),
                               ),
@@ -217,7 +216,8 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       const Text('New to MindCare?',
-                          style: TextStyle(color: _muted, fontSize: 11)),
+                          style: TextStyle(
+                              color: Color(0xFF7C8798), fontSize: 11)),
                       TextButton(
                         onPressed: () => Navigator.of(context).pushReplacement(
                           MaterialPageRoute<void>(
@@ -227,7 +227,7 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
                         ),
                         child: const Text('Create account',
                             style: TextStyle(
-                                color: _blue,
+                                color: Color(0xFF1469FF),
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600)),
                       ),

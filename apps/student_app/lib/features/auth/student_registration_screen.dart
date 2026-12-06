@@ -12,9 +12,6 @@ class StudentRegistrationScreen extends StatefulWidget {
 }
 
 class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
-  static const _blue = Color(0xFF1469FF);
-  static const _ink = Color(0xFF14223B);
-  static const _muted = Color(0xFF7C8798);
   final _formKey = GlobalKey<FormState>();
   final _password = TextEditingController();
   bool _acceptedTerms = false;
@@ -44,7 +41,9 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
         children: [
           Text(label,
               style: const TextStyle(
-                  fontSize: 12, fontWeight: FontWeight.w600, color: _ink)),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF14223B))),
           const SizedBox(height: 8),
           TextFormField(
             controller: controller,
@@ -55,11 +54,12 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
             autofillHints: autofillHints,
             textInputAction: textInputAction,
             validator: validator,
-            style: const TextStyle(fontSize: 13, color: _ink),
+            style: const TextStyle(fontSize: 13, color: Color(0xFF14223B)),
             decoration: InputDecoration(
               hintText: hint,
-              hintStyle: const TextStyle(fontSize: 13, color: _muted),
-              prefixIcon: Icon(icon, size: 21, color: _muted),
+              hintStyle:
+                  const TextStyle(fontSize: 13, color: Color(0xFF7C8798)),
+              prefixIcon: Icon(icon, size: 21, color: const Color(0xFF7C8798)),
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
               border:
@@ -70,7 +70,7 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(17),
-                borderSide: const BorderSide(color: _blue),
+                borderSide: const BorderSide(color: Color(0xFF1469FF)),
               ),
               errorMaxLines: 2,
             ),
@@ -107,7 +107,7 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
                         padding: EdgeInsets.fromLTRB(24, 48, 24, 52),
                         child: Text('Create your account',
                             style: TextStyle(
-                                color: _ink,
+                                color: Color(0xFF14223B),
                                 fontSize: 24,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: -0.7)),
@@ -207,7 +207,7 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
                                           style: TextStyle(
                                               fontSize: 12,
                                               height: 1.6,
-                                              color: _ink),
+                                              color: Color(0xFF14223B)),
                                         ),
                                       ),
                                       const SizedBox(height: 8),
@@ -217,7 +217,8 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
                                             width: 28,
                                             child: Checkbox(
                                               value: _acceptedTerms,
-                                              activeColor: _blue,
+                                              activeColor:
+                                                  const Color(0xFF1469FF),
                                               shape: RoundedRectangleBorder(
                                                   borderRadius:
                                                       BorderRadius.circular(5)),
@@ -233,7 +234,8 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
                                             child: Text(
                                               'I agree to the Privacy Policy and Terms.',
                                               style: TextStyle(
-                                                  color: _muted, fontSize: 11),
+                                                  color: Color(0xFF7C8798),
+                                                  fontSize: 11),
                                             ),
                                           ),
                                         ],
@@ -252,7 +254,7 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
                                   child: ElevatedButton(
                                     onPressed: _submit,
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: _blue,
+                                      backgroundColor: const Color(0xFF1469FF),
                                       foregroundColor: Colors.white,
                                       minimumSize: const Size.fromHeight(54),
                                       padding: const EdgeInsets.symmetric(
@@ -262,6 +264,7 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
                                     ),
                                     child: const Text('Create account',
                                         style: TextStyle(
+                                            color: Colors.white,
                                             fontSize: 15,
                                             fontWeight: FontWeight.w600)),
                                   ),
@@ -273,7 +276,8 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
                                   children: [
                                     const Text('Already registered?',
                                         style: TextStyle(
-                                            fontSize: 12, color: _muted)),
+                                            fontSize: 12,
+                                            color: Color(0xFF7C8798))),
                                     TextButton(
                                       onPressed: () => Navigator.of(context)
                                           .pushReplacement(
@@ -283,7 +287,7 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
                                       )),
                                       child: const Text('Sign in',
                                           style: TextStyle(
-                                              color: _blue,
+                                              color: Color(0xFF1469FF),
                                               fontSize: 12,
                                               fontWeight: FontWeight.w600)),
                                     ),

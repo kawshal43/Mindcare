@@ -15,9 +15,6 @@ class StudentBreathingScreen extends StatefulWidget {
 
 class _StudentBreathingScreenState extends State<StudentBreathingScreen>
     with WidgetsBindingObserver {
-  static const _blue = Color(0xFF1469FF);
-  static const _ink = Color(0xFF14223B);
-  static const _muted = Color(0xFF7C8798);
   static const _stages = [
     ('Inhale', 'Breathe in slowly', Color(0xFF41F54E)),
     ('Hold', 'Pause comfortably', Color(0xFF7954FF)),
@@ -109,11 +106,13 @@ class _StudentBreathingScreenState extends State<StudentBreathingScreen>
                       icon: const Icon(Icons.arrow_back, size: 20),
                       label: const Text('Back'),
                       style: TextButton.styleFrom(
-                          foregroundColor: _ink, padding: EdgeInsets.zero))),
+                          foregroundColor: const Color(0xFF14223B),
+                          padding: EdgeInsets.zero))),
               Container(
                 padding: const EdgeInsets.all(22),
                 decoration: BoxDecoration(
-                    color: _blue, borderRadius: BorderRadius.circular(28)),
+                    color: const Color(0xFF1469FF),
+                    borderRadius: BorderRadius.circular(28)),
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -157,7 +156,7 @@ class _StudentBreathingScreenState extends State<StudentBreathingScreen>
                                       style: const TextStyle(
                                           fontSize: 23,
                                           fontWeight: FontWeight.w700,
-                                          color: _ink)),
+                                          color: Color(0xFF14223B))),
                                   const SizedBox(height: 8),
                                   Text(
                                       _running
@@ -165,7 +164,8 @@ class _StudentBreathingScreenState extends State<StudentBreathingScreen>
                                           : 'At your own pace',
                                       textAlign: TextAlign.center,
                                       style: const TextStyle(
-                                          fontSize: 10, color: _ink)),
+                                          fontSize: 10,
+                                          color: Color(0xFF14223B))),
                                 ]),
                           ),
                         );
@@ -222,9 +222,10 @@ class _StudentBreathingScreenState extends State<StudentBreathingScreen>
                         style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: _ink)),
+                            color: Color(0xFF14223B))),
                     Text('10 cycles',
-                        style: TextStyle(fontSize: 11, color: _blue)),
+                        style:
+                            TextStyle(fontSize: 11, color: Color(0xFF1469FF))),
                   ]),
               const SizedBox(height: 12),
               LayoutBuilder(builder: (context, constraints) {
@@ -249,11 +250,13 @@ class _StudentBreathingScreenState extends State<StudentBreathingScreen>
                                 border: Border.all(
                                     width: 2,
                                     color: _running && _stage == index
-                                        ? _ink
+                                        ? const Color(0xFF14223B)
                                         : Colors.transparent)),
                             child: DefaultTextStyle(
                                 style: TextStyle(
-                                    color: index == 1 ? Colors.white : _ink,
+                                    color: index == 1
+                                        ? Colors.white
+                                        : const Color(0xFF14223B),
                                     fontFamily: 'Inter'),
                                 child: Column(
                                     crossAxisAlignment:
@@ -272,7 +275,8 @@ class _StudentBreathingScreenState extends State<StudentBreathingScreen>
                                                 child: Text('0${index + 1}',
                                                     style: const TextStyle(
                                                         fontSize: 10,
-                                                        color: _ink))),
+                                                        color: Color(
+                                                            0xFF14223B)))),
                                             const Text('4 sec',
                                                 style: TextStyle(fontSize: 10)),
                                           ]),
@@ -299,20 +303,22 @@ class _StudentBreathingScreenState extends State<StudentBreathingScreen>
                     CircleAvatar(
                         radius: 16,
                         backgroundColor: Color(0xFF41F54E),
-                        child:
-                            Icon(Icons.favorite_border, size: 18, color: _ink)),
+                        child: Icon(Icons.favorite_border,
+                            size: 18, color: Color(0xFF14223B))),
                     SizedBox(width: 12),
                     Expanded(
                         child: Text(
                             'Breathe comfortably and skip holding if it feels uncomfortable.',
                             style: TextStyle(
-                                fontSize: 11, height: 1.6, color: _muted))),
+                                fontSize: 11,
+                                height: 1.6,
+                                color: Color(0xFF7C8798)))),
                   ])),
               const SizedBox(height: 14),
               FilledButton(
                   onPressed: _toggle,
                   style: FilledButton.styleFrom(
-                      backgroundColor: _blue,
+                      backgroundColor: const Color(0xFF1469FF),
                       minimumSize: const Size.fromHeight(52),
                       padding: const EdgeInsets.all(16)),
                   child: Text(

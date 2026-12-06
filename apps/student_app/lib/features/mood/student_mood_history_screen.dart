@@ -21,10 +21,6 @@ class StudentMoodHistoryScreen extends StatefulWidget {
 }
 
 class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
-  static const _blue = Color(0xFF1469FF);
-  static const _purple = Color(0xFF7954FF);
-  static const _ink = Color(0xFF14223B);
-  static const _muted = Color(0xFF7C8798);
   static const _labels = ['Very low', 'Low', 'Okay', 'Good', 'Great'];
   bool _viewAll = false;
 
@@ -95,12 +91,13 @@ class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
                         icon: const Icon(Icons.arrow_back, size: 20),
                         label: const Text('Back'),
                         style: TextButton.styleFrom(
-                            foregroundColor: _ink, padding: EdgeInsets.zero))),
+                            foregroundColor: const Color(0xFF14223B),
+                            padding: EdgeInsets.zero))),
                 const Text('Mood history',
                     style: TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.w700,
-                        color: _ink)),
+                        color: Color(0xFF14223B))),
                 const SizedBox(height: 18),
                 _card(Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -114,9 +111,10 @@ class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
                                 style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w600,
-                                    color: _ink)),
+                                    color: Color(0xFF14223B))),
                             Text('1 · Very low      5 · Great',
-                                style: TextStyle(fontSize: 10, color: _muted)),
+                                style: TextStyle(
+                                    fontSize: 10, color: Color(0xFF7C8798))),
                           ]),
                       const SizedBox(height: 20),
                       Row(
@@ -145,7 +143,8 @@ class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
                                         children: [
                                           Text(value?.toString() ?? '—',
                                               style: const TextStyle(
-                                                  fontSize: 10, color: _ink)),
+                                                  fontSize: 10,
+                                                  color: Color(0xFF14223B))),
                                           const SizedBox(height: 6),
                                           FractionallySizedBox(
                                               widthFactor: 0.5,
@@ -160,8 +159,10 @@ class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
                                                           : index ==
                                                                   now.weekday -
                                                                       1
-                                                              ? _blue
-                                                              : _purple,
+                                                              ? const Color(
+                                                                  0xFF1469FF)
+                                                              : const Color(
+                                                                  0xFF7954FF),
                                                       borderRadius:
                                                           BorderRadius.circular(
                                                               7)))),
@@ -169,7 +170,7 @@ class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
                                 const SizedBox(height: 8),
                                 Text(days[index],
                                     style: const TextStyle(
-                                        fontSize: 9, color: _muted)),
+                                        fontSize: 9, color: Color(0xFF7C8798))),
                               ]),
                             ));
                           })),
@@ -188,10 +189,11 @@ class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
                                     borderRadius: BorderRadius.circular(20)),
                                 child: Text('$average/5   avg mood',
                                     style: const TextStyle(
-                                        fontSize: 11, color: _blue))),
+                                        fontSize: 11,
+                                        color: Color(0xFF1469FF)))),
                             Text('${recorded.length} check-ins this week',
                                 style: const TextStyle(
-                                    fontSize: 10, color: _muted)),
+                                    fontSize: 10, color: Color(0xFF7C8798))),
                           ]),
                     ])),
                 const SizedBox(height: 12),
@@ -199,7 +201,7 @@ class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
                   Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                          color: _purple,
+                          color: const Color(0xFF7954FF),
                           borderRadius: BorderRadius.circular(16)),
                       child: const Icon(Icons.favorite_border,
                           color: Colors.white)),
@@ -215,12 +217,14 @@ class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
                             style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
-                                color: _ink)),
+                                color: Color(0xFF14223B))),
                         const SizedBox(height: 8),
                         const Text(
                             'Your feelings can change. Every check-in counts.',
                             style: TextStyle(
-                                fontSize: 12, height: 1.5, color: _muted)),
+                                fontSize: 12,
+                                height: 1.5,
+                                color: Color(0xFF7C8798))),
                       ])),
                 ])),
                 const SizedBox(height: 12),
@@ -230,23 +234,25 @@ class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
                           style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
-                              color: _ink))),
+                              color: Color(0xFF14223B)))),
                   TextButton(
                       onPressed: () => setState(() => _viewAll = !_viewAll),
                       child: Text(_viewAll ? 'Show less' : 'View all',
-                          style: const TextStyle(fontSize: 11, color: _blue))),
+                          style: const TextStyle(
+                              fontSize: 11, color: Color(0xFF1469FF)))),
                 ]),
                 if (journals.isEmpty)
                   Padding(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       child: Text(
                           'No journal entries yet. Add your first entry below.',
-                          style: const TextStyle(color: _muted, fontSize: 12))),
+                          style: const TextStyle(
+                              color: Color(0xFF7C8798), fontSize: 12))),
                 for (final journal in (_viewAll ? journals : journals.take(2)))
                   Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: Material(
-                          color: _purple,
+                          color: const Color(0xFF7954FF),
                           borderRadius: BorderRadius.circular(24),
                           clipBehavior: Clip.antiAlias,
                           child: InkWell(
@@ -275,7 +281,7 @@ class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
                                                 BorderRadius.circular(13)),
                                         child: const Icon(
                                             Icons.menu_book_outlined,
-                                            color: _purple)),
+                                            color: Color(0xFF7954FF))),
                                     const SizedBox(width: 12),
                                     Expanded(
                                         child: Column(
@@ -300,7 +306,7 @@ class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
                 FilledButton(
                     onPressed: _addJournal,
                     style: FilledButton.styleFrom(
-                        backgroundColor: _blue,
+                        backgroundColor: const Color(0xFF1469FF),
                         minimumSize: const Size.fromHeight(54),
                         padding: const EdgeInsets.symmetric(
                             horizontal: 16, vertical: 16)),
@@ -310,7 +316,7 @@ class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
                 const SizedBox(height: 10),
                 const Text('Entries clear when the app restarts.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 10, color: _muted)),
+                    style: TextStyle(fontSize: 10, color: Color(0xFF7C8798))),
               ],
             ),
           ),

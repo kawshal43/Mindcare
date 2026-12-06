@@ -24,10 +24,6 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   List<MoodEntry> get _moods => _sessionMoods ??= [];
   List<JournalEntry> get _journals => _sessionJournals ??= [];
 
-  static const _blue = Color(0xFF1469FF);
-  static const _ink = Color(0xFF14223B);
-  static const _muted = Color(0xFF7C8798);
-
   void _comingSoon(BuildContext context, String feature) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -48,7 +44,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           currentIndex: _selectedTab,
           type: BottomNavigationBarType.fixed,
           backgroundColor: const Color(0xFFF1F0EC),
-          selectedItemColor: _blue,
+          selectedItemColor: const Color(0xFF1469FF),
           unselectedItemColor: const Color(0xFF555957),
           selectedFontSize: 10,
           unselectedFontSize: 10,
@@ -105,7 +101,8 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                   const CircleAvatar(
                     radius: 21,
                     backgroundColor: Color(0xFFE5DECF),
-                    child: Icon(Icons.person, color: _ink, size: 28),
+                    child:
+                        Icon(Icons.person, color: Color(0xFF14223B), size: 28),
                   ),
                   const SizedBox(width: 12),
                   const Expanded(
@@ -120,7 +117,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                             style: TextStyle(
                                 fontSize: 23,
                                 fontWeight: FontWeight.w700,
-                                color: _ink)),
+                                color: Color(0xFF14223B))),
                       ],
                     ),
                   ),
@@ -131,7 +128,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                       tooltip: 'Notifications',
                       onPressed: () => _comingSoon(context, 'Notifications'),
                       icon: const Icon(Icons.notifications_none_rounded,
-                          color: _blue),
+                          color: Color(0xFF1469FF)),
                     ),
                   ),
                 ],
@@ -143,14 +140,17 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 style: const TextStyle(fontSize: 13),
                 decoration: InputDecoration(
                   hintText: 'What do you need today?',
-                  hintStyle: const TextStyle(fontSize: 13, color: _muted),
+                  hintStyle:
+                      const TextStyle(fontSize: 13, color: Color(0xFF7C8798)),
                   filled: true,
                   fillColor: Colors.white,
-                  prefixIcon: const Icon(Icons.search, color: _blue),
+                  prefixIcon:
+                      const Icon(Icons.search, color: Color(0xFF1469FF)),
                   suffixIcon: IconButton(
                     tooltip: 'Search filters',
                     onPressed: () => _comingSoon(context, 'Search filters'),
-                    icon: const Icon(Icons.tune, color: _muted, size: 21),
+                    icon: const Icon(Icons.tune,
+                        color: Color(0xFF7C8798), size: 21),
                   ),
                   border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(18),
@@ -167,7 +167,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                       style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
-                          color: _ink)),
+                          color: Color(0xFF14223B))),
                 ),
               ),
               _AdaptiveCards(
@@ -187,7 +187,8 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                    color: _blue, borderRadius: BorderRadius.circular(24)),
+                    color: const Color(0xFF1469FF),
+                    borderRadius: BorderRadius.circular(24)),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -248,7 +249,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                               setState(() => _showEmergencySupport = true),
                           style: FilledButton.styleFrom(
                               backgroundColor: Colors.white,
-                              foregroundColor: _blue,
+                              foregroundColor: const Color(0xFF1469FF),
                               padding:
                                   const EdgeInsets.symmetric(horizontal: 14),
                               minimumSize: const Size(0, 44)),
@@ -258,6 +259,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                               Flexible(
                                   child: Text('Need Help',
                                       style: TextStyle(
+                                          color: Color(0xFF1469FF),
                                           fontSize: 12,
                                           fontWeight: FontWeight.w700))),
                               SizedBox(width: 12),
@@ -298,17 +300,21 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
         Expanded(
             child: Text(title,
                 style: const TextStyle(
-                    fontSize: 14, fontWeight: FontWeight.w600, color: _ink))),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF14223B)))),
         TextButton(
           onPressed: () => _comingSoon(
               context, action == 'View all' ? 'Recommendations' : action),
           style: TextButton.styleFrom(
-              foregroundColor: _blue,
+              foregroundColor: const Color(0xFF1469FF),
               padding: EdgeInsets.zero,
               minimumSize: const Size(44, 40)),
           child: Text(action,
-              style:
-                  const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+              style: const TextStyle(
+                  color: Color(0xFF1469FF),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600)),
         ),
       ],
     );
@@ -410,7 +416,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                     style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: _ink)),
+                        color: Color(0xFF14223B))),
                 const SizedBox(height: 8),
                 Text(subtitle,
                     style: const TextStyle(

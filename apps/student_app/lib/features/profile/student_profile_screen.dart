@@ -9,10 +9,6 @@ class StudentProfileScreen extends StatefulWidget {
 }
 
 class _StudentProfileScreenState extends State<StudentProfileScreen> {
-  static const _blue = Color(0xFF1469FF);
-  static const _ink = Color(0xFF14223B);
-  static const _muted = Color(0xFF7C8798);
-  static const _tile = Color(0xFFEAF0FF);
   bool _anonymousChat = true;
   bool _notifications = true;
 
@@ -36,17 +32,19 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
             children: [
               const Text('MY ACCOUNT',
                   style: TextStyle(
-                      fontSize: 10, fontWeight: FontWeight.w700, color: _blue)),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF1469FF))),
               const SizedBox(height: 12),
               const Text('Profile & privacy',
                   style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.w700,
-                      color: _ink,
+                      color: Color(0xFF14223B),
                       letterSpacing: -0.5)),
               const SizedBox(height: 8),
               const Text('Your wellbeing, your choices.',
-                  style: TextStyle(fontSize: 12, color: _muted)),
+                  style: TextStyle(fontSize: 12, color: Color(0xFF7C8798))),
               const SizedBox(height: 16),
               Container(
                 padding: const EdgeInsets.all(18),
@@ -61,7 +59,8 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                     CircleAvatar(
                       radius: 32,
                       backgroundColor: Color(0xFFE5DECF),
-                      child: Icon(Icons.person, color: _ink, size: 38),
+                      child: Icon(Icons.person,
+                          color: Color(0xFF14223B), size: 38),
                     ),
                     SizedBox(width: 18),
                     Expanded(
@@ -72,10 +71,11 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                               style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w700,
-                                  color: _ink)),
+                                  color: Color(0xFF14223B))),
                           SizedBox(height: 8),
                           Text('Open University Of Sri Lanka',
-                              style: TextStyle(fontSize: 12, color: _muted)),
+                              style: TextStyle(
+                                  fontSize: 12, color: Color(0xFF7C8798))),
                         ],
                       ),
                     ),
@@ -98,7 +98,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                           style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
-                              color: _ink)),
+                              color: Color(0xFF14223B))),
                     ),
                     _setting(
                       title: 'Personal information',
@@ -139,12 +139,13 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: _tile,
+                  color: const Color(0xFFEAF0FF),
                   borderRadius: BorderRadius.circular(17),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.info_outline, color: _blue, size: 20),
+                    const Icon(Icons.info_outline,
+                        color: Color(0xFF1469FF), size: 20),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
@@ -152,7 +153,9 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                             ? 'Your name stays hidden in chat. Safety concerns may need follow-up.'
                             : 'Your name is visible in chat. Safety concerns may need follow-up.',
                         style: const TextStyle(
-                            fontSize: 12, height: 1.6, color: _muted),
+                            fontSize: 12,
+                            height: 1.6,
+                            color: Color(0xFF7C8798)),
                       ),
                     ),
                   ],
@@ -175,7 +178,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
     ValueChanged<bool>? onChanged,
   }) {
     return Material(
-      color: _tile,
+      color: const Color(0xFFEAF0FF),
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -193,8 +196,11 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child:
-                    Icon(icon, color: highlightedIcon ? _ink : _blue, size: 22),
+                child: Icon(icon,
+                    color: highlightedIcon
+                        ? const Color(0xFF14223B)
+                        : const Color(0xFF1469FF),
+                    size: 22),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -205,10 +211,11 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                         style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: _ink)),
+                            color: Color(0xFF14223B))),
                     const SizedBox(height: 7),
                     Text(subtitle,
-                        style: const TextStyle(fontSize: 12, color: _muted)),
+                        style: const TextStyle(
+                            fontSize: 12, color: Color(0xFF7C8798))),
                   ],
                 ),
               ),
@@ -217,11 +224,12 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                 Switch.adaptive(
                   value: value!,
                   onChanged: onChanged,
-                  activeTrackColor: _blue,
+                  activeTrackColor: const Color(0xFF1469FF),
                   activeThumbColor: Colors.white,
                 )
               else
-                const Icon(Icons.chevron_right, color: _blue, size: 24),
+                const Icon(Icons.chevron_right,
+                    color: Color(0xFF1469FF), size: 24),
             ],
           ),
         ),

@@ -23,9 +23,6 @@ class StudentCounsellorChatScreen extends StatefulWidget {
 
 class _StudentCounsellorChatScreenState
     extends State<StudentCounsellorChatScreen> {
-  static const _blue = Color(0xFF1469FF);
-  static const _ink = Color(0xFF14223B);
-  static const _muted = Color(0xFF7C8798);
   final _message = TextEditingController();
   final _scroll = ScrollController();
 
@@ -60,14 +57,18 @@ class _StudentCounsellorChatScreenState
         ),
         child: Row(children: [
           Icon(warning ? Icons.warning_amber_rounded : Icons.shield_outlined,
-              color: warning ? _ink : _blue, size: 20),
+              color:
+                  warning ? const Color(0xFF14223B) : const Color(0xFF1469FF),
+              size: 20),
           const SizedBox(width: 10),
           Expanded(
               child: Text(text,
                   style: TextStyle(
                       fontSize: 12,
                       height: 1.6,
-                      color: warning ? _ink : _muted))),
+                      color: warning
+                          ? const Color(0xFF14223B)
+                          : const Color(0xFF7C8798)))),
         ]),
       );
 
@@ -81,7 +82,7 @@ class _StudentCounsellorChatScreenState
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: message.fromStudent ? _blue : Colors.white,
+            color: message.fromStudent ? const Color(0xFF1469FF) : Colors.white,
             borderRadius: BorderRadius.only(
               topLeft: const Radius.circular(21),
               topRight: const Radius.circular(21),
@@ -95,13 +96,17 @@ class _StudentCounsellorChatScreenState
                 style: TextStyle(
                     fontSize: 13,
                     height: 1.7,
-                    color: message.fromStudent ? Colors.white : _ink)),
+                    color: message.fromStudent
+                        ? Colors.white
+                        : const Color(0xFF14223B))),
             const SizedBox(height: 8),
             Text(
                 '${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(message.time))}${message.fromStudent ? " - Not sent" : ""}',
                 style: TextStyle(
                     fontSize: 10,
-                    color: message.fromStudent ? Colors.white70 : _muted)),
+                    color: message.fromStudent
+                        ? Colors.white70
+                        : const Color(0xFF7C8798))),
           ]),
         ),
       ),
@@ -135,7 +140,7 @@ class _StudentCounsellorChatScreenState
                               icon: const Icon(Icons.arrow_back, size: 20),
                               label: const Text('Back'),
                               style: TextButton.styleFrom(
-                                  foregroundColor: _ink,
+                                  foregroundColor: const Color(0xFF14223B),
                                   padding: EdgeInsets.zero))),
                       Container(
                         padding: const EdgeInsets.all(16),
@@ -146,7 +151,8 @@ class _StudentCounsellorChatScreenState
                           const CircleAvatar(
                               radius: 28,
                               backgroundColor: Color(0xFFF9EBCB),
-                              child: Icon(Icons.person, color: _ink, size: 34)),
+                              child: Icon(Icons.person,
+                                  color: Color(0xFF14223B), size: 34)),
                           const SizedBox(width: 14),
                           Expanded(
                               child: Column(
@@ -156,7 +162,7 @@ class _StudentCounsellorChatScreenState
                                     style: const TextStyle(
                                         fontSize: 16,
                                         fontWeight: FontWeight.w700,
-                                        color: _ink)),
+                                        color: Color(0xFF14223B))),
                                 const SizedBox(height: 6),
                                 Container(
                                     padding: const EdgeInsets.symmetric(
@@ -167,15 +173,18 @@ class _StudentCounsellorChatScreenState
                                             BorderRadius.circular(20)),
                                     child: Text('Availability not confirmed',
                                         style: const TextStyle(
-                                            fontSize: 10, color: _ink))),
+                                            fontSize: 10,
+                                            color: Color(0xFF14223B)))),
                                 const SizedBox(height: 8),
                                 const Text('Anonymous · Confidential',
-                                    style:
-                                        TextStyle(fontSize: 12, color: _muted)),
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        color: Color(0xFF7C8798))),
                                 const SizedBox(height: 6),
                                 const Text('Wellbeing support',
-                                    style:
-                                        TextStyle(fontSize: 12, color: _muted)),
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        color: Color(0xFF7C8798))),
                               ])),
                         ]),
                       ),
@@ -215,13 +224,14 @@ class _StudentCounsellorChatScreenState
                           minLines: 1,
                           maxLines: 4,
                           textCapitalization: TextCapitalization.sentences,
-                          style: const TextStyle(fontSize: 13, color: _ink),
+                          style: const TextStyle(
+                              fontSize: 13, color: Color(0xFF14223B)),
                           decoration: InputDecoration(
                             hintText: 'Type a message...',
-                            hintStyle:
-                                const TextStyle(fontSize: 13, color: _muted),
+                            hintStyle: const TextStyle(
+                                fontSize: 13, color: Color(0xFF7C8798)),
                             prefixIcon: const Icon(Icons.chat_bubble_outline,
-                                color: _muted, size: 20),
+                                color: Color(0xFF7C8798), size: 20),
                             filled: true,
                             fillColor: Colors.white,
                             contentPadding: const EdgeInsets.symmetric(
@@ -236,7 +246,7 @@ class _StudentCounsellorChatScreenState
                           tooltip: 'Add message',
                           onPressed: _send,
                           style: IconButton.styleFrom(
-                              backgroundColor: _blue,
+                              backgroundColor: const Color(0xFF1469FF),
                               foregroundColor: Colors.white,
                               minimumSize: const Size(54, 54)),
                           icon: const Icon(Icons.send_outlined, size: 25),

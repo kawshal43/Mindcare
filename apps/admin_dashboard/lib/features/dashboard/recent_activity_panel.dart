@@ -50,9 +50,9 @@ class RecentActivityPanel extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 18),
-        const Text(
-          'TODAY • 2 DECEMBER',
-          style: TextStyle(
+        Text(
+          formatTodayHeader(DateTime.now()),
+          style: const TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.6,

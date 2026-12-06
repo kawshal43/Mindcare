@@ -61,6 +61,38 @@ class AdminUser {
   }
 }
 
+/// Mental health support resource managed by administrators.
+class SupportResource {
+  const SupportResource({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.category,
+    required this.updatedDateLabel,
+  });
+
+  final String id;
+  final String title;
+  final String description;
+  final String category;
+  final String updatedDateLabel;
+
+  SupportResource copyWith({
+    String? title,
+    String? description,
+    String? category,
+    String? updatedDateLabel,
+  }) {
+    return SupportResource(
+      id: id,
+      title: title ?? this.title,
+      description: description ?? this.description,
+      category: category ?? this.category,
+      updatedDateLabel: updatedDateLabel ?? this.updatedDateLabel,
+    );
+  }
+}
+
 /// Activity feed item shown on the right panel of the Admin Dashboard.
 enum ActivityType {
   counsellorCreated,
@@ -85,15 +117,28 @@ class ActivityItem {
 
 /// Synthetic mock records used while backend integration is pending.
 class AdminMockData {
-  // Base counts represent accounts outside the sample table rows so KPI totals
+  // Base counts represent records outside the sample table rows so KPI totals
   // start at the values shown in the MindCare Figma design and still update
-  // when counsellors are added or accounts are enabled/disabled.
+  // when counsellors or resources are added, edited, or deleted.
+  static const String defaultAdminName = 'Alex Perera';
+  static const String demoAdminEmail = 'admin@mindcare.edu';
+  // Synthetic mock password for frontend TC03 demo only; replace with Firebase Auth.
+  static const String demoAdminPassword = 'admin123';
+
   static const int extraStudentCount = 1246;
   static const int extraActiveStudentCount = 1236;
   static const int extraCounsellorCount = 20;
   static const int extraActiveCounsellorCount = 15;
-  static const int supportResourceTotal = 18;
-  static const int supportResourcePublished = 16;
+  static const int extraResourceCount = 13;
+  static const int extraPublishedResourceCount = 11;
+
+  static const List<String> resourceCategories = [
+    'Stress Management',
+    'Anxiety & Panic',
+    'Campus Wellbeing',
+    'Crisis Helplines',
+    'Mindfulness & Sleep',
+  ];
 
   static List<AdminUser> initialUsers() {
     return const [
@@ -176,4 +221,89 @@ class AdminMockData {
       ),
     ];
   }
+
+  static List<SupportResource> initialResources() {
+    return const [
+      SupportResource(
+        id: 'r-101',
+        title: 'Managing Exam Stress',
+        description:
+            'Practical study pacing, break schedules, and breathing exercises for exam periods.',
+        category: 'Stress Management',
+        updatedDateLabel: '02 Dec 2026',
+      ),
+      SupportResource(
+        id: 'r-102',
+        title: 'Campus Wellbeing Centre Contacts',
+        description:
+            'Walk-in counselling hours, campus office location, and booking instructions.',
+        category: 'Campus Wellbeing',
+        updatedDateLabel: '01 Dec 2026',
+      ),
+      SupportResource(
+        id: 'r-103',
+        title: '5-4-3-2-1 Grounding Technique',
+        description:
+            'Step-by-step sensory grounding exercise for sudden anxiety or overwhelm.',
+        category: 'Anxiety & Panic',
+        updatedDateLabel: '29 Nov 2026',
+      ),
+      SupportResource(
+        id: 'r-104',
+        title: '24/7 Mental Health Emergency Helplines',
+        description:
+            'National crisis hotline numbers and after-hours emergency contact details.',
+        category: 'Crisis Helplines',
+        updatedDateLabel: '27 Nov 2026',
+      ),
+      SupportResource(
+        id: 'r-105',
+        title: 'Healthy Sleep Habits for Students',
+        description:
+            'Simple evening wind-down routines to improve rest during busy semesters.',
+        category: 'Mindfulness & Sleep',
+        updatedDateLabel: '24 Nov 2026',
+      ),
+    ];
+  }
+}
+
+/// Formats a date as "06 Dec 2026" using built-in Dart without extra packages.
+String formatAdminDate(DateTime date) {
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  final day = date.day.toString().padLeft(2, '0');
+  final month = months[date.month - 1];
+  return '$day $month ${date.year}';
+}
+
+/// Formats today's heading as "TODAY • 6 DECEMBER".
+String formatTodayHeader(DateTime date) {
+  const months = [
+    'JANUARY',
+    'FEBRUARY',
+    'MARCH',
+    'APRIL',
+    'MAY',
+    'JUNE',
+    'JULY',
+    'AUGUST',
+    'SEPTEMBER',
+    'OCTOBER',
+    'NOVEMBER',
+    'DECEMBER',
+  ];
+  return 'TODAY • ${date.day} ${months[date.month - 1]}';
 }

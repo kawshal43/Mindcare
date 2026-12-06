@@ -10,6 +10,7 @@ class AdminDashboardScreen extends StatelessWidget {
     super.key,
     required this.greetingName,
     required this.users,
+    required this.resources,
     required this.onCreateCounsellor,
     required this.onViewAllUsers,
     required this.onManageCounsellor,
@@ -19,6 +20,7 @@ class AdminDashboardScreen extends StatelessWidget {
 
   final String greetingName;
   final List<AdminUser> users;
+  final List<SupportResource> resources;
   final VoidCallback onCreateCounsellor;
   final VoidCallback onViewAllUsers;
   final ValueChanged<AdminUser> onManageCounsellor;
@@ -58,6 +60,9 @@ class AdminDashboardScreen extends StatelessWidget {
         activeStudentRows +
         activeCounsellorRows;
     final totalAccounts = totalStudents + totalCounsellors;
+    final totalResources = AdminMockData.extraResourceCount + resources.length;
+    final publishedResources =
+        AdminMockData.extraPublishedResourceCount + resources.length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -69,6 +74,8 @@ class AdminDashboardScreen extends StatelessWidget {
           totalCounsellors: totalCounsellors,
           activeAccounts: activeAccounts,
           totalAccounts: totalAccounts,
+          totalResources: totalResources,
+          publishedResources: publishedResources,
         ),
         const SizedBox(height: 24),
         _buildRecentCounsellorsCard(recentCounsellors),
@@ -130,6 +137,8 @@ class AdminDashboardScreen extends StatelessWidget {
     required int totalCounsellors,
     required int activeAccounts,
     required int totalAccounts,
+    required int totalResources,
+    required int publishedResources,
   }) {
     final cards = [
       _StatCard(
@@ -153,11 +162,11 @@ class AdminDashboardScreen extends StatelessWidget {
         subtitle: 'Of $totalAccounts total',
         color: AdminTheme.accentOrange,
       ),
-      const _StatCard(
+      _StatCard(
         icon: Icons.menu_book_outlined,
         label: 'Support Resources',
-        value: '${AdminMockData.supportResourceTotal}',
-        subtitle: '${AdminMockData.supportResourcePublished} published',
+        value: '$totalResources',
+        subtitle: '$publishedResources published',
         color: AdminTheme.accentSkyBlue,
       ),
     ];

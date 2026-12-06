@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/admin_theme.dart';
+import '../../shared/admin_models.dart';
 import '../../shared/mindcare_logo.dart';
 
 /// Admin login screen matching the MindCare "Admin Login • Simple" design.
@@ -76,12 +77,25 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     }
 
     final email = _emailController.text.trim();
-    // Password is validated only and never stored in app state.
+    final password = _passwordController.text;
+    // Clear the password immediately; raw passwords must never stay in state.
     _passwordController.clear();
+
+    // Synthetic mock credential check for TC03 demo; replace with Firebase Auth.
+    final isValidDemoCredentials =
+        email.toLowerCase() == AdminMockData.demoAdminEmail &&
+            password == AdminMockData.demoAdminPassword;
 
     setState(() {
       _isSubmitting = false;
+      if (!isValidDemoCredentials) {
+        _errorMessage = 'Incorrect email or password. Please try again.';
+      }
     });
+
+    if (!isValidDemoCredentials) {
+      return;
+    }
 
     widget.onLoginSuccess(email);
   }
@@ -355,6 +369,15 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
               const SizedBox(height: 18),
               const Text(
                 'Administrator access only • No public sign-up',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: AdminTheme.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Demo account: ${AdminMockData.demoAdminEmail} / ${AdminMockData.demoAdminPassword}',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 11,

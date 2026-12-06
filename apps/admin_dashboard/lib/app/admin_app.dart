@@ -4,6 +4,7 @@ import '../features/auth/admin_login_screen.dart';
 import '../features/counsellors/add_counsellor_screen.dart';
 import '../features/dashboard/admin_dashboard_screen.dart';
 import '../features/dashboard/recent_activity_panel.dart';
+import '../features/resources/support_resources_screen.dart';
 import '../features/users/view_users_screen.dart';
 import '../shared/admin_models.dart';
 import '../shared/admin_shell.dart';
@@ -33,30 +34,56 @@ class _AdminRootFlow extends StatefulWidget {
 }
 
 class _AdminRootFlowState extends State<_AdminRootFlow> {
-  static const String _sidebarAdminName = 'Alex Perera';
-  static const String _dashboardGreetingName = 'S. samankumara';
+  String _adminName = AdminMockData.defaultAdminName;
+  String _adminEmail = AdminMockData.demoAdminEmail;
 
   bool _isSignedIn = false;
   AdminSection _currentSection = AdminSection.dashboard;
   String _userSearchFilter = '';
 
   late List<AdminUser> _users;
+  late List<SupportResource> _resources;
   late List<ActivityItem> _activities;
   int _nextCounsellorNumber = 105;
+  int _nextResourceNumber = 106;
 
   @override
   void initState() {
     super.initState();
     _users = List<AdminUser>.from(AdminMockData.initialUsers());
+    _resources = List<SupportResource>.from(AdminMockData.initialResources());
     _activities = List<ActivityItem>.from(AdminMockData.initialActivities());
   }
 
   void _handleLoginSuccess(String email) {
     setState(() {
       _isSignedIn = true;
+      _adminEmail = email;
       _currentSection = AdminSection.dashboard;
       _userSearchFilter = '';
     });
+  }
+
+  void _handleUpdateProfile({
+    required String fullName,
+    required String email,
+  }) {
+    final newActivity = ActivityItem(
+      title: 'Admin profile updated',
+      description: 'Profile updated for $fullName ($email).',
+      timeAndActor: 'Just now • $fullName',
+      type: ActivityType.statusChanged,
+    );
+
+    setState(() {
+      _adminName = fullName;
+      _adminEmail = email;
+      _activities = [newActivity, ..._activities];
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Profile updated.')),
+    );
   }
 
   void _handleLogout() {
@@ -95,7 +122,7 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
       description: isNowDisabled
           ? '${targetUser.fullName} was disabled. Access has been revoked.'
           : '${targetUser.fullName} was enabled.',
-      timeAndActor: 'Just now • $_sidebarAdminName',
+      timeAndActor: 'Just now • $_adminName',
       type: isNowDisabled
           ? ActivityType.accountDisabled
           : ActivityType.statusChanged,
@@ -124,14 +151,14 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
       email: email,
       role: AdminUserRole.counsellor,
       status: AccountStatus.active,
-      createdDateLabel: '05 Dec 2026',
+      createdDateLabel: formatAdminDate(DateTime.now()),
     );
     _nextCounsellorNumber += 1;
 
     final newActivity = ActivityItem(
       title: 'Counsellor account created',
       description: '$fullName was added to your care team.',
-      timeAndActor: 'Just now • $_sidebarAdminName',
+      timeAndActor: 'Just now • $_adminName',
       type: ActivityType.counsellorCreated,
     );
 
@@ -146,6 +173,89 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
       SnackBar(
         content: Text('Counsellor account created for $fullName.'),
       ),
+    );
+  }
+
+  void _recordResourceChange({
+    required List<SupportResource> nextResources,
+    required String activityTitle,
+    required String activityDescription,
+    required String snackBarMessage,
+  }) {
+    final newActivity = ActivityItem(
+      title: activityTitle,
+      description: activityDescription,
+      timeAndActor: 'Just now • $_adminName',
+      type: ActivityType.resourceUpdated,
+    );
+
+    setState(() {
+      _resources = nextResources;
+      _activities = [newActivity, ..._activities];
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(snackBarMessage)),
+    );
+  }
+
+  void _handleAddResource({
+    required String title,
+    required String category,
+    required String description,
+  }) {
+    final newResource = SupportResource(
+      id: 'r-$_nextResourceNumber',
+      title: title,
+      description: description,
+      category: category,
+      updatedDateLabel: formatAdminDate(DateTime.now()),
+    );
+    _nextResourceNumber += 1;
+
+    _recordResourceChange(
+      nextResources: [newResource, ..._resources],
+      activityTitle: 'Support resource added',
+      activityDescription: '$title ($category) was added.',
+      snackBarMessage: 'Support resource "$title" added.',
+    );
+  }
+
+  void _handleUpdateResource(SupportResource updatedResource) {
+    final nextResources = <SupportResource>[];
+    for (final resource in _resources) {
+      if (resource.id == updatedResource.id) {
+        nextResources.add(
+          updatedResource.copyWith(
+            updatedDateLabel: formatAdminDate(DateTime.now()),
+          ),
+        );
+      } else {
+        nextResources.add(resource);
+      }
+    }
+
+    _recordResourceChange(
+      nextResources: nextResources,
+      activityTitle: 'Support resource updated',
+      activityDescription: '${updatedResource.title} was updated.',
+      snackBarMessage: 'Support resource "${updatedResource.title}" updated.',
+    );
+  }
+
+  void _handleDeleteResource(SupportResource targetResource) {
+    final nextResources = <SupportResource>[];
+    for (final resource in _resources) {
+      if (resource.id != targetResource.id) {
+        nextResources.add(resource);
+      }
+    }
+
+    _recordResourceChange(
+      nextResources: nextResources,
+      activityTitle: 'Support resource deleted',
+      activityDescription: '${targetResource.title} was removed.',
+      snackBarMessage: 'Support resource "${targetResource.title}" deleted.',
     );
   }
 
@@ -168,8 +278,9 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
     switch (_currentSection) {
       case AdminSection.dashboard:
         return AdminDashboardScreen(
-          greetingName: _dashboardGreetingName,
+          greetingName: _adminName,
           users: _users,
+          resources: _resources,
           onCreateCounsellor: () => _openSection(AdminSection.addCounsellor),
           onViewAllUsers: () => _openSection(AdminSection.viewUsers),
           onManageCounsellor: (counsellor) => _openSection(
@@ -193,10 +304,11 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
           onCancel: () => _openSection(AdminSection.viewUsers),
         );
       case AdminSection.supportResources:
-        return const _SectionPlaceholderCard(
-          title: 'Support Resources',
-          message:
-              'Support resource management is not part of the current screen set yet.',
+        return SupportResourcesScreen(
+          resources: _resources,
+          onAddResource: _handleAddResource,
+          onUpdateResource: _handleUpdateResource,
+          onDeleteResource: _handleDeleteResource,
         );
       case AdminSection.systemSettings:
         return const _SectionPlaceholderCard(
@@ -218,8 +330,10 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
     return AdminShell(
       currentSection: _currentSection,
       breadcrumbLabel: _breadcrumbForSection(_currentSection),
-      adminName: _sidebarAdminName,
+      adminName: _adminName,
+      adminEmail: _adminEmail,
       onSelectSection: (section) => _openSection(section),
+      onUpdateProfile: _handleUpdateProfile,
       onLogout: _handleLogout,
       rightPanel: showActivityPanel
           ? RecentActivityPanel(activities: _activities)

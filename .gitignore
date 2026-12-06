@@ -69,3 +69,5 @@ firebase-debug.log*
 firestore-debug.log*
 ui-debug.log*
 backend/functions/lib/
+# Widget Preview related
+.widget_preview/

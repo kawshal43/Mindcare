@@ -42,6 +42,40 @@ void main() {
     expect(find.text('Please enter your password.'), findsOneWidget);
   });
 
+  testWidgets('shows and hides the entered admin password', (tester) async {
+    tester.view.physicalSize = const Size(1440, 960);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MindCareAdminApp());
+
+    const password = 'example-password';
+    final passwordField = find.byType(TextFormField).at(1);
+    final passwordInput = find.descendant(
+      of: passwordField,
+      matching: find.byType(EditableText),
+    );
+    await tester.enterText(passwordField, password);
+    await tester.pump();
+
+    expect(tester.widget<EditableText>(passwordInput).obscureText, isTrue);
+
+    await tester.tap(find.byTooltip('Show password'));
+    await tester.pump();
+
+    final visibleInput = tester.widget<EditableText>(passwordInput);
+    expect(visibleInput.obscureText, isFalse);
+    expect(visibleInput.controller.text, password);
+
+    await tester.tap(find.byTooltip('Hide password'));
+    await tester.pump();
+
+    final hiddenInput = tester.widget<EditableText>(passwordInput);
+    expect(hiddenInput.obscureText, isTrue);
+    expect(hiddenInput.controller.text, password);
+  });
+
   testWidgets('navigates to Admin Dashboard after valid sign in',
       (tester) async {
     await signInAsAdmin(tester);

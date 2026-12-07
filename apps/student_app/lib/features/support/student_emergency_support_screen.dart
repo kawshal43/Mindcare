@@ -168,7 +168,7 @@ class StudentEmergencySupportScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 18),
-                const Text('You are not alone',
+                const Text('Do you need help?',
                     style: TextStyle(
                         color: Color(0xFF14223B),
                         fontSize: 24,

@@ -10,7 +10,7 @@ The admin dashboard reads `accountDirectory/{uid}`, using the Firebase Authentic
 | `status` | String, either `active` or `disabled` |
 | `createdAt` | Firestore timestamp |
 
-The rules allow users with the `admin: true` claim to read the directory. Client writes are denied. Create synthetic records in the Firebase Console for development. The trusted account service will maintain these documents once provisioning is implemented. Keep passwords, mood records, and messages outside this directory.
+The rules allow users with the `admin: true` claim to read the directory. Client writes are denied. Trusted student registration, counsellor provisioning and account-status operations maintain these records. Use the emulator seed for synthetic development accounts. Keep passwords, mood records and messages outside this directory.
 
 From the repository root, a project maintainer can deploy the rules to the development database with this command. If the database already has rules for other features, merge the directory rule into that ruleset before deploying.
 
@@ -18,7 +18,7 @@ From the repository root, a project maintainer can deploy the rules to the devel
 firebase.cmd deploy --only firestore:rules --config backend/firebase/firebase.json --project mindcare-dev-9e7f4
 ```
 
-Run the Admin Dashboard with `flutter run -d chrome`. Log in with a development admin account, open **View Users**, and click **Refresh users** after adding a test document. The dashboard account counts use the same directory.
+Run the Admin Dashboard in emulator mode using the guide below. Open **View Users** and click **Refresh users** after provisioning or changing an account. The dashboard account counts use the same directory. Live project access and deployment require a separate reviewed setup.
 
 ## Local authentication foundation
 
@@ -93,7 +93,7 @@ Owners can get their own profile, including when disabled, but cannot list profi
 
 `counsellorDirectory/{uid}` contains only `displayName`, `isOnDuty`, `status`, `workingStartMinutes` and `workingEndMinutes`. Active students/counsellors can read active records. Directory queries must include `where('status', '==', 'active')`. Directory writes remain trusted-server operations. A profile trigger keeps counsellor display names, status, duty and working hours in sync by reading the current authoritative profile. Older trigger deliveries cannot restore stale availability.
 
-Admin access to `accountDirectory` remains unchanged. An admin claim does not grant access to private student/counsellor profiles. Missing or disabled profiles must not grant access to protected messaging data when that feature is added.
+Admin access to `accountDirectory` remains unchanged. An admin claim does not grant access to private student/counsellor profiles or clinical records. Missing or disabled profiles cannot access protected messaging data.
 
 ## Verification
 
@@ -182,9 +182,11 @@ This check leaves a new synthetic flag available for the app demonstration and r
 
 The client uses the current Firebase Messaging `register()` / `onRegistered` flow and sends the resulting Firebase Installation ID (FID) to `registerDevice({installationId, platform})`. Supported platforms are `android`, `ios` and `web`. The callable checks the current active Auth account and profile and derives the UID itself. Clients cannot choose a UID or directly read/write registration records.
 
-Private `deviceRegistrations/{sha256(installationId)}` records contain `uid`, `installationId`, `platform`, `updatedAt` and `targetType: fid`. Registering the same installation after an account switch moves its single binding to the current account. `unregisterDevice({installationId})` removes only the caller's binding; an old account's delayed logout cannot delete a newer account's registration. A disabled owner can still remove their own binding using their existing authenticated session during sign-out.
+Private `deviceRegistrations/{sha256(installationId)}` records contain `uid`, `installationId`, `platform`, `updatedAt`, `targetType: fid` and `audience: clinical|admin`. Older registrations without an audience belong only to the clinical audience. Registering the same installation after an account switch moves its single binding to the current account and audience. `unregisterDevice({installationId})` removes only the caller's binding; an old account's delayed logout cannot delete a newer account's registration. A disabled owner can still remove their own binding using their existing authenticated session during sign-out.
 
 `onNotificationCreated` checks the recipient's current Auth account, authoritative profile and notification preference. Live dispatch additionally requires private `pushSettings/current` with `enabled: true` after the team approves and configures the Firebase apps and FCM setup. No emulator seed enables live push. Web delivery also needs the approved app configuration, service worker and VAPID setup; Apple delivery needs the relevant push capabilities and APNs configuration.
+
+Administrators use the separate owner inbox, preference and device permission described under [Administrative notifications](#administrative-notifications).
 
 The server calls Firebase Admin `send({fid, notification, data})`. It always uses the generic title `MindCare update`, body `Open MindCare to view an update.` and only an opaque `notificationId` in `data`. It does not forward the durable record's title/body, source messages, student aliases, review notes or clinical type. The FID API is documented in the [Firebase Admin send guide](https://firebase.google.com/docs/cloud-messaging/send/admin-sdk).
 
@@ -214,13 +216,15 @@ node --test backend/functions/integration/push_runtime.js
 
 ## Session requests and scheduling
 
-`requestSession` accepts `conversationId`, a stable 20-character `requestId`, a UTC `requestedStart` string and an optional topic of at most 200 characters. The student client creates the request ID once and keeps it for retries. The server combines that nonce with the authenticated student UID to create the session ID. Identical retries return the existing record and do not duplicate notifications; reusing the nonce with different details is rejected. An unchanged historical retry does not fail merely because its original time has passed or availability has changed.
+`requestSession` accepts `conversationId`, a stable 20-character `requestId`, a UTC `requestedStart` string, an optional topic of at most 200 characters and `sessionMode` (`online`, `campus` or the legacy default `unspecified`). The student client creates the request ID once and keeps it for unchanged retries. The server combines that nonce with the authenticated student UID to create the session ID. Identical retries return the existing record and do not duplicate notifications; reusing the nonce with different details or a different requested mode is rejected. The immutable `requestedMode` keeps original retries valid after a counsellor changes the confirmed mode. An unchanged historical retry does not fail merely because its original time has passed or availability has changed.
 
 New requests require an active student and counsellor in the parent conversation, including current Firebase Auth checks. The counsellor must be on duty. All selected starts use whole minutes and are interpreted against the Sri Lanka campus clock, UTC+05:30. Sessions last 30 minutes, start in the future within 365 days, fall on Monday–Friday, and fit completely within the counsellor's configured working hours. Default hours are 09:00–17:00, so the last default start is 16:30. Availability changes do not automatically cancel previously approved sessions.
 
 `sessionRequests/{sessionId}` contains the conversation and participant IDs, existing student alias, `requested` status, requested start, initially null scheduled start, duration, topic and creation time. The server also keeps a revision counter and the actor/time of later changes. Active participants can read their own records and query by `studentId` or `counsellorId`, ordered by `requestedStart`. Clients cannot write these records directly.
 
 The assigned active counsellor uses `respondToSession` to schedule or decline a request. A scheduled request may be rescheduled or cancelled. The student can cancel their own requested or scheduled session. Declined/cancelled records cannot reopen. Repeating the same status and scheduled time is harmless, does not increment the revision, and does not duplicate notifications. Active owners may still cancel when the other participant is unavailable.
+
+Scheduling/rescheduling may also set `sessionMode` and plain `meetingDetails` (at most 500 characters). These instructions are visible to both participants and must exclude confidential notes. Older records use `unspecified` and empty instructions. A retry is unchanged only when the status, time, mode and instructions all match. Only scheduling accepts mode/instruction changes. No video-call provider is integrated.
 
 Private `scheduleLocks/{hash}` records hold a counsellor's reservations for one campus day. Approval reads that day's reservations and rejects any overlapping 30-minute interval, including different starts such as 09:00 and 09:15. Adjacent intervals such as 09:00–09:30 and 09:30–10:00 are allowed. Rescheduling reads the old/new day locks and releases/reserves in the same transaction; a conflicting reschedule leaves the original booking intact. Cancellation releases its reservation atomically. No client can read or modify these locks.
 
@@ -241,7 +245,7 @@ The runtime check leaves a future scheduled session and a new request for the sy
 
 `sessionNotes/{sessionId}` is read with a document get/watch, not a collection list. Only the assigned active counsellor can access it. Rules check the existing session, its parent conversation's student/counsellor binding and the current counsellor profile. Student accounts, other counsellors and admin-claim accounts cannot read notes.
 
-The exact note fields are `sessionId`, `counsellorId`, `summary` and `updatedAt`. A save must use the actual session/path and authenticated counsellor ID, contain 1–10000 non-blank characters, and set `updatedAt` with a server timestamp. Extra fields, stale timestamps and changed ownership are rejected. Existing note ownership must also match before it can be edited. The assigned counsellor can get a missing scheduled note as an empty result so the editor can create its first note.
+Required note fields are `sessionId`, `counsellorId`, `summary` and `updatedAt`; optional `followUpPlan` is a separate string of at most 10000 characters, with an empty string meaning no plan recorded. A save must use the actual session/path and authenticated counsellor ID, contain 1–10000 non-blank summary characters, and set `updatedAt` with a server timestamp. Other fields, stale timestamps and changed ownership are rejected. Existing note ownership must also match before editing. The shared save method preserves a stored follow-up if an older caller omits it. The assigned counsellor can get a missing scheduled note as an empty result so the editor can create its first note.
 
 Creation and editing are allowed only while the session is `scheduled`. An already saved note remains readable after cancellation, but cannot be edited; a cancelled session cannot receive a new note. Requested and declined sessions do not expose notes. No client can list or delete notes. No automatic retention, expiry or deletion process is implemented; the team must approve that policy separately.
 
@@ -256,9 +260,39 @@ node --test backend/functions/integration/notes_runtime.js
 
 This leaves a synthetic note on the scheduled demo session and a read-only synthetic note on a cancelled session for browser verification. Note summaries are not copied into notifications or logs.
 
+## Administrative notifications
+
+Administrative updates use `adminNotifications/{uid}/items/{id}`. Only the owner with an admin token claim may read their inbox or change `isRead` to `true`. Clients cannot create, delete or change other notification fields. `adminPreferences/{uid}` has exactly `notificationsEnabled` and a server `updatedAt`; only that admin can get or save it. A missing preference means device notifications are off. In-app items do not depend on push opt-in. The simple inbox shows the newest 100 items. These paths do not grant access to messages, moods, journals, risk alerts or session notes.
+
+`onAdminAccountActivityCreated` handles server-owned counsellor creation and account enable/disable events. `onAdminResourceWritten` handles resource creation, edits and deletion. Both enumerate Firebase Auth users in pages and select current, non-disabled admin claims. A second Auth check excludes accounts whose claim/status changed after listing. They copy only generic text, event type and the opaque account/resource target ID into each inbox. Account items use the activity ID; resource items use the stable CloudEvent ID, so retries preserve existing read/push status and later edits remain distinct. Partial fanout failures remain retryable. There is no automatic history backfill; retries still in flight enumerate currently eligible admins.
+
+`registerAdminDevice` runs in `us-central1`, derives the UID from authentication, and checks the current Firebase Auth admin claim, enabled status and authentication time. It uses the existing hashed FID registration map with `audience: admin`; clinical registration uses `audience: clinical`. Rebinding an installation moves its single owner/audience. Legacy registrations with no audience are clinical only. Client access to registration records stays denied, and `unregisterDevice` still removes only the authenticated owner's binding, including sign-out cleanup.
+
+The admin notification trigger reuses the generic FCM payload and delivery claims with a separate admin receipt identity. It checks actual admin access and preferences before dispatch and checks the audience, owner, preference and actual Auth account again for each device. It never puts administrative targets or source contents in push data. Private `pushSettings/current.enabled` is still required for live dispatch, and emulators never call FCM. An accepted push is separate from reading an item. The existing ambiguous-send, expiry and invalid-registration safeguards apply to both audiences.
+
+Firestore rules evaluate the admin claim in the presented token; they cannot inspect current Firebase Auth disabled status directly. Trusted callables and push dispatch check current Auth status. Direct Firestore admin access follows the presented token until refresh/expiry; revoking refresh tokens alone does not immediately invalidate an issued ID token in these rules. Removing admin access requires session revocation and refreshed sign-in state. No admin clinical profile is created for this feature.
+
+Run the admin and clinical transport helpers sequentially with only the local Auth/Firestore emulators, then run rules (which clear Firestore fixtures):
+
+```powershell
+$env:GCLOUD_PROJECT = 'demo-mindcare'
+$env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
+$env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080'
+node --test --test-concurrency=1 backend/functions/integration/admin_notifications.js backend/functions/integration/push_notifications.js
+npm.cmd --prefix backend/firebase run test:rules
+```
+
+After restarting all three emulators with the new functions and reseeding, check actual HTTP registration, Firestore inbox ownership and automatic account/resource triggers:
+
+```powershell
+node --test backend/functions/integration/admin_notifications_runtime.js
+```
+
+The local runtime test uses synthetic fixtures and emulator push status. It does not establish real email or FCM delivery.
+
 ## Failed-event retries and delivery limits
 
-The Firestore triggers `onMessageCreated`, `syncCounsellorDirectory` and `onNotificationCreated` explicitly enable `retry: true`. The installed Firebase Functions SDK otherwise declares failed-event retries as disabled. The metadata test checks the actual SDK-generated deployment endpoints, rather than only searching the source for an option. After an approved deployment, eligible failed asynchronous executions can be redelivered; no live deployment is performed by the local tests. See the [Firebase retry guidance](https://firebase.google.com/docs/functions/retries).
+The Firestore triggers `onMessageCreated`, `syncCounsellorDirectory`, `onNotificationCreated`, `onAdminNotificationCreated`, `onAdminAccountActivityCreated` and `onAdminResourceWritten` explicitly enable `retry: true`. The installed Firebase Functions SDK otherwise declares failed-event retries as disabled. The metadata test checks the actual SDK-generated deployment endpoints, rather than only searching the source for an option. After an approved deployment, eligible failed asynchronous executions can be redelivered; no live deployment is performed by the local tests. See the [Firebase retry guidance](https://firebase.google.com/docs/functions/retries).
 
 Message processing uses stable IDs and a transaction to prevent duplicate alerts/notifications. Directory synchronization reads the latest profile so an older event cannot restore stale values. Push delivery claims one receipt before attempting an external send. A transient error before that receipt is established can be retried, while an existing claim prevents repeated sends with an ambiguous outcome. An in-app item remains available even when push delivery fails.
 

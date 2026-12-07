@@ -123,6 +123,37 @@ after(async () => {
   }
 });
 
+test('meeting changes retain request identity and send generic updates without private instructions', async () => {
+  const request = newRequest(futureStart(12));
+  request.data.sessionMode = 'online';
+  const { sessionId } = await requestSession(request);
+  const reference = firestore.collection('sessionRequests').doc(sessionId);
+  await respondToSession(requestFor('counsellor', {
+    sessionId, status: 'scheduled', sessionMode: 'campus', meetingDetails: '  Synthetic room 2  ',
+  }));
+  const first = (await reference.get()).data();
+  assert.equal(first.requestedMode, 'online');
+  assert.equal(first.sessionMode, 'campus');
+  assert.equal(first.meetingDetails, 'Synthetic room 2');
+  assert.equal((await requestSession(request)).sessionId, sessionId);
+  await assert.rejects(requestSession({ ...request, data: { ...request.data, sessionMode: 'campus' } }), { code: 'invalid-argument' });
+  await respondToSession(requestFor('counsellor', { sessionId, status: 'scheduled' }));
+  assert.equal((await reference.get()).data().revision, first.revision);
+  await respondToSession(requestFor('counsellor', { sessionId, status: 'scheduled', meetingDetails: 'Synthetic room 3' }));
+  assert.equal((await reference.get()).data().revision, first.revision + 1);
+  const updates = await firestore.collection('userNotifications').doc(uidFor('student')).collection('items')
+    .where('sessionId', '==', sessionId).get();
+  assert.equal(updates.size, 2);
+  for (const update of updates.docs) {
+    assert.equal(update.data().meetingDetails, undefined);
+    assert.equal(update.data().body, 'Sign in to view a support update.');
+  }
+  await assert.rejects(respondToSession(requestFor('student', {
+    sessionId, status: 'scheduled', sessionMode: 'online',
+  })), { code: 'permission-denied' });
+  await respondToSession(requestFor('student', { sessionId, status: 'cancelled' }));
+});
+
 test('request nonce retries create one record and one generic notification without changing payload', async () => {
   const request = newRequest(futureStart(1), 'student', '  Synthetic topic  ');
   const results = await Promise.all([requestSession(request), requestSession(request)]);

@@ -114,6 +114,11 @@ test('actual client note saves persist while student, other counsellor and admin
   assert.equal(saved.fields.summary.stringValue, 'Synthetic session note.\nDemo follow-up.');
   assert.deepEqual(Object.keys(saved.fields).sort(), ['counsellorId', 'sessionId', 'summary', 'updatedAt']);
   assert.equal((await saveNote(sessionId, 'Updated synthetic session note.')).status, 200);
+  assert.equal((await saveNote(sessionId, 'Updated synthetic session note.', {
+    followUpPlan: { stringValue: 'Synthetic private next steps.' },
+  })).status, 200);
+  const withFollowUp = await (await getNote(counsellorToken, sessionId)).json();
+  assert.equal(withFollowUp.fields.followUpPlan.stringValue, 'Synthetic private next steps.');
   for (const token of [studentToken, otherCounsellorToken, adminToken]) {
     assert.equal((await getNote(token, sessionId)).status, 403);
   }
@@ -126,11 +131,15 @@ test('actual client note saves persist while student, other counsellor and admin
   });
   assert.equal(deletion.status, 403);
   assert.equal((await saveNote(sessionId, '   ')).status, 403);
+  assert.equal((await saveNote(sessionId, 'Invalid follow-up fixture.', {
+    followUpPlan: { integerValue: '1' },
+  })).status, 403);
   assert.equal((await saveNote(sessionId, 'Forged owner fixture.', {
     counsellorId: { stringValue: 'other-counsellor-demo' },
   })).status, 403);
   const unchanged = await (await getNote(counsellorToken, sessionId)).json();
   assert.equal(unchanged.fields.summary.stringValue, 'Updated synthetic session note.');
+  assert.equal(unchanged.fields.followUpPlan.stringValue, 'Synthetic private next steps.');
 });
 
 test('actual cancellation keeps an existing note readable and rejects later edits or new notes', async () => {

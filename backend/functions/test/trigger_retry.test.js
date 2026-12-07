@@ -12,7 +12,8 @@ after(async () => {
   }
 });
 
-for (const name of ['onMessageCreated', 'syncCounsellorDirectory', 'onNotificationCreated']) {
+for (const name of ['onMessageCreated', 'syncCounsellorDirectory', 'onNotificationCreated',
+  'onAdminNotificationCreated', 'onAdminAccountActivityCreated', 'onAdminResourceWritten']) {
   test(`${name} declares failed-event retries in actual Firebase deployment metadata`, () => {
     const endpoint = handlers[name].__endpoint;
     assert.ok(endpoint.eventTrigger);

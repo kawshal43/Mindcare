@@ -16,6 +16,13 @@ import '../notifications/student_notifications_screen.dart';
 import '../notifications/student_notification_text.dart';
 import '../search/student_search_screen.dart';
 
+typedef _SuggestedResource = ({
+  String title,
+  String description,
+  String category,
+  String link,
+});
+
 class StudentDashboardScreen extends StatefulWidget {
   const StudentDashboardScreen(
       {super.key,
@@ -45,6 +52,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen>
   List<MoodEntry> get _moods => _sessionMoods ??= [];
   List<JournalEntry> get _journals => _sessionJournals ??= [];
   Stream<List<AppNotification>>? _notifications;
+  Stream<List<_SuggestedResource>>? _suggestedResources;
   StreamSubscription<String>? _openedNotificationSubscription;
   StreamSubscription<String>? _registeredDeviceSubscription;
   final _pendingNotificationIds = <String>[];
@@ -73,6 +81,8 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.profile?.uid != widget.profile?.uid ||
         oldWidget.profile?.isActive != widget.profile?.isActive ||
+        oldWidget.profile?.role != widget.profile?.role ||
+        oldWidget.wellbeing != widget.wellbeing ||
         oldWidget.messaging != widget.messaging ||
         oldWidget.auth != widget.auth ||
         oldWidget.push != widget.push) {
@@ -140,11 +150,13 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen>
     _pushWarning = null;
     _refreshingRegistration = false;
     _notifications = null;
+    _suggestedResources = null;
     final profile = widget.profile;
     if (profile == null || !profile.isActive || profile.role != 'student') {
       return;
     }
     _notifications = widget.messaging?.watchNotifications(profile.uid);
+    _suggestedResources = widget.wellbeing?.watchPublishedResources();
     final push = widget.push;
     if (push == null) return;
     final version = _accountVersion;
@@ -403,6 +415,13 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen>
     ));
   }
 
+  void _openResources({String initialQuery = ''}) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (context) => StudentResourcesScreen(
+          wellbeing: widget.wellbeing, initialQuery: initialQuery),
+    ));
+  }
+
   void _comingSoon(BuildContext context, String feature) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -583,20 +602,8 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen>
               const SizedBox(height: 22),
               _buildCheckInCard(),
               const SizedBox(height: 18),
-              _sectionHeader(context, 'Recommended for you', 'View all'),
-              _AdaptiveCards(
-                minWidth: 138,
-                children: [
-                  _recommendation(
-                      context,
-                      'Counsellor support',
-                      'Confidential chat',
-                      Icons.support_agent,
-                      const Color(0xFFFFB04F)),
-                  _recommendation(context, 'Mindful breathing',
-                      '2-minute reset', Icons.air, const Color(0xFF41F54E)),
-                ],
-              ),
+              _resourceHeader(),
+              _buildSuggestedResources(),
             ],
           ),
         ),
@@ -818,29 +825,68 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen>
     });
   }
 
-  Widget _sectionHeader(BuildContext context, String title, String action) {
+  Widget _resourceHeader() {
     return Row(
       children: [
         Expanded(
-            child: Text(title,
-                style: const TextStyle(
+            child: Text('Suggested resources',
+                style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: Color(0xFF14223B)))),
         TextButton(
-          onPressed: () => _comingSoon(
-              context, action == 'View all' ? 'Recommendations' : action),
+          onPressed: _openResources,
           style: TextButton.styleFrom(
               foregroundColor: const Color(0xFF1469FF),
               padding: EdgeInsets.zero,
               minimumSize: const Size(44, 40)),
-          child: Text(action,
-              style: const TextStyle(
+          child: const Text('View all',
+              style: TextStyle(
                   color: Color(0xFF1469FF),
                   fontSize: 11,
                   fontWeight: FontWeight.w600)),
         ),
       ],
+    );
+  }
+
+  Widget _buildSuggestedResources() {
+    if (_suggestedResources == null) {
+      return const Text(
+          'Published resources are unavailable. Open Resources for campus support information.',
+          style: TextStyle(fontSize: 12, color: Color(0xFF60756C)));
+    }
+    return StreamBuilder<List<_SuggestedResource>>(
+      key: ValueKey('suggested/${widget.profile?.uid}'),
+      stream: _suggestedResources,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Could not load suggested resources.'),
+                TextButton(
+                    onPressed: () => setState(() => _suggestedResources =
+                        widget.wellbeing!.watchPublishedResources()),
+                    child: const Text('Retry resources')),
+              ]);
+        }
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Text('Loading suggested resources...');
+        }
+        final resources = List<_SuggestedResource>.of(snapshot.data ?? []);
+        resources.sort((first, second) => first.title.compareTo(second.title));
+        if (resources.isEmpty) {
+          return const Text(
+              'No published resources yet. Open Resources for campus support information.',
+              style: TextStyle(fontSize: 12, color: Color(0xFF60756C)));
+        }
+        return _AdaptiveCards(minWidth: 138, children: [
+          for (var index = 0; index < resources.length && index < 2; index++)
+            _resourceCard(resources[index],
+                index == 0 ? const Color(0xFFFFB04F) : const Color(0xFF41F54E)),
+        ]);
+      },
     );
   }
 
@@ -867,10 +913,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen>
                 ),
               ));
             } else if (label == 'Resources') {
-              Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (context) =>
-                    StudentResourcesScreen(wellbeing: widget.wellbeing),
-              ));
+              _openResources();
             } else {
               _comingSoon(context, label);
             }
@@ -901,23 +944,14 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen>
     );
   }
 
-  Expanded _recommendation(BuildContext context, String title, String subtitle,
-      IconData icon, Color color) {
+  Expanded _resourceCard(_SuggestedResource resource, Color color) {
     return Expanded(
       child: Material(
         color: color,
         borderRadius: BorderRadius.circular(20),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () {
-            if (title == 'Counsellor support') {
-              setState(() => _selectedTab = 2);
-            } else if (title == 'Mindful breathing') {
-              setState(() => _showBreathing = true);
-            } else {
-              _comingSoon(context, title);
-            }
-          },
+          onTap: () => _openResources(initialQuery: resource.title),
           child: Padding(
             padding: const EdgeInsets.all(15),
             child: Column(
@@ -927,16 +961,17 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen>
                   decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(7)),
-                  child: Icon(icon, size: 23, color: const Color(0xFF44614D)),
+                  child: const Icon(Icons.menu_book_outlined,
+                      size: 23, color: Color(0xFF44614D)),
                 ),
                 const SizedBox(height: 8),
-                Text(title,
+                Text(resource.title,
                     style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: Color(0xFF14223B))),
                 const SizedBox(height: 8),
-                Text(subtitle,
+                Text(resource.category,
                     style: const TextStyle(
                         fontSize: 11, color: Color(0xFF60756C))),
               ],

@@ -2,6 +2,8 @@
 
 The local integration uses the contents of main at 0bea238 and the existing team backend changes through cae0d18. The account, wellbeing and resource changes tested here are in commit 6f3c46e.
 
+This is the earlier integration record. Later account controls, session details, notification/settings changes and their checks are recorded in [remaining-fixes verification](remaining-fixes-verification.md).
+
 ## Confirmed checks
 
 | Check | Result |
@@ -37,7 +39,7 @@ On 7 December 2026, the three web builds ran against the local Firebase emulator
 - Confirm live project access, student email eligibility, delivery platforms and the people responsible for human review. The local keyword prototype requests human review for configured phrases.
 - Record real email and push behaviour only after testing on the agreed live project and platform.
 - Run the report's TC01–TC12 manually against the agreed submission build. Attach the actual results and new captures to the report. The report PDF was not available in this working folder.
-- The admin profile editor applies to the running session. System Settings remains a prototype pending agreed settings.
+- The earlier session-only admin profile editor and System Settings placeholder are superseded by persistent Auth account controls and saved notification preferences. See the later verification record for their actual checks.
 
 ## Architecture for the report
 

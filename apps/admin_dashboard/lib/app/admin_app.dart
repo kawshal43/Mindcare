@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
+import 'package:mindcare_data/mindcare_data.dart';
 
 import '../features/auth/admin_auth.dart';
 import '../features/auth/admin_account_dialog.dart';
@@ -8,6 +11,8 @@ import '../features/counsellors/add_counsellor_screen.dart';
 import '../features/dashboard/admin_dashboard_screen.dart';
 import '../features/dashboard/recent_activity_panel.dart';
 import '../features/resources/support_resources_screen.dart';
+import '../features/notifications/admin_notifications_dialog.dart';
+import '../features/settings/admin_settings_screen.dart';
 import '../features/users/view_users_screen.dart';
 import '../shared/admin_models.dart';
 import '../shared/admin_shell.dart';
@@ -25,6 +30,10 @@ class MindCareAdminApp extends StatelessWidget {
     this.watchResources,
     this.saveResource,
     this.deleteResource,
+    this.notifications,
+    this.push,
+    this.useEmulators = true,
+    this.projectId = '',
   });
 
   final AdminAuth auth;
@@ -37,6 +46,10 @@ class MindCareAdminApp extends StatelessWidget {
   final Stream<List<SupportResource>> Function()? watchResources;
   final Future<void> Function(SupportResource)? saveResource;
   final Future<void> Function(SupportResource)? deleteResource;
+  final MindCareAdminNotifications? notifications;
+  final MindCarePush? push;
+  final bool useEmulators;
+  final String projectId;
 
   @override
   Widget build(BuildContext context) {
@@ -61,6 +74,10 @@ class MindCareAdminApp extends StatelessWidget {
             watchResources: watchResources,
             saveResource: saveResource,
             deleteResource: deleteResource,
+            notifications: notifications,
+            push: push,
+            useEmulators: useEmulators,
+            projectId: projectId,
           );
         } else {
           home = AdminLoginScreen(
@@ -98,6 +115,10 @@ class _AdminRootFlow extends StatefulWidget {
     this.watchResources,
     this.saveResource,
     this.deleteResource,
+    this.notifications,
+    this.push,
+    required this.useEmulators,
+    required this.projectId,
   });
 
   final AdminAccount account;
@@ -112,12 +133,17 @@ class _AdminRootFlow extends StatefulWidget {
   final Stream<List<SupportResource>> Function()? watchResources;
   final Future<void> Function(SupportResource)? saveResource;
   final Future<void> Function(SupportResource)? deleteResource;
+  final MindCareAdminNotifications? notifications;
+  final MindCarePush? push;
+  final bool useEmulators;
+  final String projectId;
 
   @override
   State<_AdminRootFlow> createState() => _AdminRootFlowState();
 }
 
-class _AdminRootFlowState extends State<_AdminRootFlow> {
+class _AdminRootFlowState extends State<_AdminRootFlow>
+    with WidgetsBindingObserver {
   String get _adminName => widget.account.displayName.isEmpty
       ? 'Administrator'
       : widget.account.displayName;
@@ -131,6 +157,16 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
   bool _savingResource = false;
   late final Stream<List<ActivityItem>> _accountActivity;
   int _nextResourceNumber = 106;
+  Stream<List<AdminNotification>>? _notifications;
+  StreamSubscription<bool>? _preferenceSubscription;
+  StreamSubscription<String>? _pushOpenSubscription;
+  StreamSubscription<String>? _registrationSubscription;
+  bool _notificationsEnabled = false;
+  bool _notificationDialogOpen = false;
+  bool _hasPushUpdate = false;
+  bool _refreshingRegistration = false;
+  bool _loggingOut = false;
+  String? _pushWarning;
 
   @override
   void initState() {
@@ -140,6 +176,142 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
     _resources =
         _savedResources == null ? AdminMockData.initialResources() : [];
     _accountActivity = widget.watchActivity();
+    WidgetsBinding.instance.addObserver(this);
+    _notifications =
+        widget.notifications?.watchNotifications(widget.account.uid);
+    _watchPreference();
+    _pushOpenSubscription = widget.push?.openedNotificationIds
+        .listen(_receivePushId, onError: (Object _) => _showPushWarning());
+    _registrationSubscription =
+        widget.push?.registeredDeviceIds.listen((id) async {
+      if (!_isCurrentAccount() || !_notificationsEnabled || _loggingOut) return;
+      try {
+        await widget.auth.refreshAccount(expectedUid: widget.account.uid);
+        if (!_isCurrentAccount() || !_notificationsEnabled || _loggingOut) {
+          return;
+        }
+        await widget.push?.registerRefreshedDevice(id);
+      } catch (_) {
+        _showPushWarning();
+      }
+    }, onError: (Object _) => _showPushWarning());
+    unawaited(_readInitialPush());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_preferenceSubscription?.cancel());
+    unawaited(_pushOpenSubscription?.cancel());
+    unawaited(_registrationSubscription?.cancel());
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshDevice());
+      unawaited(widget.auth
+          .refreshAccount(expectedUid: widget.account.uid)
+          .catchError((Object _) => widget.account));
+    }
+  }
+
+  void _showPushWarning() {
+    if (_isCurrentAccount()) {
+      setState(() => _pushWarning =
+          'Device registration could not be refreshed. In-app notifications remain available.');
+    }
+  }
+
+  void _watchPreference() {
+    unawaited(_preferenceSubscription?.cancel());
+    _notificationsEnabled = false;
+    _preferenceSubscription = widget.notifications
+        ?.watchPreference(widget.account.uid)
+        .listen((enabled) {
+      if (!_isCurrentAccount()) return;
+      _notificationsEnabled = enabled;
+      if (enabled) unawaited(_refreshDevice());
+    }, onError: (Object _) {
+      _notificationsEnabled = false;
+      _showPushWarning();
+    });
+  }
+
+  bool _isCurrentAccount() {
+    return mounted && widget.auth.currentUid == widget.account.uid;
+  }
+
+  Future<void> _refreshDevice() async {
+    if (!_notificationsEnabled ||
+        _refreshingRegistration ||
+        _loggingOut ||
+        !_isCurrentAccount()) {
+      return;
+    }
+    _refreshingRegistration = true;
+    try {
+      await widget.push?.refreshRegistration();
+      if (_isCurrentAccount()) setState(() => _pushWarning = null);
+    } catch (_) {
+      _showPushWarning();
+    } finally {
+      _refreshingRegistration = false;
+    }
+  }
+
+  Future<void> _readInitialPush() async {
+    try {
+      final id = await widget.push?.initialNotificationId();
+      if (_isCurrentAccount() && id != null) _receivePushId(id);
+    } catch (_) {
+      _showPushWarning();
+    }
+  }
+
+  void _receivePushId(String id) {
+    if (!_isCurrentAccount() ||
+        !RegExp(r'^[A-Za-z0-9_-]{1,128}$').hasMatch(id)) {
+      return;
+    }
+    // Leave forms in place. Opening an update requires an explicit user action.
+    setState(() => _hasPushUpdate = true);
+  }
+
+  Future<void> _openNotifications() async {
+    final service = widget.notifications;
+    if (service == null || _notificationDialogOpen) return;
+    _notificationDialogOpen = true;
+    try {
+      await widget.auth.refreshAccount(expectedUid: widget.account.uid);
+      if (!mounted || !_isCurrentAccount()) return;
+      final notification = await showDialog<AdminNotification>(
+          context: context,
+          builder: (context) => AdminNotificationsDialog(
+              service: service, uid: widget.account.uid, auth: widget.auth));
+      if (!_isCurrentAccount()) return;
+      setState(() {
+        _hasPushUpdate = false;
+        _notifications = service.watchNotifications(widget.account.uid);
+      });
+      if (notification == null) return;
+      await widget.auth.refreshAccount(expectedUid: widget.account.uid);
+      if (!_isCurrentAccount()) return;
+      if (notification.type == 'resource') {
+        _openSection(AdminSection.supportResources);
+      } else if (notification.type == 'account') {
+        _reloadUsers();
+        _openSection(AdminSection.viewUsers);
+      }
+    } catch (_) {
+      if (mounted && _isCurrentAccount()) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Could not open notifications. Please retry.')));
+      }
+    } finally {
+      _notificationDialogOpen = false;
+    }
   }
 
   void _openAccount() {
@@ -151,7 +323,13 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
   }
 
   Future<void> _handleLogout() async {
+    if (_loggingOut) return;
+    _loggingOut = true;
     try {
+      try {
+        await widget.push?.disable().timeout(const Duration(seconds: 5));
+      } catch (_) {/* Keep logout available if device cleanup fails. */}
+      if (!_isCurrentAccount()) return;
       await widget.signOut();
     } catch (_) {
       if (mounted) {
@@ -160,6 +338,8 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
               content: Text('Could not sign out. Please try again.')),
         );
       }
+    } finally {
+      _loggingOut = false;
     }
   }
 
@@ -438,10 +618,16 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
           onDeleteResource: _handleDeleteResource,
         );
       case AdminSection.systemSettings:
-        return const _SectionPlaceholderCard(
-          title: 'System Settings',
-          message:
-              'System settings are not part of the current screen set yet.',
+        return AdminSettingsScreen(
+          key: ValueKey(widget.account.uid),
+          uid: widget.account.uid,
+          auth: widget.auth,
+          onOpenAccount: _openAccount,
+          notifications: widget.notifications,
+          push: widget.push,
+          onRetryPreference: _watchPreference,
+          useEmulators: widget.useEmulators,
+          projectId: widget.projectId,
         );
     }
   }
@@ -450,83 +636,67 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
   Widget build(BuildContext context) {
     final showActivityPanel = _currentSection == AdminSection.dashboard;
 
-    return AdminShell(
-      currentSection: _currentSection,
-      breadcrumbLabel: _breadcrumbForSection(_currentSection),
-      adminName: _adminName,
-      onSelectSection: (section) => _openSection(section),
-      onOpenAccount: _openAccount,
-      onLogout: _handleLogout,
-      rightPanel: showActivityPanel
-          ? StreamBuilder<List<ActivityItem>>(
-              stream: _accountActivity,
-              builder: (context, snapshot) => RecentActivityPanel(
-                activities: snapshot.data ?? const [],
-                message: snapshot.hasError
-                    ? 'Could not load account activity.'
-                    : snapshot.connectionState == ConnectionState.waiting
-                        ? 'Loading account activity…'
-                        : null,
-              ),
-            )
-          : null,
-      body: FutureBuilder<List<AdminUser>>(
-        future: _users,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return _resourceSection(null, 'Loading user accounts…');
-          }
-          if (snapshot.hasError) {
-            return _resourceSection(null, 'Could not load user accounts.');
-          }
-          return _resourceSection(snapshot.requireData, null);
-        },
-      ),
-    );
-  }
-}
-
-/// Minimal placeholder shown when sidebar links outside the 4 designed screens
-/// are selected.
-class _SectionPlaceholderCard extends StatelessWidget {
-  const _SectionPlaceholderCard({
-    required this.title,
-    required this.message,
-  });
-
-  final String title;
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(28),
-      decoration: BoxDecoration(
-        color: AdminTheme.surfaceWhite,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AdminTheme.borderColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              color: AdminTheme.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            message,
-            style: const TextStyle(
-              fontSize: 14,
-              color: AdminTheme.textSecondary,
-            ),
-          ),
-        ],
-      ),
-    );
+    return StreamBuilder<List<AdminNotification>>(
+        stream: _notifications,
+        builder: (context, snapshot) => AdminShell(
+              currentSection: _currentSection,
+              breadcrumbLabel: _breadcrumbForSection(_currentSection),
+              adminName: _adminName,
+              onSelectSection: (section) => _openSection(section),
+              onOpenAccount: _openAccount,
+              onLogout: _handleLogout,
+              onOpenNotifications:
+                  widget.notifications == null ? null : _openNotifications,
+              hasUnreadNotifications: _hasPushUpdate ||
+                  (snapshot.data ?? []).any((item) =>
+                      (item.type == 'account' || item.type == 'resource') &&
+                      !item.isRead),
+              rightPanel: showActivityPanel
+                  ? StreamBuilder<List<ActivityItem>>(
+                      stream: _accountActivity,
+                      builder: (context, snapshot) => RecentActivityPanel(
+                        activities: snapshot.data ?? const [],
+                        message: snapshot.hasError
+                            ? 'Could not load account activity.'
+                            : snapshot.connectionState ==
+                                    ConnectionState.waiting
+                                ? 'Loading account activity…'
+                                : null,
+                      ),
+                    )
+                  : null,
+              body: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_hasPushUpdate)
+                      const Padding(
+                          padding: EdgeInsets.only(bottom: 12),
+                          child: Text(
+                              'An update is available. Open Notifications to view it.')),
+                    if (_pushWarning != null)
+                      Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Text(_pushWarning!)),
+                    if (snapshot.hasError)
+                      const Padding(
+                          padding: EdgeInsets.only(bottom: 12),
+                          child: Text(
+                              'Notifications could not be loaded. Open Notifications to retry.')),
+                    FutureBuilder<List<AdminUser>>(
+                      future: _users,
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState != ConnectionState.done) {
+                          return _resourceSection(
+                              null, 'Loading user accounts…');
+                        }
+                        if (snapshot.hasError) {
+                          return _resourceSection(
+                              null, 'Could not load user accounts.');
+                        }
+                        return _resourceSection(snapshot.requireData, null);
+                      },
+                    ),
+                  ]),
+            ));
   }
 }

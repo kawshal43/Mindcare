@@ -11,19 +11,25 @@ class MindCareAuth {
       {FirebaseAuth? auth,
       FirebaseFirestore? firestore,
       FirebaseFunctions? functions,
+      bool? useEmulators,
       Future<UserProfile?> Function(String uid)? profileLoader})
       : _auth = auth ?? FirebaseConnection.auth,
         _firestore = firestore ?? FirebaseConnection.firestore,
         _functions = functions ?? FirebaseConnection.functions,
+        _useEmulators = useEmulators ?? FirebaseConnection.useEmulators,
         _profileLoader = profileLoader;
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
   final FirebaseFunctions _functions;
+  final bool _useEmulators;
   final Future<UserProfile?> Function(String uid)? _profileLoader;
 
   Stream<String?> get userIds =>
       _auth.idTokenChanges().map((user) => user?.uid);
+
+  bool get emailVerificationRequired =>
+      !_useEmulators && _auth.currentUser?.emailVerified == false;
 
   Stream<UserProfile?> watchProfile(String uid) {
     return _firestore
@@ -104,9 +110,34 @@ class MindCareAuth {
       final result = await _auth.createUserWithEmailAndPassword(
           email: email.trim(), password: password);
       await result.user!.updateDisplayName(name);
+      if (emailVerificationRequired) {
+        await sendVerificationEmail();
+        return;
+      }
       await completeStudentProfile(displayName: name);
     } on FirebaseAuthException catch (error) {
       throw StateError(_authMessage(error.code));
+    }
+  }
+
+  Future<bool> sendVerificationEmail() async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw StateError('Sign in before verifying your email.');
+    }
+    if (_useEmulators) return false;
+    try {
+      await user.reload();
+      final currentUser = _auth.currentUser;
+      if (currentUser == null || currentUser.uid != user.uid) {
+        throw StateError('Account changed.');
+      }
+      if (currentUser.emailVerified) return false;
+      await currentUser.sendEmailVerification();
+      return true;
+    } catch (_) {
+      throw StateError(
+          'Unable to send the verification email. Please retry from account setup.');
     }
   }
 
@@ -118,6 +149,22 @@ class MindCareAuth {
     final name = (displayName ?? user.displayName ?? '').trim();
     if (name.isEmpty || name.length > 80) {
       throw StateError('Enter a name between 1 and 80 characters.');
+    }
+    if (!_useEmulators) {
+      try {
+        await user.reload();
+        final currentUser = _auth.currentUser;
+        if (currentUser == null || currentUser.uid != user.uid) {
+          throw StateError('Account changed.');
+        }
+        if (!currentUser.emailVerified) {
+          throw StateError('Email is not verified.');
+        }
+        await currentUser.getIdToken(true);
+      } catch (_) {
+        throw StateError(
+            'Open the verification link in your email, then retry account setup.');
+      }
     }
     try {
       await _functions

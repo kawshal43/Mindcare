@@ -76,6 +76,72 @@ void main() {
     auth.resetFailure = FirebaseAuthException(code: 'user-not-found');
     await service.resetPassword('unknown@mindcare.test');
   });
+
+  MindCareAuth liveService() => MindCareAuth(
+      auth: auth,
+      firestore: _Firestore(),
+      functions: _Functions(),
+      useEmulators: false,
+      profileLoader: firestore.load);
+
+  test('live registration sends verification before creating a profile',
+      () async {
+    await liveService()
+        .registerStudent('Demo Student', 'demo@example.test', 'sample');
+    final user = auth.currentUser! as _User;
+    expect(user.verificationCalls, 1);
+    expect(user.displayName, 'Demo Student');
+  });
+
+  test('verification requires a signed-in account', () async {
+    await expectLater(liveService().sendVerificationEmail(), throwsStateError);
+  });
+
+  test('demo registration recovery never sends a real verification email',
+      () async {
+    await auth.signInWithEmailAndPassword(
+        email: 'demo@example.test', password: 'sample');
+    expect(await service.sendVerificationEmail(), false);
+    expect((auth.currentUser! as _User).verificationCalls, 0);
+  });
+
+  test(
+      'verification reloads the current account and skips an already verified email',
+      () async {
+    await auth.signInWithEmailAndPassword(
+        email: 'demo@example.test', password: 'sample');
+    final user = auth.currentUser! as _User;
+    user.verifiedOnReload = true;
+    expect(await liveService().sendVerificationEmail(), false);
+    expect(user.reloadCalls, 1);
+    expect(user.verificationCalls, 0);
+  });
+
+  test('verification failure has safe retry guidance and preserves the sign-in',
+      () async {
+    await auth.signInWithEmailAndPassword(
+        email: 'demo@example.test', password: 'sample');
+    final user = auth.currentUser! as _User;
+    user.verificationFailure = StateError('Private internal details');
+    await expectLater(
+        liveService().sendVerificationEmail(),
+        throwsA(isA<StateError>()
+            .having(
+                (error) => error.message, 'message', contains('Please retry'))
+            .having((error) => error.message, 'message',
+                isNot(contains('Private')))));
+    expect(auth.currentUser, same(user));
+  });
+
+  test('unverified live accounts cannot complete a protected profile',
+      () async {
+    await auth.signInWithEmailAndPassword(
+        email: 'demo@example.test', password: 'sample');
+    await expectLater(
+        liveService().completeStudentProfile(displayName: 'Demo Student'),
+        throwsA(isA<StateError>().having((error) => error.message, 'message',
+            contains('verification link'))));
+  });
 }
 
 class _Auth extends Fake implements FirebaseAuth {
@@ -84,6 +150,11 @@ class _Auth extends Fake implements FirebaseAuth {
   String? password;
   int signOutCalls = 0;
   FirebaseAuthException? resetFailure;
+
+  @override
+  Future<UserCredential> createUserWithEmailAndPassword(
+          {required String email, required String password}) =>
+      signInWithEmailAndPassword(email: email, password: password);
   @override
   User? get currentUser => _user;
   @override
@@ -109,8 +180,38 @@ class _Auth extends Fake implements FirebaseAuth {
 }
 
 class _User extends Fake implements User {
+  String? _displayName;
+  bool verifiedOnReload = false;
+  bool _verified = false;
+  int reloadCalls = 0;
+  int verificationCalls = 0;
+  Object? verificationFailure;
   @override
   String get uid => 'student-1';
+
+  @override
+  String? get displayName => _displayName;
+
+  @override
+  bool get emailVerified => _verified;
+
+  @override
+  Future<void> updateDisplayName(String? value) async {
+    _displayName = value;
+  }
+
+  @override
+  Future<void> reload() async {
+    reloadCalls++;
+    _verified = verifiedOnReload;
+  }
+
+  @override
+  Future<void> sendEmailVerification(
+      [ActionCodeSettings? actionCodeSettings]) async {
+    verificationCalls++;
+    if (verificationFailure != null) throw verificationFailure!;
+  }
 }
 
 class _Credential extends Fake implements UserCredential {

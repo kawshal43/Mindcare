@@ -162,14 +162,17 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
                           child: Semantics(
                             selected: selected,
                             button: true,
+                            enabled: !_saving,
                             label: '${mood.label}, ${mood.score} out of 5',
                             child: Material(
                               color: color,
                               borderRadius: BorderRadius.circular(16),
                               clipBehavior: Clip.antiAlias,
                               child: InkWell(
-                                onTap: () =>
-                                    setState(() => _selectedMood = mood),
+                                onTap: _saving
+                                    ? null
+                                    : () =>
+                                        setState(() => _selectedMood = mood),
                                 child: Container(
                                   constraints:
                                       const BoxConstraints(minHeight: 84),

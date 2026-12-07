@@ -227,3 +227,13 @@ node --test backend/functions/integration/notes_runtime.js
 ```
 
 This leaves a synthetic note on the scheduled demo session and a read-only synthetic note on a cancelled session for browser verification. Note summaries are not copied into notifications or logs.
+
+## Failed-event retries and delivery limits
+
+The Firestore triggers `onMessageCreated`, `syncCounsellorDirectory` and `onNotificationCreated` explicitly enable `retry: true`. The installed Firebase Functions SDK otherwise declares failed-event retries as disabled. The metadata test checks the actual SDK-generated deployment endpoints, rather than only searching the source for an option. After an approved deployment, eligible failed asynchronous executions can be redelivered; no live deployment is performed by the local tests. See the [Firebase retry guidance](https://firebase.google.com/docs/functions/retries).
+
+Message processing uses stable IDs and a transaction to prevent duplicate alerts/notifications. Directory synchronization reads the latest profile so an older event cannot restore stale values. Push delivery claims one receipt before attempting an external send. A transient error before that receipt is established can be retried, while an existing claim prevents repeated sends with an ambiguous outcome. An in-app item remains available even when push delivery fails.
+
+Handled permanent outcomes, including malformed detector configuration, are recorded and returned normally; enabling retries does not automatically repair settings or rescan old messages. Likewise, no automatic push replay overrides a receipt or guesses whether a previous network send succeeded. The existing five-minute stale-claim check runs only if another invocation occurs; it is not a background recovery timer.
+
+Helper tests manually invoke duplicate handlers and verify the stable outcomes. Emulator HTTP tests verify normal callable/trigger wiring, but do not establish production Eventarc retry timing, exactly-once external delivery or immediate human support. Any later operational replay procedure needs to preserve original event/message identities and respect stored processing/delivery decisions.

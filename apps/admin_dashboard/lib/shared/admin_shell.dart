@@ -12,9 +12,8 @@ class AdminShell extends StatefulWidget {
     required this.currentSection,
     required this.breadcrumbLabel,
     required this.adminName,
-    required this.adminEmail,
     required this.onSelectSection,
-    required this.onUpdateProfile,
+    required this.onOpenAccount,
     required this.onLogout,
     required this.body,
     this.rightPanel,
@@ -23,12 +22,8 @@ class AdminShell extends StatefulWidget {
   final AdminSection currentSection;
   final String breadcrumbLabel;
   final String adminName;
-  final String adminEmail;
   final ValueChanged<AdminSection> onSelectSection;
-  final void Function({
-    required String fullName,
-    required String email,
-  }) onUpdateProfile;
+  final VoidCallback onOpenAccount;
   final VoidCallback onLogout;
   final Widget body;
   final Widget? rightPanel;
@@ -67,27 +62,12 @@ class _AdminShellState extends State<AdminShell> {
     widget.onSelectSection(section);
   }
 
-  Future<void> _openEditProfileDialog({required bool closeDrawer}) async {
+  void _openEditProfileDialog({required bool closeDrawer}) {
     if (closeDrawer) {
       Navigator.of(context).pop();
     }
 
-    final result = await showDialog<_AdminProfileResult>(
-      context: context,
-      builder: (context) => _AdminProfileDialog(
-        initialName: widget.adminName,
-        initialEmail: widget.adminEmail,
-      ),
-    );
-
-    if (result == null) {
-      return;
-    }
-
-    widget.onUpdateProfile(
-      fullName: result.fullName,
-      email: result.email,
-    );
+    widget.onOpenAccount();
   }
 
   @override
@@ -549,153 +529,6 @@ class _SidebarSubNavItem extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _AdminProfileResult {
-  const _AdminProfileResult({
-    required this.fullName,
-    required this.email,
-  });
-
-  final String fullName;
-  final String email;
-}
-
-class _AdminProfileDialog extends StatefulWidget {
-  const _AdminProfileDialog({
-    required this.initialName,
-    required this.initialEmail,
-  });
-
-  final String initialName;
-  final String initialEmail;
-
-  @override
-  State<_AdminProfileDialog> createState() => _AdminProfileDialogState();
-}
-
-class _AdminProfileDialogState extends State<_AdminProfileDialog> {
-  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-  late final TextEditingController _nameController;
-  late final TextEditingController _emailController;
-
-  @override
-  void initState() {
-    super.initState();
-    _nameController = TextEditingController(text: widget.initialName);
-    _emailController = TextEditingController(text: widget.initialEmail);
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _emailController.dispose();
-    super.dispose();
-  }
-
-  String? _validateName(String? value) {
-    final name = (value ?? '').trim();
-    if (name.isEmpty) {
-      return 'Please enter your full name.';
-    }
-    if (name.length < 2) {
-      return 'Full name must be at least 2 characters.';
-    }
-    return null;
-  }
-
-  String? _validateEmail(String? value) {
-    final email = (value ?? '').trim();
-    if (email.isEmpty) {
-      return 'Please enter an email address.';
-    }
-    if (!email.contains('@') || !email.contains('.')) {
-      return 'Please enter a valid email address.';
-    }
-    return null;
-  }
-
-  void _handleSave() {
-    final form = _formKey.currentState;
-    if (form == null || !form.validate()) {
-      return;
-    }
-
-    Navigator.of(context).pop(
-      _AdminProfileResult(
-        fullName: _nameController.text.trim(),
-        email: _emailController.text.trim(),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: AdminTheme.surfaceWhite,
-      title: const Text(
-        'Update Profile',
-        style: TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-          color: AdminTheme.textPrimary,
-        ),
-      ),
-      content: SizedBox(
-        width: 400,
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Full name',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AdminTheme.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextFormField(
-                controller: _nameController,
-                textInputAction: TextInputAction.next,
-                validator: _validateName,
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Email address',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AdminTheme.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextFormField(
-                controller: _emailController,
-                keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.done,
-                validator: _validateEmail,
-                onFieldSubmitted: (_) => _handleSave(),
-              ),
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        OutlinedButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        ElevatedButton(
-          onPressed: _handleSave,
-          child: const Text('Save Profile'),
-        ),
-      ],
     );
   }
 }

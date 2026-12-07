@@ -3,16 +3,19 @@ import 'package:flutter/material.dart';
 
 import '../../app/admin_theme.dart';
 import '../../shared/mindcare_logo.dart';
+import 'admin_password_reset_dialog.dart';
 
 /// Admin login screen matching the MindCare "Admin Login • Simple" design.
 class AdminLoginScreen extends StatefulWidget {
   const AdminLoginScreen({
     super.key,
     required this.signIn,
+    required this.resetPassword,
     this.sessionError,
   });
 
   final Future<void> Function(String email, String password) signIn;
+  final Future<void> Function(String email) resetPassword;
   final String? sessionError;
 
   @override
@@ -394,6 +397,18 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 ),
               ),
               const SizedBox(height: 18),
+              TextButton(
+                onPressed: _isSubmitting
+                    ? null
+                    : () => showDialog<void>(
+                          context: context,
+                          builder: (context) => AdminPasswordResetDialog(
+                            resetPassword: widget.resetPassword,
+                            initialEmail: _emailController.text.trim(),
+                          ),
+                        ),
+                child: const Text('Forgot password?'),
+              ),
               const Text(
                 'Administrator access only • No public sign-up',
                 textAlign: TextAlign.center,

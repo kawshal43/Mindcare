@@ -27,10 +27,11 @@ From the repository root:
 flutter pub get
 npm.cmd --prefix backend/firebase ci
 npm.cmd --prefix backend/functions ci
+$env:FUNCTIONS_DISCOVERY_TIMEOUT = '45'
 npm.cmd --prefix backend/firebase run emulators
 ```
 
-Keep that terminal running. In another terminal at the repository root, create the synthetic accounts:
+The discovery setting gives Windows cold starts more time to load the Functions exports. Wait for the individual callable initialization messages before using the apps; an emulator-ready banner alone does not prove the callables loaded. Keep that terminal running. In another terminal at the repository root, create the synthetic accounts:
 
 ```powershell
 $env:GCLOUD_PROJECT = 'demo-mindcare'
@@ -64,7 +65,9 @@ All three apps use emulators by default. Android emulator connections use `10.0.
 
 ## Test and build
 
-Run `flutter test` inside each changed app or package. Run `flutter analyze` and `dart format --output=none --set-exit-if-changed lib test` in the same directory. Build each browser app with `flutter build web --dart-define=USE_FIREBASE_EMULATORS=true` inside its app directory.
+Run `flutter test` inside each changed app or package. Run `flutter analyze` and `dart format --output=none --set-exit-if-changed lib test` in the same directory. Build each local emulator browser app with `flutter build web --debug --dart-define=USE_FIREBASE_EMULATORS=true` inside its app directory.
+
+Use debug builds for the emulator demo with the current FlutterFire web SDK. Its emulator reconnect logic runs in debug mode; a release build that restores a saved demo login can attempt live Auth before the later emulator connection. See the [upstream reload issue](https://github.com/firebase/flutterfire/issues/18689). After replacing an older emulator release build, clear that demo site's browser storage once and sign in again. Live deployment uses its separately configured release build and still requires the checks in the live handoff.
 
 ```powershell
 npm.cmd --prefix backend/functions test
@@ -73,7 +76,7 @@ npm.cmd --prefix backend/firebase test
 
 Stop the running demo before the second command: it starts its own temporary Auth/Firestore emulators on the same ports. With an Auth/Firestore-only session already running, use `npm.cmd --prefix backend/firebase run test:rules` instead. Avoid running helper/rules fixtures while a browser demo or automatic Functions triggers are using the same data.
 
-The [backend guide](backend/firebase/README.md) explains isolated helper tests, actual HTTP/trigger tests, schema and access permissions. See the [safe merge verification](docs/reports/safe-merge-verification.md) for the combined branch checks and [remaining-fixes verification](docs/reports/remaining-fixes-verification.md) for the preceding implementation and browser results. The [Member 3 record](docs/reports/member3-verification.md) and [combined local record](docs/reports/combined-local-verification.md) preserve earlier checks.
+The [backend guide](backend/firebase/README.md) explains isolated helper tests, actual HTTP/trigger tests, schema and access permissions. See the [whole-app recheck](docs/reports/whole-app-recheck.md) for the latest checks, the [safe merge verification](docs/reports/safe-merge-verification.md) for the combined branch checks and [remaining-fixes verification](docs/reports/remaining-fixes-verification.md) for the preceding implementation and browser results. The [Member 3 record](docs/reports/member3-verification.md) and [combined local record](docs/reports/combined-local-verification.md) preserve earlier checks.
 
 ### Combined demonstration
 

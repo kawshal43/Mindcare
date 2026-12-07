@@ -36,4 +36,34 @@ void main() {
       'published': false,
     });
   });
+
+  test('reads a stored draft without a link and leaves out document metadata',
+      () {
+    final data = {
+      'title': 'Study support',
+      'description': 'Ways to plan a study break.',
+      'category': 'Academic Support',
+      'link': '',
+      'published': false,
+      'updatedAt': DateTime.utc(2026, 12, 7),
+    };
+
+    final resource = SupportResourceData.fromMap(data);
+    expect(resource.published, isFalse);
+    expect(resource.link, isEmpty);
+    expect(resource.toMap().containsKey('updatedAt'), isFalse);
+  });
+
+  test('requires a boolean publication flag in stored resource data', () {
+    final data = {
+      'title': 'Study support',
+      'description': 'Ways to plan a study break.',
+      'category': 'Academic Support',
+      'link': '',
+    };
+
+    expect(() => SupportResourceData.fromMap(data), throwsA(isA<TypeError>()));
+    data['published'] = 'true';
+    expect(() => SupportResourceData.fromMap(data), throwsA(isA<TypeError>()));
+  });
 }

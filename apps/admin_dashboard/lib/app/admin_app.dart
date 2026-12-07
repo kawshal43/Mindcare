@@ -437,7 +437,7 @@ class _AdminRootFlowState extends State<_AdminRootFlow>
     );
   }
 
-  Future<void> _handleAddResource({
+  Future<bool> _handleAddResource({
     required String title,
     required String category,
     required String description,
@@ -455,9 +455,8 @@ class _AdminRootFlowState extends State<_AdminRootFlow>
     );
     final save = widget.saveResource;
     if (save != null) {
-      await _persistResource(
+      return _persistResource(
           () => save(newResource), 'Support resource added.');
-      return;
     }
     _nextResourceNumber += 1;
 
@@ -465,14 +464,14 @@ class _AdminRootFlowState extends State<_AdminRootFlow>
       nextResources: [newResource, ..._resources],
       snackBarMessage: 'Support resource "$title" added.',
     );
+    return true;
   }
 
-  Future<void> _handleUpdateResource(SupportResource updatedResource) async {
+  Future<bool> _handleUpdateResource(SupportResource updatedResource) async {
     final save = widget.saveResource;
     if (save != null) {
-      await _persistResource(
+      return _persistResource(
           () => save(updatedResource), 'Support resource updated.');
-      return;
     }
     final nextResources = <SupportResource>[];
     for (final resource in _resources) {
@@ -491,14 +490,14 @@ class _AdminRootFlowState extends State<_AdminRootFlow>
       nextResources: nextResources,
       snackBarMessage: 'Support resource "${updatedResource.title}" updated.',
     );
+    return true;
   }
 
-  Future<void> _handleDeleteResource(SupportResource targetResource) async {
+  Future<bool> _handleDeleteResource(SupportResource targetResource) async {
     final delete = widget.deleteResource;
     if (delete != null) {
-      await _persistResource(
+      return _persistResource(
           () => delete(targetResource), 'Support resource deleted.');
-      return;
     }
     final nextResources = <SupportResource>[];
     for (final resource in _resources) {
@@ -511,24 +510,34 @@ class _AdminRootFlowState extends State<_AdminRootFlow>
       nextResources: nextResources,
       snackBarMessage: 'Support resource "${targetResource.title}" deleted.',
     );
+    return true;
   }
 
-  Future<void> _persistResource(
+  Future<bool> _persistResource(
       Future<void> Function() operation, String success) async {
-    if (_savingResource) return;
+    if (_savingResource || !_isCurrentAccount()) return false;
+    final uid = widget.account.uid;
     setState(() => _savingResource = true);
-    var message = success;
+    var saved = false;
     try {
+      await widget.auth.refreshAccount(expectedUid: uid);
+      if (!_isCurrentAccount()) return false;
       await operation();
+      await widget.auth.refreshAccount(expectedUid: uid);
+      if (!_isCurrentAccount()) return false;
+      saved = true;
     } catch (_) {
-      message = 'Could not confirm the resource change.';
+      saved = false;
     } finally {
-      if (mounted) {
+      if (mounted && _isCurrentAccount()) {
         setState(() => _savingResource = false);
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(message)));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content:
+              Text(saved ? success : 'Could not confirm the resource change.'),
+        ));
       }
     }
+    return saved;
   }
 
   String _breadcrumbForSection(AdminSection section) {

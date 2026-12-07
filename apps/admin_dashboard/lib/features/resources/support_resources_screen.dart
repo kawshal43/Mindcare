@@ -19,15 +19,15 @@ class SupportResourcesScreen extends StatefulWidget {
 
   final List<SupportResource> resources;
   final bool saving;
-  final void Function({
+  final Future<bool> Function({
     required String title,
     required String category,
     required String description,
     required bool published,
     required String link,
   }) onAddResource;
-  final ValueChanged<SupportResource> onUpdateResource;
-  final ValueChanged<SupportResource> onDeleteResource;
+  final Future<bool> Function(SupportResource) onUpdateResource;
+  final Future<bool> Function(SupportResource) onDeleteResource;
 
   @override
   State<SupportResourcesScreen> createState() => _SupportResourcesScreenState();
@@ -63,41 +63,42 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
   }
 
   Future<void> _openAddResourceDialog() async {
-    final result = await showDialog<_ResourceFormResult>(
+    await showDialog<void>(
       context: context,
-      builder: (context) => const _ResourceFormDialog(),
-    );
-
-    if (!mounted || result == null || widget.saving) {
-      return;
-    }
-
-    widget.onAddResource(
-      title: result.title,
-      category: result.category,
-      description: result.description,
-      published: result.published,
-      link: result.link,
+      barrierDismissible: false,
+      builder: (context) => _ResourceFormDialog(
+        onSave: (result) async {
+          if (!mounted || widget.saving) return false;
+          return widget.onAddResource(
+            title: result.title,
+            category: result.category,
+            description: result.description,
+            published: result.published,
+            link: result.link,
+          );
+        },
+      ),
     );
   }
 
   Future<void> _openEditResourceDialog(SupportResource resource) async {
-    final result = await showDialog<_ResourceFormResult>(
+    await showDialog<void>(
       context: context,
-      builder: (context) => _ResourceFormDialog(existingResource: resource),
-    );
-
-    if (!mounted || result == null || widget.saving) {
-      return;
-    }
-
-    widget.onUpdateResource(
-      resource.copyWith(
-        title: result.title,
-        category: result.category,
-        description: result.description,
-        published: result.published,
-        link: result.link,
+      barrierDismissible: false,
+      builder: (context) => _ResourceFormDialog(
+        existingResource: resource,
+        onSave: (result) async {
+          if (!mounted || widget.saving) return false;
+          return widget.onUpdateResource(
+            resource.copyWith(
+              title: result.title,
+              category: result.category,
+              description: result.description,
+              published: result.published,
+              link: result.link,
+            ),
+          );
+        },
       ),
     );
   }
@@ -141,7 +142,14 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
     );
 
     if (mounted && shouldDelete == true && !widget.saving) {
-      widget.onDeleteResource(resource);
+      try {
+        await widget.onDeleteResource(resource);
+      } catch (_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Could not confirm the resource change.'),
+        ));
+      }
     }
   }
 
@@ -452,9 +460,11 @@ class _ResourceFormResult {
 class _ResourceFormDialog extends StatefulWidget {
   const _ResourceFormDialog({
     this.existingResource,
+    required this.onSave,
   });
 
   final SupportResource? existingResource;
+  final Future<bool> Function(_ResourceFormResult) onSave;
 
   @override
   State<_ResourceFormDialog> createState() => _ResourceFormDialogState();
@@ -470,6 +480,8 @@ class _ResourceFormDialogState extends State<_ResourceFormDialog> {
   late String _selectedCategory;
   late bool _published = widget.existingResource?.published ?? false;
   late final _link = TextEditingController(text: widget.existingResource?.link);
+  bool _saving = false;
+  String? _saveError;
 
   bool get _isEditing => widget.existingResource != null;
 
@@ -540,25 +552,51 @@ class _ResourceFormDialogState extends State<_ResourceFormDialog> {
     return null;
   }
 
-  void _handleSave() {
+  Future<void> _handleSave() async {
+    if (_saving) return;
     final form = _formKey.currentState;
     if (form == null || !form.validate()) {
       return;
     }
 
-    Navigator.of(context).pop(
-      _ResourceFormResult(
-        title: _titleController.text.trim(),
-        category: _selectedCategory,
-        description: _descriptionController.text.trim(),
-        published: _published,
-        link: _link.text.trim(),
-      ),
+    final result = _ResourceFormResult(
+      title: _titleController.text.trim(),
+      category: _selectedCategory,
+      description: _descriptionController.text.trim(),
+      published: _published,
+      link: _link.text.trim(),
     );
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _saving = true;
+      _saveError = null;
+    });
+    var saved = false;
+    try {
+      saved = await widget.onSave(result);
+    } catch (_) {
+      // Keep the draft if a persistence callback fails unexpectedly.
+    }
+    if (!mounted) return;
+    if (saved) {
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() {
+      _saving = false;
+      _saveError =
+          'Could not save this resource. Your entries are still here; please retry.';
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    var saveLabel = 'Add Resource';
+    if (_saving) {
+      saveLabel = 'Saving resource…';
+    } else if (_isEditing) {
+      saveLabel = 'Save Changes';
+    }
     return AlertDialog(
       backgroundColor: AdminTheme.surfaceWhite,
       title: Text(
@@ -589,6 +627,7 @@ class _ResourceFormDialogState extends State<_ResourceFormDialog> {
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _titleController,
+                  enabled: !_saving,
                   maxLength: _maxTitleLength,
                   textInputAction: TextInputAction.next,
                   validator: _validateTitle,
@@ -617,17 +656,20 @@ class _ResourceFormDialogState extends State<_ResourceFormDialog> {
                         child: Text(category),
                       ),
                   ],
-                  onChanged: (value) {
-                    if (value != null) {
-                      setState(() {
-                        _selectedCategory = value;
-                      });
-                    }
-                  },
+                  onChanged: _saving
+                      ? null
+                      : (value) {
+                          if (value != null) {
+                            setState(() {
+                              _selectedCategory = value;
+                            });
+                          }
+                        },
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _link,
+                  enabled: !_saving,
                   maxLength: _maxLinkLength,
                   decoration: const InputDecoration(
                     labelText: 'HTTPS link (optional)',
@@ -642,10 +684,13 @@ class _ResourceFormDialogState extends State<_ResourceFormDialog> {
                       ? 'Visible to students.'
                       : 'Visible to admins only.'),
                   value: _published,
-                  onChanged: (value) => setState(() => _published = value),
+                  onChanged: _saving
+                      ? null
+                      : (value) => setState(() => _published = value),
                 ),
                 TextFormField(
                   controller: _descriptionController,
+                  enabled: !_saving,
                   maxLength: _maxDescriptionLength,
                   maxLines: 4,
                   validator: _validateDescription,
@@ -656,6 +701,19 @@ class _ResourceFormDialogState extends State<_ResourceFormDialog> {
                     errorMaxLines: 2,
                   ),
                 ),
+                if (_saving)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 12),
+                    child: Text(
+                        'Saving… Closing this form does not cancel a save already sent.'),
+                  ),
+                if (_saveError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(_saveError!,
+                        style:
+                            const TextStyle(color: AdminTheme.statusDisabled)),
+                  ),
               ],
             ),
           ),
@@ -664,11 +722,11 @@ class _ResourceFormDialogState extends State<_ResourceFormDialog> {
       actions: [
         OutlinedButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(_saving ? 'Close form' : 'Cancel'),
         ),
         ElevatedButton(
-          onPressed: _handleSave,
-          child: Text(_isEditing ? 'Save Changes' : 'Add Resource'),
+          onPressed: _saving ? null : _handleSave,
+          child: Text(saveLabel),
         ),
       ],
     );

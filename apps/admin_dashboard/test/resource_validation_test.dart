@@ -21,7 +21,7 @@ void main() {
                 required category,
                 required description,
                 required published,
-                required link}) {
+                required link}) async {
               submissions.add(SupportResource(
                 id: '',
                 title: title,
@@ -31,10 +31,11 @@ void main() {
                 link: link,
                 updatedDateLabel: '',
               ));
+              return true;
             },
-            onUpdateResource: (_) =>
+            onUpdateResource: (_) async =>
                 fail('An add form must not update a resource.'),
-            onDeleteResource: (_) =>
+            onDeleteResource: (_) async =>
                 fail('An add form must not delete a resource.'),
           ),
         ),

@@ -574,7 +574,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen>
                   contentPadding: const EdgeInsets.symmetric(vertical: 16),
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 12),
               const SizedBox(
                 height: 40,
                 child: Align(

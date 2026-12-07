@@ -27,8 +27,9 @@ On 7 December 2026, the three web builds ran against the local Firebase emulator
 | Admin counsellor creation | Passed. The new account appeared in View Users. |
 | Counsellor sign-in | Passed. The new account reached the counsellor dashboard. |
 | Student counsellor picker | Passed. The student signed in and saw the new account in Campus counsellors. |
-| Resource publishing | The admin saved a draft. The student browser check timed out before publication could be verified. |
-| Mood and journal | Browser save and reopen remain unverified. A Firestore emulator restart reported a port conflict. |
+| Resource publishing | Passed. The student browser hid the draft and showed it after the admin published it. |
+| Journal | Passed. The entry remained visible after the student reloaded the app. |
+| Mood history | Passed after the data-loading fix. A second check-in for the same day replaced the first score, and the new score remained visible after reload. |
 
 ## Submission dependencies
 

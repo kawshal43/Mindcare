@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:cloud_functions/cloud_functions.dart';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +14,7 @@ void main() {
     WidgetTester tester, {
     User? restoredUser,
     Future<List<AdminUser>> Function()? loadUsers,
+    Future<void> Function(String uid, AccountStatus status)? setAccountStatus,
   }) async {
     tester.view.physicalSize = const Size(1440, 960);
     tester.view.devicePixelRatio = 1.0;
@@ -23,6 +26,7 @@ void main() {
     await tester.pumpWidget(MindCareAdminApp(
       auth: AdminAuth(firebaseAuth),
       loadUsers: loadUsers ?? () async => AdminMockData.initialUsers(),
+      setAccountStatus: setAccountStatus ?? (_, __) async {},
     ));
     await tester.pumpAndSettle();
     return firebaseAuth;
@@ -156,6 +160,66 @@ void main() {
     expect(find.text('K. Fernando'), findsNothing);
 
     expect(find.text('Disabled'), findsOneWidget);
+  });
+
+  testWidgets(
+      'confirms the status change before calling the backend and refreshes',
+      (tester) async {
+    var user = AdminMockData.initialUsers().first;
+    final calls = <(String, AccountStatus)>[];
+    await pumpAdminApp(
+      tester,
+      restoredUser: _TestUser(_testAdminEmail, isAdmin: true),
+      loadUsers: () async => [user],
+      setAccountStatus: (uid, status) async {
+        calls.add((uid, status));
+        user = user.copyWith(status: status);
+      },
+    );
+    await tester.tap(find.text('View All Users'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Disable'));
+    await tester.pumpAndSettle();
+    expect(find.text('Disable account?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(calls, isEmpty);
+
+    await tester.tap(find.text('Disable'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Disable account'));
+    await tester.pumpAndSettle();
+
+    expect(calls, [(user.id, AccountStatus.disabled)]);
+    expect(find.text('Disabled'), findsOneWidget);
+    expect(find.text('Enable'), findsOneWidget);
+  });
+
+  testWidgets('shows a permission error when the backend rejects an update',
+      (tester) async {
+    final user = AdminMockData.initialUsers().first;
+    await pumpAdminApp(
+      tester,
+      restoredUser: _TestUser(_testAdminEmail, isAdmin: true),
+      loadUsers: () async => [user],
+      setAccountStatus: (_, __) async {
+        throw FirebaseFunctionsException(
+          code: 'permission-denied',
+          message: 'Administrator access required.',
+        );
+      },
+    );
+    await tester.tap(find.text('View All Users'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Disable'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Disable account'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Administrator permission is required.'), findsOneWidget);
+    expect(find.text('Active'), findsOneWidget);
+    expect(find.text('Disable'), findsOneWidget);
   });
 
   testWidgets('shows a directory error and reloads accounts on refresh',

@@ -1,3 +1,4 @@
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 
 import '../features/auth/admin_auth.dart';
@@ -16,10 +17,13 @@ class MindCareAdminApp extends StatelessWidget {
     super.key,
     required this.auth,
     required this.loadUsers,
+    required this.setAccountStatus,
   });
 
   final AdminAuth auth;
   final Future<List<AdminUser>> Function() loadUsers;
+  final Future<void> Function(String uid, AccountStatus status)
+      setAccountStatus;
 
   @override
   Widget build(BuildContext context) {
@@ -43,6 +47,7 @@ class MindCareAdminApp extends StatelessWidget {
               email: email,
               signOut: auth.signOut,
               loadUsers: loadUsers,
+              setAccountStatus: setAccountStatus,
             );
           }
 
@@ -65,11 +70,14 @@ class _AdminRootFlow extends StatefulWidget {
     required this.email,
     required this.signOut,
     required this.loadUsers,
+    required this.setAccountStatus,
   });
 
   final String email;
   final Future<void> Function() signOut;
   final Future<List<AdminUser>> Function() loadUsers;
+  final Future<void> Function(String uid, AccountStatus status)
+      setAccountStatus;
 
   @override
   State<_AdminRootFlow> createState() => _AdminRootFlowState();
@@ -81,6 +89,7 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
 
   AdminSection _currentSection = AdminSection.dashboard;
   String _userSearchFilter = '';
+  bool _changingAccountStatus = false;
 
   late Future<List<AdminUser>> _users;
   late List<SupportResource> _resources;
@@ -142,6 +151,74 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
     setState(() {
       _users = widget.loadUsers();
     });
+  }
+
+  Future<void> _changeAccountStatus(AdminUser user) async {
+    if (_changingAccountStatus) {
+      return;
+    }
+
+    final status =
+        user.isActive ? AccountStatus.disabled : AccountStatus.active;
+    final action = user.isActive ? 'Disable' : 'Enable';
+    setState(() => _changingAccountStatus = true);
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('$action account?'),
+          content: Text('$action the account for ${user.fullName}?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text('$action account'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) {
+        return;
+      }
+
+      await widget.setAccountStatus(user.id, status);
+      if (mounted) {
+        _reloadUsers();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text('Account status updated for ${user.fullName}.')),
+        );
+      }
+    } on FirebaseFunctionsException catch (error) {
+      if (mounted) {
+        _reloadUsers();
+        final message = switch (error.code) {
+          'unauthenticated' => 'Sign in again to change account status.',
+          'permission-denied' => 'Administrator permission is required.',
+          'not-found' => 'The Auth account or status service was not found.',
+          'aborted' => 'Another update is in progress. Please retry.',
+          _ => 'Could not update account status. Please retry.',
+        };
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(message)),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        _reloadUsers();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('Could not update account status. Please retry.')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _changingAccountStatus = false);
+      }
+    }
   }
 
   void _recordResourceChange({
@@ -265,6 +342,7 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
           userListMessage: userListMessage,
           initialSearchQuery: _userSearchFilter,
           onRefresh: _reloadUsers,
+          onStatusChange: _changingAccountStatus ? null : _changeAccountStatus,
         );
       case AdminSection.addCounsellor:
         return const _SectionPlaceholderCard(

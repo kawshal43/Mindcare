@@ -7,7 +7,9 @@
   },
   "scripts": {
     "test": "node --test",
-    "seed:emulator": "node scripts/seed_emulator.js"
+    "seed:emulator": "node scripts/seed_emulator.js",
+    "test:admin:provisioning": "node --test --test-force-exit integration/create_counsellor.js",
+    "test:admin:status": "node --test --test-force-exit integration/set_account_status.js"
   },
   "dependencies": {
     "firebase-admin": "^14.5.1",

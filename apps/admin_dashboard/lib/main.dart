@@ -1,7 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:mindcare_data/mindcare_data.dart';
 
 import 'app/admin_app.dart';
 import 'features/auth/admin_auth.dart';
@@ -10,11 +12,32 @@ import 'firebase_options.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  const useEmulators = bool.fromEnvironment('USE_FIREBASE_EMULATORS');
+  if (useEmulators) {
+    await FirebaseConnection.initialize();
+  } else {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+  }
+
+  final app = useEmulators ? FirebaseConnection.app : Firebase.app();
+  final functions =
+      FirebaseFunctions.instanceFor(app: app, region: 'asia-south1');
+  if (useEmulators) {
+    const host = String.fromEnvironment('FIREBASE_EMULATOR_HOST');
+    functions.useFunctionsEmulator(host.isEmpty ? '127.0.0.1' : host, 5001);
+  }
+
   runApp(MindCareAdminApp(
-    auth: AdminAuth(FirebaseAuth.instance),
-    loadUsers: AdminUserDirectory(FirebaseFirestore.instance).loadUsers,
+    auth: AdminAuth(FirebaseAuth.instanceFor(app: app)),
+    loadUsers:
+        AdminUserDirectory(FirebaseFirestore.instanceFor(app: app)).loadUsers,
+    setAccountStatus: (uid, status) async {
+      await functions.httpsCallable('setAccountStatus').call({
+        'uid': uid,
+        'status': status.name,
+      });
+    },
   ));
 }

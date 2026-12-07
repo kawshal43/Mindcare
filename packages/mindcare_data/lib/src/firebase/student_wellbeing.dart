@@ -29,18 +29,29 @@ class StudentWellbeing {
       _firestore.collection('userProfiles').doc(uid);
 
   Stream<List<MoodEntry>> watchMoods(String uid) {
-    return _profile(uid)
-        .collection('dailyMoods')
-        .orderBy(FieldPath.documentId, descending: true)
-        .snapshots()
-        .map((snapshot) => [
-              for (final doc in snapshot.docs)
-                (
-                  date: DateTime.parse('${doc.id}T00:00:00Z'),
-                  mood: (doc.data()['score'] as int) - 1,
-                  reflection: doc.data()['reflection'] as String,
-                ),
-            ]);
+    return _profile(uid).collection('dailyMoods').snapshots().map((snapshot) {
+      final entries = <MoodEntry>[];
+      for (final doc in snapshot.docs) {
+        final data = doc.data();
+        final date = DateTime.tryParse('${doc.id}T00:00:00Z');
+        final score = data['score'];
+        final reflection = data['reflection'];
+        if (date == null ||
+            score is! num ||
+            score < 1 ||
+            score > 5 ||
+            score != score.roundToDouble()) {
+          continue;
+        }
+        entries.add((
+          date: date,
+          mood: score.toInt() - 1,
+          reflection: reflection is String ? reflection : '',
+        ));
+      }
+      entries.sort((first, second) => second.date.compareTo(first.date));
+      return entries;
+    });
   }
 
   Future<void> saveMood(int mood, String reflection) async {

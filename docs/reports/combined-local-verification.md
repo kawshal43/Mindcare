@@ -1,6 +1,6 @@
 # MindCare combined local verification
 
-The local integration uses the contents of main at 0bea238 and the existing team backend changes through cae0d18. The working copy contains additional uncommitted account, wellbeing and resource changes.
+The local integration uses the contents of main at 0bea238 and the existing team backend changes through cae0d18. The account, wellbeing and resource changes tested here are in commit 6f3c46e.
 
 ## Confirmed checks
 
@@ -17,6 +17,19 @@ The local integration uses the contents of main at 0bea238 and the existing team
 | Web builds | Student, counsellor and admin builds passed in emulator mode |
 
 The mood callable uses the Sri Lanka campus date. A new score for the same day replaces the previous score. Journal entries remain private to their owner. The admin writes draft or published resources, and only published resources are available in the student app.
+
+## Three-app browser check
+
+On 7 December 2026, the three web builds ran against the local Firebase emulators with synthetic accounts.
+
+| Check | Result |
+| --- | --- |
+| Admin counsellor creation | Passed. The new account appeared in View Users. |
+| Counsellor sign-in | Passed. The new account reached the counsellor dashboard. |
+| Student counsellor picker | Passed. The student signed in and saw the new account in Campus counsellors. |
+| Resource publishing | Passed. The student browser hid the draft and showed it after the admin published it. |
+| Journal | Passed. The entry remained visible after the student reloaded the app. |
+| Mood history | Passed after the data-loading fix. A second check-in for the same day replaced the first score, and the new score remained visible after reload. |
 
 ## Submission dependencies
 

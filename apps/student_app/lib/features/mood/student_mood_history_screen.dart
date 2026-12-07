@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:mindcare_core/mindcare_core.dart';
+
 import 'student_journal_screen.dart';
 import 'journal_models.dart';
 export 'journal_models.dart';
 
+/// Shows the student's own check-ins, private reflections, and journal notes.
+///
+/// The chart uses [MoodScore] values from 1 (Very low) to 5 (Great).
 class StudentMoodHistoryScreen extends StatefulWidget {
   const StudentMoodHistoryScreen({
     super.key,
@@ -25,7 +30,6 @@ class StudentMoodHistoryScreen extends StatefulWidget {
 }
 
 class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
-  static const _labels = ['Very low', 'Low', 'Okay', 'Good', 'Great'];
   bool _viewAll = false;
   Stream<List<MoodEntry>>? _moods;
   Stream<List<JournalEntry>>? _journals;
@@ -82,7 +86,8 @@ class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
         stream: _journals,
         builder: (context, journals) {
           if (moods.hasError || journals.hasError) {
-            return _historyStatus('Could not load your history.');
+            return _historyStatus(
+                'Could not load your history. Check your connection, then go back and reopen Mood history.');
           }
           if (moods.connectionState == ConnectionState.waiting ||
               journals.connectionState == ConnectionState.waiting) {
@@ -100,7 +105,10 @@ class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(message),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text(message, textAlign: TextAlign.center),
+          ),
           TextButton(onPressed: widget.onBack, child: const Text('Back')),
         ],
       ),
@@ -114,7 +122,9 @@ class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
     final values = List<int?>.generate(7, (index) {
       final matches = moods.where((entry) =>
           DateUtils.isSameDay(entry.date, monday.add(Duration(days: index))));
-      return matches.isEmpty ? null : matches.first.mood + 1;
+      return matches.isEmpty
+          ? null
+          : MoodScore.values[matches.first.mood].score;
     });
     final recorded = values.whereType<int>().toList();
     final average = recorded.isEmpty
@@ -122,6 +132,7 @@ class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
         : (recorded.reduce((a, b) => a + b) / recorded.length)
             .toStringAsFixed(1);
     final today = moods.where((entry) => DateUtils.isSameDay(entry.date, now));
+    final todayMood = today.isEmpty ? null : MoodScore.values[today.first.mood];
     final journals = _journalEntries(moods, entries);
     return PopScope(
       canPop: false,
@@ -263,17 +274,19 @@ class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                         Text(
-                            today.isEmpty
+                            todayMood == null
                                 ? 'Today: No check-in yet'
-                                : 'Today: ${_labels[today.first.mood]} · ${today.first.mood + 1}/5',
+                                : 'Today: ${todayMood.label} · ${todayMood.score}/5',
                             style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
                                 color: Color(0xFF14223B))),
                         const SizedBox(height: 8),
-                        const Text(
-                            'Your feelings can change. Every check-in counts.',
-                            style: TextStyle(
+                        Text(
+                            todayMood == null
+                                ? 'Go back to the daily check-in to save today’s mood.'
+                                : 'Saving another check-in today replaces this one.',
+                            style: const TextStyle(
                                 fontSize: 12,
                                 height: 1.5,
                                 color: Color(0xFF7C8798))),

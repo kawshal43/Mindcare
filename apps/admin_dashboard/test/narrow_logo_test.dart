@@ -41,7 +41,10 @@ void main() {
     }
 
     await tester.pumpWidget(MaterialApp(
-      home: AdminLoginScreen(signIn: (_, __) async {}),
+      home: AdminLoginScreen(
+        signIn: (_, __) async {},
+        resetPassword: (_) async {},
+      ),
     ));
     await tester.pumpAndSettle();
     await loadLogo();
@@ -52,9 +55,8 @@ void main() {
         currentSection: AdminSection.dashboard,
         breadcrumbLabel: 'Dashboard',
         adminName: 'Demo Admin',
-        adminEmail: 'admin@example.test',
         onSelectSection: (_) {},
-        onUpdateProfile: ({required fullName, required email}) {},
+        onOpenAccount: () {},
         onLogout: () {},
         body: const SizedBox.shrink(),
       ),

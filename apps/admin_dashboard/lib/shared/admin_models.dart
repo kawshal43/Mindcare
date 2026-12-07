@@ -62,6 +62,9 @@ class AdminUser {
 }
 
 /// Mental health support resource managed by administrators.
+///
+/// Drafts stay in the admin dashboard. Published content is visible to active
+/// students under Firestore rules, so keep student details out of all fields.
 class SupportResource {
   const SupportResource({
     required this.id,

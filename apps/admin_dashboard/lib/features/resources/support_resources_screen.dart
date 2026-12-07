@@ -4,6 +4,9 @@ import '../../app/admin_theme.dart';
 import '../../shared/admin_models.dart';
 
 /// Admin screen for viewing, adding, updating, and deleting support resources.
+///
+/// Firestore requires an admin claim for changes and exposes only published
+/// resources to active students. Use resource fields for general guidance.
 class SupportResourcesScreen extends StatefulWidget {
   const SupportResourcesScreen({
     super.key,
@@ -238,12 +241,15 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
               ),
               const SizedBox(height: 20),
               if (filteredResources.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 40),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 40),
                   child: Center(
                     child: Text(
-                      'No matching support resources found.',
-                      style: TextStyle(
+                      widget.resources.isEmpty
+                          ? 'No support resources yet. Choose Add Resource to create a draft.'
+                          : 'No matching resources. Try a different title or category, or clear the search.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
                         fontSize: 14,
                         color: AdminTheme.textSecondary,
                       ),
@@ -455,6 +461,9 @@ class _ResourceFormDialog extends StatefulWidget {
 }
 
 class _ResourceFormDialogState extends State<_ResourceFormDialog> {
+  static const _maxTitleLength = 120;
+  static const _maxDescriptionLength = 5000;
+  static const _maxLinkLength = 2048;
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   late final TextEditingController _titleController;
   late final TextEditingController _descriptionController;
@@ -496,6 +505,9 @@ class _ResourceFormDialogState extends State<_ResourceFormDialog> {
     if (text.length < 3) {
       return 'Title must be at least 3 characters.';
     }
+    if (text.length > _maxTitleLength) {
+      return 'Use 120 characters or fewer for the title.';
+    }
     return null;
   }
 
@@ -506,6 +518,24 @@ class _ResourceFormDialogState extends State<_ResourceFormDialog> {
     }
     if (text.length < 10) {
       return 'Description must be at least 10 characters.';
+    }
+    if (text.length > _maxDescriptionLength) {
+      return 'Use 5,000 characters or fewer for the description.';
+    }
+    return null;
+  }
+
+  String? _validateLink(String? value) {
+    final text = (value ?? '').trim();
+    if (text.isEmpty) return null;
+    if (text.length > _maxLinkLength) {
+      return 'Use 2,048 characters or fewer for the link.';
+    }
+    final uri = Uri.tryParse(text);
+    // Match the HTTPS format accepted by the Firestore rules.
+    final linkPattern = RegExp(r'^https://[^/@ ]+([/?#][^ ]*)?$');
+    if (uri == null || uri.host.isEmpty || !linkPattern.hasMatch(text)) {
+      return 'Enter an HTTPS link, such as https://example.com.';
     }
     return null;
   }
@@ -559,11 +589,13 @@ class _ResourceFormDialogState extends State<_ResourceFormDialog> {
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _titleController,
-                  maxLength: 120,
+                  maxLength: _maxTitleLength,
                   textInputAction: TextInputAction.next,
                   validator: _validateTitle,
                   decoration: const InputDecoration(
                     hintText: 'e.g. Managing Exam Stress',
+                    helperText: 'Use at least 3 characters.',
+                    errorMaxLines: 2,
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -594,46 +626,34 @@ class _ResourceFormDialogState extends State<_ResourceFormDialog> {
                   },
                 ),
                 const SizedBox(height: 16),
-                const Text(
-                  'Description',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AdminTheme.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 8),
                 TextFormField(
                   controller: _link,
-                  maxLength: 2048,
-                  decoration:
-                      const InputDecoration(labelText: 'HTTPS link (optional)'),
-                  validator: (value) {
-                    final text = value?.trim() ?? '';
-                    final uri = Uri.tryParse(text);
-                    if (text.isNotEmpty &&
-                        (uri == null ||
-                            uri.scheme != 'https' ||
-                            uri.host.isEmpty ||
-                            uri.userInfo.isNotEmpty)) {
-                      return 'Enter a valid HTTPS link.';
-                    }
-                    return null;
-                  },
+                  maxLength: _maxLinkLength,
+                  decoration: const InputDecoration(
+                    labelText: 'HTTPS link (optional)',
+                    errorMaxLines: 2,
+                  ),
+                  validator: _validateLink,
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(_published ? 'Published' : 'Draft'),
+                  subtitle: Text(_published
+                      ? 'Visible to students.'
+                      : 'Visible to admins only.'),
                   value: _published,
                   onChanged: (value) => setState(() => _published = value),
                 ),
                 TextFormField(
                   controller: _descriptionController,
-                  maxLength: 5000,
+                  maxLength: _maxDescriptionLength,
                   maxLines: 4,
                   validator: _validateDescription,
                   decoration: const InputDecoration(
+                    labelText: 'Description',
                     hintText: 'Write helpful details or guidance for students',
+                    helperText: 'Use at least 10 characters.',
+                    errorMaxLines: 2,
                   ),
                 ),
               ],

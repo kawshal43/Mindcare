@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:mindcare_data/mindcare_data.dart';
 import '../support/student_support_contacts.dart';
 
+/// Shows campus contacts and published support content for active students.
+///
+/// Firestore rules keep admin drafts outside the student resource feed.
 class StudentResourcesScreen extends StatefulWidget {
   const StudentResourcesScreen(
       {super.key, this.wellbeing, this.initialQuery = ''});
@@ -188,6 +191,9 @@ class _StudentResourcesScreenState extends State<StudentResourcesScreen> {
                               return Column(children: [
                                 const Text(
                                     'Could not load published resources.'),
+                                const SizedBox(height: 4),
+                                const Text(
+                                    'Check your connection and retry. Campus contact details are below.'),
                                 TextButton(
                                   onPressed: () => setState(() => _resources =
                                       widget.wellbeing!
@@ -225,7 +231,12 @@ class _StudentResourcesScreenState extends State<StudentResourcesScreen> {
                                           '${item.category}\n${item.description}'),
                                       trailing: item.link.isEmpty
                                           ? null
-                                          : const Icon(Icons.arrow_outward),
+                                          : Tooltip(
+                                              message:
+                                                  'Open ${item.title} link',
+                                              child: const Icon(
+                                                  Icons.arrow_outward),
+                                            ),
                                       onTap: item.link.isEmpty
                                           ? null
                                           : () {
@@ -242,7 +253,7 @@ class _StudentResourcesScreenState extends State<StudentResourcesScreen> {
                                                     .showSnackBar(
                                                   const SnackBar(
                                                       content: Text(
-                                                          'This resource link is unavailable.')),
+                                                          'This resource link is unavailable. You can still read the description above.')),
                                                 );
                                               }
                                             },

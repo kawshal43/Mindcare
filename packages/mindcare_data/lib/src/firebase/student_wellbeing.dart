@@ -1,9 +1,17 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:mindcare_core/mindcare_core.dart';
 
 import 'firebase_connection.dart';
 
+/// A private check-in and optional reflection owned by an active student.
+///
+/// [MoodScore] maps the zero-based `mood` index to the stored 1–5 score.
 typedef MoodEntry = ({DateTime date, int mood, String reflection});
+
+/// A private note that only its active student owner can read or edit.
+///
+/// The journal stores the zero-based [MoodScore] index or `-1` for no mood.
 typedef JournalEntry = ({
   String? id,
   DateTime date,
@@ -12,11 +20,16 @@ typedef JournalEntry = ({
   int mood,
 });
 
+/// Returns the Sri Lanka calendar date as a UTC date-only value for comparison.
+///
+/// For example, 18:30 UTC is the start of the next campus day. The result
+/// uses midnight UTC as a date marker for charts and comparisons.
 DateTime campusDay(DateTime time) {
-  final local = time.toUtc().add(const Duration(hours: 5, minutes: 30));
+  final local = toCampusTime(time);
   return DateTime.utc(local.year, local.month, local.day);
 }
 
+/// Reads and writes student-owned wellbeing records and reads published resources.
 class StudentWellbeing {
   StudentWellbeing({FirebaseFirestore? firestore, FirebaseFunctions? functions})
       : _firestore = firestore ?? FirebaseConnection.firestore,
@@ -28,6 +41,10 @@ class StudentWellbeing {
   DocumentReference<Map<String, dynamic>> _profile(String uid) =>
       _firestore.collection('userProfiles').doc(uid);
 
+  /// Watches the student's check-ins, newest campus date first.
+  ///
+  /// The document ID holds the campus date. Each stored score is converted
+  /// back to a picker index, and an empty reflection remains an empty string.
   Stream<List<MoodEntry>> watchMoods(String uid) {
     return _profile(uid).collection('dailyMoods').snapshots().map((snapshot) {
       final entries = <MoodEntry>[];
@@ -45,7 +62,7 @@ class StudentWellbeing {
         }
         entries.add((
           date: date,
-          mood: score.toInt() - 1,
+          mood: MoodScore.fromScore(score.toInt()).index,
           reflection: reflection is String ? reflection : '',
         ));
       }
@@ -54,13 +71,20 @@ class StudentWellbeing {
     });
   }
 
+  /// Sends a picker index as a daily score and accepts an empty [reflection].
+  ///
+  /// An out-of-range [mood] fails before the request is sent. The callable
+  /// uses the signed-in student and its own clock to replace that day's record.
   Future<void> saveMood(int mood, String reflection) async {
     await _functions.httpsCallable('saveDailyMood').call({
-      'score': mood + 1,
+      'score': MoodScore.values[mood].score,
       'reflection': reflection,
     });
   }
 
+  /// Watches the student's journal entries, newest creation time first.
+  ///
+  /// Waits for the server creation timestamp before showing a new entry.
   Stream<List<JournalEntry>> watchJournals(String uid) {
     return _profile(uid)
         .collection('journals')
@@ -79,6 +103,10 @@ class StudentWellbeing {
             ]);
   }
 
+  /// Watches published resources in title order.
+  ///
+  /// The query must include `published == true` to match the Firestore rule
+  /// for active students. Drafts are filtered before documents are returned.
   Stream<
       List<
           ({
@@ -92,22 +120,24 @@ class StudentWellbeing {
         .where('published', isEqualTo: true)
         .snapshots()
         .map((snapshot) {
-      final resources = [
-        for (final doc in snapshot.docs)
-          (
-            title: doc.data()['title'] as String,
-            description: doc.data()['description'] as String,
-            category: doc.data()['category'] as String,
-            link: doc.data()['link'] as String,
-          ),
-      ];
+      final resources = snapshot.docs.map((doc) {
+        final resource = SupportResourceData.fromMap(doc.data());
+        return (
+          title: resource.title,
+          description: resource.description,
+          category: resource.category,
+          link: resource.link,
+        );
+      }).toList();
       return resources..sort((a, b) => a.title.compareTo(b.title));
     });
   }
 
+  /// Generates an ID before saving so a retry can target the same entry.
   String newJournalId(String uid) =>
       _profile(uid).collection('journals').doc().id;
 
+  /// Saves an entry with its assigned ID and preserves its original creation time.
   Future<void> saveJournal(String uid, JournalEntry entry) async {
     final doc = _profile(uid).collection('journals').doc(entry.id!);
     await _firestore.runTransaction((transaction) async {

@@ -1,6 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:mindcare_core/mindcare_core.dart';
+
 import 'student_mood_history_screen.dart';
 
+/// Private daily check-in for the active student.
+///
+/// [MoodScore] maps Very low through Great to scores 1 through 5. The
+/// callable saves the score and optional reflection for the signed-in
+/// student, and Firestore restricts reads to that student.
 class StudentMoodScreen extends StatefulWidget {
   const StudentMoodScreen(
       {super.key, this.entries, this.journals, this.wellbeing, this.uid});
@@ -15,17 +22,19 @@ class StudentMoodScreen extends StatefulWidget {
 }
 
 class _StudentMoodScreenState extends State<StudentMoodScreen> {
-  static const _moods = [
-    ('Very low', Icons.sentiment_very_dissatisfied, Color(0xFF7954FF)),
-    ('Low', Icons.sentiment_dissatisfied, Color(0xFFFF5598)),
-    ('Okay', Icons.sentiment_neutral, Color(0xFFFFB04F)),
-    ('Good', Icons.sentiment_satisfied_alt, Color(0xFF40CA49)),
-    ('Great', Icons.sentiment_very_satisfied, Color(0xFFFF6A13)),
-  ];
+  static const _moodStyles = {
+    MoodScore.veryLow: (Icons.sentiment_very_dissatisfied, Color(0xFF7954FF)),
+    MoodScore.low: (Icons.sentiment_dissatisfied, Color(0xFFFF5598)),
+    MoodScore.okay: (Icons.sentiment_neutral, Color(0xFFFFB04F)),
+    MoodScore.good: (Icons.sentiment_satisfied_alt, Color(0xFF40CA49)),
+    MoodScore.great: (Icons.sentiment_very_satisfied, Color(0xFFFF6A13)),
+  };
+  static const _maxReflectionLength = 2000;
   final _reflection = TextEditingController();
   final List<MoodEntry> _localEntries = [];
   List<MoodEntry> get _entries => widget.entries ?? _localEntries;
-  int _selectedMood = 3;
+  MoodScore _selectedMood = MoodScore.good;
+  String? _reflectionError;
   bool _saving = false;
 
   @override
@@ -37,8 +46,15 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
   Future<void> _save() async {
     if (_saving) return;
     FocusScope.of(context).unfocus();
-    final mood = _selectedMood;
+    final mood = _selectedMood.index;
     final reflection = _reflection.text.trim();
+    // Match the callable's UTF-16 limit, including for emoji.
+    if (reflection.length > _maxReflectionLength) {
+      setState(() {
+        _reflectionError = 'Keep your reflection to 2,000 characters or fewer.';
+      });
+      return;
+    }
     setState(() => _saving = true);
     try {
       final wellbeing = widget.wellbeing;
@@ -57,7 +73,8 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Could not save your mood. Please try again.'),
+          content: Text(
+              'Could not save your mood. Check your connection and tap Save again.'),
         ));
       }
     } finally {
@@ -113,7 +130,7 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
                       color: Color(0xFF14223B),
                       letterSpacing: -0.5)),
               const SizedBox(height: 10),
-              const Text('Every feeling matters.',
+              const Text('Saving again replaces your check-in for today.',
                   style: TextStyle(fontSize: 12, color: Color(0xFF7C8798))),
               const SizedBox(height: 22),
               _card(Column(
@@ -137,22 +154,22 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
                     return Wrap(
                       spacing: 8,
                       runSpacing: 8,
-                      children: List.generate(_moods.length, (index) {
-                        final mood = _moods[index];
-                        final selected = index == _selectedMood;
+                      children: MoodScore.values.map((mood) {
+                        final (icon, color) = _moodStyles[mood]!;
+                        final selected = mood == _selectedMood;
                         return SizedBox(
                           width: width,
                           child: Semantics(
                             selected: selected,
                             button: true,
-                            label: mood.$1,
+                            label: '${mood.label}, ${mood.score} out of 5',
                             child: Material(
-                              color: mood.$3,
+                              color: color,
                               borderRadius: BorderRadius.circular(16),
                               clipBehavior: Clip.antiAlias,
                               child: InkWell(
                                 onTap: () =>
-                                    setState(() => _selectedMood = index),
+                                    setState(() => _selectedMood = mood),
                                 child: Container(
                                   constraints:
                                       const BoxConstraints(minHeight: 84),
@@ -170,15 +187,16 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
                                   child: Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      Icon(mood.$2,
-                                          size: 24, color: Colors.white),
+                                      Icon(icon, size: 24, color: Colors.white),
                                       const SizedBox(height: 8),
-                                      Text(mood.$1,
-                                          textAlign: TextAlign.center,
-                                          style: const TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w600,
-                                              color: Colors.white)),
+                                      ExcludeSemantics(
+                                        child: Text(mood.label,
+                                            textAlign: TextAlign.center,
+                                            style: const TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                color: Colors.white)),
+                                      ),
                                     ],
                                   ),
                                 ),
@@ -186,11 +204,11 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
                             ),
                           ),
                         );
-                      }),
+                      }).toList(),
                     );
                   }),
                   const SizedBox(height: 18),
-                  Text('Selected · ${_moods[_selectedMood].$1}',
+                  Text('Selected · ${_selectedMood.label}',
                       style: const TextStyle(
                           color: Color(0xFF1469FF),
                           fontSize: 12,
@@ -212,14 +230,22 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
                   TextField(
                     controller: _reflection,
                     enabled: !_saving,
-                    maxLength: 2000,
+                    maxLength: _maxReflectionLength,
                     minLines: 3,
                     maxLines: 6,
+                    onChanged: (_) {
+                      if (_reflectionError != null) {
+                        setState(() => _reflectionError = null);
+                      }
+                    },
                     textCapitalization: TextCapitalization.sentences,
                     style:
                         const TextStyle(fontSize: 13, color: Color(0xFF14223B)),
                     decoration: InputDecoration(
-                      hintText: "What's on your mind? (Optional)",
+                      labelText: 'Reflection (optional)',
+                      hintText: "What's on your mind?",
+                      errorText: _reflectionError,
+                      errorMaxLines: 2,
                       hintStyle: const TextStyle(
                           fontSize: 13, color: Color(0xFF7C8798)),
                       contentPadding: const EdgeInsets.all(16),

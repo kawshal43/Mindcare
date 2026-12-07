@@ -6,13 +6,7 @@ import 'package:mindcare_admin/app/admin_app.dart';
 import 'package:mindcare_admin/features/auth/admin_auth.dart';
 import 'package:mindcare_admin/shared/admin_models.dart';
 
-class _SignedInAdmin extends Fake implements AdminAuth {
-  @override
-  final Stream<String?> adminEmailChanges = Stream.value('admin@example.test');
-
-  @override
-  Future<void> signOut() async {}
-}
+import 'helpers/fake_admin_auth.dart';
 
 void main() {
   testWidgets('a failed resource save gives feedback and allows retry',
@@ -30,8 +24,12 @@ void main() {
     );
     final attempts = <SupportResource>[];
     final firstSave = Completer<void>();
+    final firebaseAuth = TestFirebaseAuth(
+      TestUser(testAdminEmail, isAdmin: true, displayName: 'Demo Admin'),
+    );
+    addTearDown(firebaseAuth.close);
     await tester.pumpWidget(MindCareAdminApp(
-      auth: _SignedInAdmin(),
+      auth: AdminAuth(firebaseAuth),
       loadUsers: () async => [],
       watchActivity: () => Stream.value([]),
       setAccountStatus: (_, __) async {},
@@ -62,11 +60,22 @@ void main() {
             .widget<TextButton>(find.widgetWithText(TextButton, 'Edit'))
             .onPressed,
         isNull);
+    expect(
+        tester
+            .widget<TextButton>(find.widgetWithText(TextButton, 'Delete'))
+            .onPressed,
+        isNull);
 
     firstSave.completeError(StateError('Synthetic write failure'));
     await tester.pumpAndSettle();
     expect(find.text('Could not confirm the resource change.'), findsOneWidget);
     expect(find.textContaining('Study support'), findsOneWidget);
+    expect(find.text('Support resource updated.'), findsNothing);
+    expect(
+        tester
+            .widget<TextButton>(find.widgetWithText(TextButton, 'Edit'))
+            .onPressed,
+        isNotNull);
 
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();

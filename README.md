@@ -73,7 +73,7 @@ npm.cmd --prefix backend/firebase test
 
 Stop the running demo before the second command: it starts its own temporary Auth/Firestore emulators on the same ports. With an Auth/Firestore-only session already running, use `npm.cmd --prefix backend/firebase run test:rules` instead. Avoid running helper/rules fixtures while a browser demo or automatic Functions triggers are using the same data.
 
-The [backend guide](backend/firebase/README.md) explains isolated helper tests, actual HTTP/trigger tests, schema and access permissions. See the [remaining-fixes verification](docs/reports/remaining-fixes-verification.md) for current results. The [Member 3 record](docs/reports/member3-verification.md) and [combined local record](docs/reports/combined-local-verification.md) preserve earlier checks.
+The [backend guide](backend/firebase/README.md) explains isolated helper tests, actual HTTP/trigger tests, schema and access permissions. See the [safe merge verification](docs/reports/safe-merge-verification.md) for the combined branch checks and [remaining-fixes verification](docs/reports/remaining-fixes-verification.md) for the preceding implementation and browser results. The [Member 3 record](docs/reports/member3-verification.md) and [combined local record](docs/reports/combined-local-verification.md) preserve earlier checks.
 
 ### Combined demonstration
 

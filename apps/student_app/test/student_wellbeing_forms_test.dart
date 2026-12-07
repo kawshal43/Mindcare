@@ -163,6 +163,9 @@ class _Wellbeing extends Fake implements StudentWellbeing {
   String? savedReflection;
 
   @override
+  Stream<List<MoodEntry>> watchMoods(String uid) => Stream.value([]);
+
+  @override
   Stream<List<JournalEntry>> watchJournals(String uid) async* {
     yield journals;
     yield* journalUpdates.stream;

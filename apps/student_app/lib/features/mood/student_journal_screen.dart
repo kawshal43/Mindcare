@@ -32,19 +32,46 @@ class _StudentJournalScreenState extends State<StudentJournalScreen> {
   String _search = '';
   bool _newestFirst = true;
   Stream<List<JournalEntry>>? _journals;
+  Stream<List<MoodEntry>>? _moods;
+  int _ownerVersion = 0;
 
   @override
   void initState() {
     super.initState();
-    final uid = widget.uid;
-    if (uid != null) _journals = widget.wellbeing?.watchJournals(uid);
+    _connect();
   }
 
-  Future<void> _edit([JournalEntry? existing]) async {
-    final today = widget.entries.where(
+  void _connect() {
+    _ownerVersion++;
+    final uid = widget.uid;
+    _journals = uid == null ? null : widget.wellbeing?.watchJournals(uid);
+    _moods = uid == null ? null : widget.wellbeing?.watchMoods(uid);
+  }
+
+  @override
+  void didUpdateWidget(covariant StudentJournalScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.uid != widget.uid ||
+        oldWidget.wellbeing != widget.wellbeing) {
+      _search = '';
+      _newestFirst = true;
+      _connect();
+      final journalRoute = ModalRoute.of(context);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && journalRoute != null) {
+          Navigator.of(context).popUntil((route) => route == journalRoute);
+        }
+      });
+    }
+  }
+
+  Future<void> _edit(List<MoodEntry>? moods, [JournalEntry? existing]) async {
+    if (existing == null && moods == null) return;
+    final today = (moods ?? const <MoodEntry>[]).where(
         (entry) => DateUtils.isSameDay(entry.date, campusDay(DateTime.now())));
     final uid = widget.uid;
     final wellbeing = widget.wellbeing;
+    final version = _ownerVersion;
     final result =
         await Navigator.of(context).push<JournalEntry>(MaterialPageRoute(
       builder: (context) => _JournalEditor(
@@ -53,10 +80,18 @@ class _StudentJournalScreenState extends State<StudentJournalScreen> {
         id: existing?.id ?? (uid == null ? null : wellbeing?.newJournalId(uid)),
         save: uid == null || wellbeing == null
             ? null
-            : (entry) => wellbeing.saveJournal(uid, entry),
+            : (entry) async {
+                if (!mounted ||
+                    widget.uid != uid ||
+                    widget.wellbeing != wellbeing ||
+                    version != _ownerVersion) {
+                  throw StateError('This student account has changed.');
+                }
+                await wellbeing.saveJournal(uid, entry);
+              },
       ),
     ));
-    if (!mounted || result == null) return;
+    if (!mounted || result == null || version != _ownerVersion) return;
     if (_journals == null) {
       setState(() {
         if (existing != null) {
@@ -74,6 +109,7 @@ class _StudentJournalScreenState extends State<StudentJournalScreen> {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<JournalEntry>>(
+      key: ValueKey('journals/${widget.uid}/$_ownerVersion'),
       stream: _journals,
       builder: (context, snapshot) {
         if (snapshot.hasError ||
@@ -93,12 +129,42 @@ class _StudentJournalScreenState extends State<StudentJournalScreen> {
             ),
           );
         }
-        return _buildJournal(context, snapshot.data ?? widget.journals);
+        final journals = snapshot.data ?? widget.journals;
+        if (widget.wellbeing == null) {
+          return _buildJournal(context, journals, moods: widget.entries);
+        }
+        if (widget.uid == null) {
+          return _buildJournal(context, journals,
+              moods: null, moodStatus: 'Sign in to add a journal entry.');
+        }
+        return StreamBuilder<List<MoodEntry>>(
+          key: ValueKey('moods/${widget.uid}/$_ownerVersion'),
+          stream: _moods,
+          builder: (context, moods) {
+            if (moods.hasError) {
+              return _buildJournal(context, journals,
+                  moods: null,
+                  moodStatus:
+                      'Could not load today’s mood. Retry before adding a journal entry.',
+                  retryMoods: () => setState(() =>
+                      _moods = widget.wellbeing!.watchMoods(widget.uid!)));
+            }
+            if (moods.connectionState == ConnectionState.waiting ||
+                !moods.hasData) {
+              return _buildJournal(context, journals,
+                  moods: null, moodStatus: 'Loading today’s mood...');
+            }
+            return _buildJournal(context, journals, moods: moods.data!);
+          },
+        );
       },
     );
   }
 
-  Widget _buildJournal(BuildContext context, List<JournalEntry> journals) {
+  Widget _buildJournal(BuildContext context, List<JournalEntry> journals,
+      {required List<MoodEntry>? moods,
+      String? moodStatus,
+      VoidCallback? retryMoods}) {
     final notes = journals
         .where((note) =>
             '${note.title} ${note.body}'.toLowerCase().contains(_search))
@@ -119,7 +185,7 @@ class _StudentJournalScreenState extends State<StudentJournalScreen> {
               icon: const Icon(Icons.arrow_back))),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       floatingActionButton: FloatingActionButton(
-          onPressed: _edit,
+          onPressed: moods == null ? null : () => _edit(moods),
           tooltip: 'Create journal entry',
           backgroundColor: const Color(0xFF1469FF),
           foregroundColor: Colors.white,
@@ -159,6 +225,14 @@ class _StudentJournalScreenState extends State<StudentJournalScreen> {
                       style: TextStyle(
                           fontSize: 13, height: 1.6, color: Color(0xFF7C8798))),
                   const SizedBox(height: 28),
+                  if (moodStatus != null) ...[
+                    Text(moodStatus),
+                    if (retryMoods != null)
+                      TextButton(
+                          onPressed: retryMoods,
+                          child: const Text('Retry today’s mood')),
+                    const SizedBox(height: 16),
+                  ],
                   Row(children: [
                     IconButton.filledTonal(
                         tooltip: _newestFirst
@@ -173,6 +247,8 @@ class _StudentJournalScreenState extends State<StudentJournalScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                         child: TextField(
+                            key: ValueKey(
+                                'journal-search/${widget.uid}/$_ownerVersion'),
                             onChanged: (value) => setState(
                                 () => _search = value.toLowerCase().trim()),
                             style: const TextStyle(
@@ -221,7 +297,8 @@ class _StudentJournalScreenState extends State<StudentJournalScreen> {
                           if (journals.isEmpty) ...[
                             const SizedBox(height: 18),
                             TextButton.icon(
-                                onPressed: _edit,
+                                onPressed:
+                                    moods == null ? null : () => _edit(moods),
                                 icon: const Icon(Icons.add),
                                 label: const Text('Write your first entry')),
                           ],
@@ -248,7 +325,7 @@ class _StudentJournalScreenState extends State<StudentJournalScreen> {
                                     borderRadius: BorderRadius.circular(18),
                                     clipBehavior: Clip.antiAlias,
                                     child: InkWell(
-                                      onTap: () => _edit(note),
+                                      onTap: () => _edit(moods, note),
                                       child: Container(
                                           constraints: const BoxConstraints(
                                               minHeight: 190),

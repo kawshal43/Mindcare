@@ -214,4 +214,7 @@ class _Wellbeing extends Fake implements StudentWellbeing {
 
   @override
   Stream<List<JournalEntry>> watchJournals(String uid) => Stream.value([]);
+
+  @override
+  Stream<List<MoodEntry>> watchMoods(String uid) => Stream.value([]);
 }

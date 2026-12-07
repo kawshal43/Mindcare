@@ -1,9 +1,17 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:mindcare_core/mindcare_core.dart';
 
 import 'firebase_connection.dart';
 
+/// A private check-in and optional reflection owned by an active student.
+///
+/// [MoodScore] maps the zero-based `mood` index to the stored 1–5 score.
 typedef MoodEntry = ({DateTime date, int mood, String reflection});
+
+/// A private note that only its active student owner can read or edit.
+///
+/// The journal stores the zero-based [MoodScore] index or `-1` for no mood.
 typedef JournalEntry = ({
   String? id,
   DateTime date,
@@ -12,8 +20,9 @@ typedef JournalEntry = ({
   int mood,
 });
 
+/// Returns the Sri Lanka calendar date as a UTC date-only value for comparison.
 DateTime campusDay(DateTime time) {
-  final local = time.toUtc().add(const Duration(hours: 5, minutes: 30));
+  final local = toCampusTime(time);
   return DateTime.utc(local.year, local.month, local.day);
 }
 
@@ -37,15 +46,16 @@ class StudentWellbeing {
               for (final doc in snapshot.docs)
                 (
                   date: DateTime.parse('${doc.id}T00:00:00Z'),
-                  mood: (doc.data()['score'] as int) - 1,
+                  mood: MoodScore.fromScore(doc.data()['score'] as int).index,
                   reflection: doc.data()['reflection'] as String,
                 ),
             ]);
   }
 
+  /// The callable checks ownership and assigns the day using its own clock.
   Future<void> saveMood(int mood, String reflection) async {
     await _functions.httpsCallable('saveDailyMood').call({
-      'score': mood + 1,
+      'score': MoodScore.values[mood].score,
       'reflection': reflection,
     });
   }
@@ -68,6 +78,7 @@ class StudentWellbeing {
             ]);
   }
 
+  /// Loads published content for active students as allowed by Firestore.
   Stream<
       List<
           ({
@@ -81,15 +92,15 @@ class StudentWellbeing {
         .where('published', isEqualTo: true)
         .snapshots()
         .map((snapshot) {
-      final resources = [
-        for (final doc in snapshot.docs)
-          (
-            title: doc.data()['title'] as String,
-            description: doc.data()['description'] as String,
-            category: doc.data()['category'] as String,
-            link: doc.data()['link'] as String,
-          ),
-      ];
+      final resources = snapshot.docs.map((doc) {
+        final resource = SupportResourceData.fromMap(doc.data());
+        return (
+          title: resource.title,
+          description: resource.description,
+          category: resource.category,
+          link: resource.link,
+        );
+      }).toList();
       return resources..sort((a, b) => a.title.compareTo(b.title));
     });
   }

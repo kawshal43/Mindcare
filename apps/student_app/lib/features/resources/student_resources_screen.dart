@@ -3,6 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:mindcare_data/mindcare_data.dart';
 
+/// Shows campus contacts and published support content for active students.
+///
+/// Firestore rules keep admin drafts outside the student resource feed.
 class StudentResourcesScreen extends StatefulWidget {
   const StudentResourcesScreen({super.key, this.wellbeing});
 

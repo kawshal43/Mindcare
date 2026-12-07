@@ -8,6 +8,10 @@ const _paper = [
   Color(0xFFF5E3E4)
 ];
 
+/// Lets the active student read and edit their own private journal.
+///
+/// Firestore checks ownership on every read and write. Linked check-in moods
+/// use picker indexes 0–4 for scores 1–5, with -1 for no linked check-in.
 class StudentJournalScreen extends StatefulWidget {
   const StudentJournalScreen(
       {super.key,
@@ -190,8 +194,8 @@ class _StudentJournalScreenState extends State<StudentJournalScreen> {
                               color: Color(0xFF1469FF), size: 44),
                           const SizedBox(height: 12),
                           Text(
-                              _search.isEmpty
-                                  ? 'Your story starts here'
+                              journals.isEmpty
+                                  ? 'No journal entries yet'
                                   : 'No matching notes',
                               style: const TextStyle(
                                   fontSize: 19,
@@ -199,15 +203,15 @@ class _StudentJournalScreenState extends State<StudentJournalScreen> {
                                   color: Color(0xFF14223B))),
                           const SizedBox(height: 10),
                           Text(
-                              _search.isEmpty
-                                  ? 'Tap + to write a thought, a small win, or something you want to remember.'
-                                  : 'Try a different word.',
+                              journals.isEmpty
+                                  ? 'Start with a title or a short note about something you want to remember.'
+                                  : 'Try another word from the title or note, or clear the search.',
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                   color: Color(0xFF7C8798),
                                   fontSize: 13,
                                   height: 1.7)),
-                          if (_search.isEmpty) ...[
+                          if (journals.isEmpty) ...[
                             const SizedBox(height: 18),
                             TextButton.icon(
                                 onPressed: _edit,
@@ -289,7 +293,10 @@ class _StudentJournalScreenState extends State<StudentJournalScreen> {
                           }));
                     }),
                   const SizedBox(height: 22),
-                  const Text('Just for you · Saved for this app session',
+                  Text(
+                      _journals == null
+                          ? 'Entries clear when the app restarts.'
+                          : 'Only your student account can access saved entries.',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                           fontSize: 11, color: Color(0xFF7C8798))),
@@ -313,6 +320,9 @@ class _JournalEditor extends StatefulWidget {
 }
 
 class _JournalEditorState extends State<_JournalEditor> {
+  static const _maxTitleLength = 120;
+  static const _maxBodyLength = 10000;
+  final _formKey = GlobalKey<FormState>();
   late final _title = TextEditingController(text: widget.entry?.title);
   late final _body = TextEditingController(text: widget.entry?.body);
   bool _saving = false;
@@ -325,12 +335,12 @@ class _JournalEditorState extends State<_JournalEditor> {
   }
 
   Future<void> _save() async {
-    if (_saving) return;
+    if (_saving || !_formKey.currentState!.validate()) return;
+    final title = _title.text.trim();
     final entry = (
       id: widget.id,
       date: widget.entry?.date ?? DateTime.now(),
-      title:
-          _title.text.trim().isEmpty ? 'Untitled thought' : _title.text.trim(),
+      title: title.isEmpty ? 'Untitled thought' : title,
       body: _body.text.trim(),
       mood: widget.entry?.mood ?? widget.mood,
     );
@@ -375,37 +385,58 @@ class _JournalEditorState extends State<_JournalEditor> {
                   decoration: BoxDecoration(
                       color: _paper[1],
                       borderRadius: BorderRadius.circular(24)),
-                  child: Column(children: [
-                    TextField(
-                        controller: _title,
-                        maxLength: 120,
-                        enabled: !_saving,
-                        textCapitalization: TextCapitalization.sentences,
-                        style: const TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF14223B)),
-                        maxLines: null,
-                        decoration: const InputDecoration(
-                            hintText: 'Give it a title...',
-                            border: InputBorder.none)),
-                    const Divider(color: Color(0xFFC4DAD8)),
-                    TextField(
-                        controller: _body,
-                        maxLength: 10000,
-                        enabled: !_saving,
-                        minLines: 10,
-                        maxLines: null,
-                        textCapitalization: TextCapitalization.sentences,
-                        style: const TextStyle(
-                            fontSize: 15,
-                            height: 1.8,
-                            color: Color(0xFF14223B)),
-                        decoration: const InputDecoration(
-                            hintText:
-                                'What’s on your mind?\n\nA thought, a feeling, a little moment…',
-                            border: InputBorder.none)),
-                  ])),
+                  child: Form(
+                      key: _formKey,
+                      child: Column(children: [
+                        TextFormField(
+                            controller: _title,
+                            maxLength: _maxTitleLength,
+                            validator: (value) {
+                              if ((value ?? '').trim().length >
+                                  _maxTitleLength) {
+                                return 'Keep your title to 120 characters or fewer.';
+                              }
+                              return null;
+                            },
+                            enabled: !_saving,
+                            textCapitalization: TextCapitalization.sentences,
+                            style: const TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF14223B)),
+                            maxLines: null,
+                            decoration: const InputDecoration(
+                                hintText: 'Give it a title...',
+                                errorMaxLines: 2,
+                                border: InputBorder.none)),
+                        const Divider(color: Color(0xFFC4DAD8)),
+                        TextFormField(
+                            controller: _body,
+                            maxLength: _maxBodyLength,
+                            validator: (value) {
+                              final body = (value ?? '').trim();
+                              if (body.length > _maxBodyLength) {
+                                return 'Keep your note to 10,000 characters or fewer.';
+                              }
+                              if (body.isEmpty && _title.text.trim().isEmpty) {
+                                return 'Enter a title or a note before saving.';
+                              }
+                              return null;
+                            },
+                            enabled: !_saving,
+                            minLines: 10,
+                            maxLines: null,
+                            textCapitalization: TextCapitalization.sentences,
+                            style: const TextStyle(
+                                fontSize: 15,
+                                height: 1.8,
+                                color: Color(0xFF14223B)),
+                            decoration: const InputDecoration(
+                                hintText:
+                                    'What’s on your mind?\n\nA thought, a feeling, a little moment…',
+                                errorMaxLines: 2,
+                                border: InputBorder.none)),
+                      ]))),
               const SizedBox(height: 24),
               FilledButton.icon(
                   onPressed: _saving ? null : _save,

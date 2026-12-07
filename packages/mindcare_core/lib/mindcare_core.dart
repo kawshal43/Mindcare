@@ -6,5 +6,7 @@ library;
 
 export 'src/entities/user_profile.dart';
 export 'src/entities/messaging.dart';
+export 'src/entities/mood_score.dart';
 export 'src/entities/sessions.dart';
+export 'src/entities/support_resource_data.dart';
 export 'src/utils/campus_time.dart';

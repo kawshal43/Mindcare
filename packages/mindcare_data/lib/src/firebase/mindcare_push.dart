@@ -27,6 +27,9 @@ class MindCarePush {
   final FirebaseMessaging? _messaging;
   final FirebaseFunctions _functions;
   final FirebaseAuth _auth;
+  // Serialize SDK actions across accounts while their bounded waits are active.
+  // A timeout cannot cancel native SDK work that is still running.
+  static Future<void> _lastDeviceAction = Future<void>.value();
 
   Future<PushSetupStatus> enable() async {
     if (_useEmulators) {
@@ -50,8 +53,8 @@ class MindCarePush {
           const String.fromEnvironment('FIREBASE_WEB_PUSH_KEY').isEmpty) {
         return PushSetupStatus.inAppOnly;
       }
-      final installationId = await _registerWithSdk();
-      if (_auth.currentUser?.uid != uid) {
+      final installationId = await _registerWithSdk(uid);
+      if (installationId == null || _auth.currentUser?.uid != uid) {
         return PushSetupStatus.inAppOnly;
       }
       await _registerDevice(installationId);
@@ -76,8 +79,8 @@ class MindCarePush {
         const String.fromEnvironment('FIREBASE_WEB_PUSH_KEY').isEmpty) {
       return;
     }
-    final installationId = await _registerWithSdk();
-    if (_auth.currentUser?.uid == uid) {
+    final installationId = await _registerWithSdk(uid);
+    if (installationId != null && _auth.currentUser?.uid == uid) {
       await _registerDevice(installationId);
     }
   }
@@ -114,9 +117,11 @@ class MindCarePush {
   }
 
   Future<void> disable() async {
-    if (_useEmulators) return;
-    final installationId =
-        await _deviceEvent(_messaging!.onUnregistered, _messaging.unregister);
+    final uid = _auth.currentUser?.uid;
+    if (_useEmulators || uid == null) return;
+    final installationId = await _queuedDeviceEvent(
+        _messaging!.onUnregistered, _messaging.unregister, uid);
+    if (installationId == null || _auth.currentUser?.uid != uid) return;
     await _functions
         .httpsCallable('unregisterDevice')
         .call({'installationId': installationId});
@@ -134,13 +139,30 @@ class MindCarePush {
         settings.authorizationStatus == AuthorizationStatus.provisional;
   }
 
-  Future<String> _registerWithSdk() {
+  Future<String?> _registerWithSdk(String uid) {
     const webKey = String.fromEnvironment('FIREBASE_WEB_PUSH_KEY');
-    return _deviceEvent(
+    return _queuedDeviceEvent(
         _messaging!.onRegistered,
         () => _messaging.register(
             vapidKey: kIsWeb ? webKey : null,
-            serviceWorkerScriptPath: kIsWeb ? _webWorkerPath() : null));
+            serviceWorkerScriptPath: kIsWeb ? _webWorkerPath() : null),
+        uid);
+  }
+
+  Future<String?> _queuedDeviceEvent(
+      Stream<String> events, Future<void> Function() action, String uid) async {
+    final previousAction = _lastDeviceAction;
+    final completion = Completer<void>();
+    _lastDeviceAction = completion.future;
+    try {
+      await previousAction;
+      if (_auth.currentUser?.uid != uid) return null;
+      final installationId = await _deviceEvent(events, action);
+      if (_auth.currentUser?.uid != uid) return null;
+      return installationId;
+    } finally {
+      completion.complete();
+    }
   }
 
   Future<String> _deviceEvent(

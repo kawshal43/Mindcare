@@ -115,6 +115,68 @@ void main() {
     expect(functions.calls.single,
         {'installationId': 'synthetic-installation-id'});
   });
+
+  test('signed-out cleanup does not unregister the current SDK installation',
+      () async {
+    auth.user = null;
+    await push.disable();
+    expect(messaging.unregistrationCalls, 0);
+    expect(functions.calls, isEmpty);
+  });
+
+  test(
+      'late unregistration for account A cannot remove account B device binding',
+      () async {
+    messaging.unregistrationWait = Completer<void>();
+    final disable = push.disable();
+    await Future<void>.delayed(Duration.zero);
+    expect(messaging.unregistrationCalls, 1);
+
+    auth.user = _User('student-2');
+    messaging.unregistrationWait!.complete();
+    await disable;
+
+    expect(functions.calls, isEmpty);
+  });
+
+  test(
+      'a new account registration waits for the previous SDK unregistration across instances',
+      () async {
+    messaging.unregistrationWait = Completer<void>();
+    final disable = push.disable();
+    await Future<void>.delayed(Duration.zero);
+    auth.user = _User('student-2');
+    final nextAccount = MindCarePush(
+        auth: auth,
+        messaging: messaging,
+        functions: functions,
+        useEmulators: false);
+    final enable = nextAccount.enable();
+    await Future<void>.delayed(Duration.zero);
+    expect(messaging.registrationCalls, 0);
+
+    messaging.unregistrationWait!.complete();
+    await disable;
+    expect(await enable, PushSetupStatus.enabled);
+    expect(messaging.registrationCalls, 1);
+    expect(functions.names, ['registerDevice']);
+  });
+
+  test('a queued registration is skipped if its initiating account changes',
+      () async {
+    messaging.unregistrationWait = Completer<void>();
+    final disable = push.disable();
+    await Future<void>.delayed(Duration.zero);
+    final enable = push.enable();
+    await Future<void>.delayed(Duration.zero);
+    auth.user = _User('student-2');
+    messaging.unregistrationWait!.complete();
+
+    await disable;
+    expect(await enable, PushSetupStatus.inAppOnly);
+    expect(messaging.registrationCalls, 0);
+    expect(functions.calls, isEmpty);
+  });
 }
 
 class _Auth extends Fake implements FirebaseAuth {
@@ -124,8 +186,10 @@ class _Auth extends Fake implements FirebaseAuth {
 }
 
 class _User extends Fake implements User {
+  _User([this.uid = 'student-1']);
+
   @override
-  String get uid => 'student-1';
+  final String uid;
 }
 
 class _Settings extends Fake implements NotificationSettings {
@@ -138,6 +202,8 @@ class _Messaging extends Fake implements FirebaseMessaging {
   AuthorizationStatus status = AuthorizationStatus.authorized;
   int permissionCalls = 0;
   int registrationCalls = 0;
+  int unregistrationCalls = 0;
+  Completer<void>? unregistrationWait;
   VoidCallback? onRegister;
   final registrations = StreamController<String>.broadcast();
   final unregistrations = StreamController<String>.broadcast();
@@ -174,8 +240,11 @@ class _Messaging extends Fake implements FirebaseMessaging {
   @override
   Stream<String> get onUnregistered => unregistrations.stream;
   @override
-  Future<void> unregister() async =>
-      unregistrations.add('synthetic-installation-id');
+  Future<void> unregister() async {
+    unregistrationCalls++;
+    await unregistrationWait?.future;
+    unregistrations.add('synthetic-installation-id');
+  }
 
   @override
   Future<RemoteMessage?> getInitialMessage() async => initialMessage;
@@ -183,18 +252,21 @@ class _Messaging extends Fake implements FirebaseMessaging {
 
 class _Functions extends Fake implements FirebaseFunctions {
   final calls = <dynamic>[];
+  final names = <String>[];
   Object? failure;
   @override
   HttpsCallable httpsCallable(String name, {HttpsCallableOptions? options}) =>
-      _Callable(this);
+      _Callable(this, name);
 }
 
 class _Callable extends Fake implements HttpsCallable {
-  _Callable(this.functions);
+  _Callable(this.functions, this.name);
   final _Functions functions;
+  final String name;
   @override
   Future<HttpsCallableResult<T>> call<T>([dynamic parameters]) async {
     if (functions.failure != null) throw functions.failure!;
+    functions.names.add(name);
     functions.calls.add(parameters);
     return _Result<T>();
   }

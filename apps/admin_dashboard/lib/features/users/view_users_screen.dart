@@ -10,12 +10,14 @@ class ViewUsersScreen extends StatefulWidget {
     super.key,
     required this.users,
     required this.onRefresh,
+    required this.onStatusChange,
     this.userListMessage,
     this.initialSearchQuery = '',
   });
 
   final List<AdminUser> users;
   final VoidCallback onRefresh;
+  final ValueChanged<AdminUser>? onStatusChange;
   final String? userListMessage;
   final String initialSearchQuery;
 
@@ -226,6 +228,7 @@ class _ViewUsersScreenState extends State<ViewUsersScreen> {
                                 ),
                               ),
                             ),
+                            DataColumn(label: Text('Action')),
                           ],
                           rows: [
                             for (final user in filteredUsers)
@@ -267,6 +270,15 @@ class _ViewUsersScreenState extends State<ViewUsersScreen> {
                                     ),
                                   ),
                                   DataCell(StatusBadge(status: user.status)),
+                                  DataCell(
+                                    TextButton(
+                                      onPressed: widget.onStatusChange == null
+                                          ? null
+                                          : () => widget.onStatusChange!(user),
+                                      child: Text(
+                                          user.isActive ? 'Disable' : 'Enable'),
+                                    ),
+                                  ),
                                 ],
                               ),
                           ],

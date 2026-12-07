@@ -128,5 +128,44 @@ service cloud.firestore {
     match /scheduleLocks/{lockId} {
       allow read, write: if false;
     }
+
+    match /sessionNotes/{sessionId} {
+      function assignedCounsellor() {
+        let session = get(/databases/$(database)/documents/sessionRequests/$(sessionId)).data;
+        let conversation = get(/databases/$(database)/documents/conversations/$(session.conversationId)).data;
+        return isActiveUser()
+          && request.auth.token.get('admin', false) != true
+          && get(/databases/$(database)/documents/userProfiles/$(request.auth.uid)).data.role == 'counsellor'
+          && session.counsellorId == request.auth.uid
+          && conversation.counsellorId == session.counsellorId
+          && conversation.studentId == session.studentId;
+      }
+
+      function validNote(note) {
+        return note.keys().hasAll(['sessionId', 'counsellorId', 'summary', 'updatedAt'])
+          && note.keys().hasOnly(['sessionId', 'counsellorId', 'summary', 'updatedAt'])
+          && note.sessionId == sessionId
+          && note.counsellorId == request.auth.uid
+          && note.summary is string
+          && note.summary.size() > 0
+          && note.summary.size() <= 10000
+          && note.summary.matches('[\\s\\S]*\\S[\\s\\S]*')
+          && note.updatedAt is timestamp;
+      }
+
+      function canSaveNote() {
+        return assignedCounsellor()
+          && get(/databases/$(database)/documents/sessionRequests/$(sessionId)).data.status == 'scheduled'
+          && validNote(request.resource.data)
+          && request.resource.data.updatedAt == request.time;
+      }
+
+      allow get: if assignedCounsellor()
+        && get(/databases/$(database)/documents/sessionRequests/$(sessionId)).data.status in ['scheduled', 'cancelled']
+        && (!exists(/databases/$(database)/documents/sessionNotes/$(sessionId)) || validNote(resource.data));
+      allow create: if canSaveNote();
+      allow update: if canSaveNote() && validNote(resource.data);
+      allow list, delete: if false;
+    }
   }
 }

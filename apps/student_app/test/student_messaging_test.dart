@@ -143,6 +143,73 @@ void main() {
     expect(find.textContaining(' · Sent'), findsOneWidget);
   });
 
+  testWidgets(
+      'rejected pending writes disappear while the draft and confirmed history remain',
+      (tester) async {
+    final messaging = TestMessaging()..sendWait = Completer<void>();
+    final older = ChatMessage(
+        id: 'older-confirmed',
+        senderId: testCounsellor.uid,
+        text: 'Confirmed older history',
+        sentAt: DateTime.utc(2026, 12, 1, 9));
+    final latest = ChatMessage(
+        id: 'latest-confirmed',
+        senderId: testCounsellor.uid,
+        text: 'Confirmed recent reply',
+        sentAt: DateTime.utc(2026, 12, 1, 10));
+    messaging.messages['thread-a'] = [older, latest];
+    addTearDown(messaging.close);
+    await tester.pumpWidget(chat(messaging));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Failed original draft');
+    await tap(tester, find.byTooltip('Send message'));
+    messaging.emitMessages('thread-a', [
+      older,
+      latest,
+      ChatMessage(
+          id: 'draft-1',
+          senderId: testStudent.uid,
+          text: 'Failed original draft',
+          isPending: true)
+    ]);
+    await tester.pumpAndSettle();
+    final history = find.byKey(const ValueKey('student-message-history'));
+    expect(find.descendant(of: history, matching: find.text('Sending...')),
+        findsOneWidget);
+
+    messaging.sendWait!
+        .completeError(StateError('Message not confirmed. Please retry.'));
+    messaging.emitMessages('thread-a', [latest]);
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: history, matching: find.text('Sending...')),
+        findsNothing);
+    expect(
+        find.descendant(
+            of: history, matching: find.text('Failed original draft')),
+        findsNothing);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'Failed original draft');
+    expect(
+        find.descendant(
+            of: history, matching: find.text('Confirmed older history')),
+        findsOneWidget);
+
+    messaging.sendWait = null;
+    await tester.enterText(find.byType(TextField), 'Edited successful draft');
+    await tap(tester, find.byTooltip('Send message'));
+    expect(messaging.sentIds, ['draft-1', 'draft-2']);
+    expect(
+        find.descendant(
+            of: history, matching: find.text('Edited successful draft')),
+        findsOneWidget);
+    expect(find.descendant(of: history, matching: find.text('Sending...')),
+        findsNothing);
+    expect(
+        find.descendant(
+            of: history, matching: find.text('Confirmed older history')),
+        findsOneWidget);
+  });
+
   testWidgets('editing a failed draft creates a new message ID',
       (tester) async {
     final messaging = TestMessaging()..failNextSend = true;

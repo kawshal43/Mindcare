@@ -34,7 +34,7 @@ exports.requestSession = onCall({ region: 'us-central1' }, requestSession);
 exports.respondToSession = onCall({ region: 'us-central1' }, respondToSession);
 
 exports.onNotificationCreated = onDocumentCreated(
-  { document: 'userNotifications/{uid}/items/{notificationId}', region: 'us-central1' },
+  { document: 'userNotifications/{uid}/items/{notificationId}', region: 'us-central1', retry: true },
   async (event) => {
     await deliverNotification(event.params.uid, event.params.notificationId);
   },
@@ -44,6 +44,7 @@ exports.onMessageCreated = onDocumentCreated(
   {
     document: 'conversations/{conversationId}/messages/{messageId}',
     region: 'us-central1',
+    retry: true,
   },
   async (event) => {
     await processMessage(event.params.conversationId, event.params.messageId);
@@ -51,7 +52,7 @@ exports.onMessageCreated = onDocumentCreated(
 );
 
 exports.syncCounsellorDirectory = onDocumentWritten(
-  { document: 'userProfiles/{uid}', region: 'us-central1' },
+  { document: 'userProfiles/{uid}', region: 'us-central1', retry: true },
   async (event) => {
     await syncCounsellorDirectory(event.params.uid);
   },

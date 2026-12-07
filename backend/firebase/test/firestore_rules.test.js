@@ -41,6 +41,32 @@ function userDatabase(uid, claims = {}) {
   return testEnvironment.authenticatedContext(uid, claims).firestore();
 }
 
+async function seedSessionForNotes(sessionId, status, withNote = true) {
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    const firestore = context.firestore();
+    await setDoc(doc(firestore, `sessionRequests/${sessionId}`), {
+      conversationId: 'conversation-demo',
+      studentId: 'student-demo',
+      counsellorId: 'counsellor-demo',
+      studentAlias: 'Student DEMO01',
+      status,
+      requestedStart: Timestamp.fromMillis(1000),
+      scheduledStart: Timestamp.fromMillis(2000),
+      durationMinutes: 30,
+      topic: 'Synthetic note session',
+      createdAt: Timestamp.fromMillis(1000),
+    });
+    if (withNote) {
+      await setDoc(doc(firestore, `sessionNotes/${sessionId}`), {
+        sessionId,
+        counsellorId: 'counsellor-demo',
+        summary: 'Synthetic saved note.',
+        updatedAt: Timestamp.fromMillis(1000),
+      });
+    }
+  });
+}
+
 before(async () => {
   const projectId = process.env.GCLOUD_PROJECT || 'demo-mindcare';
   if (!projectId.startsWith('demo-')) {
@@ -553,4 +579,140 @@ test('session status and schedule locks cannot be written by clients', async () 
     await assertFails(getDoc(doc(firestore, 'scheduleLocks/private-day-demo')));
     await assertFails(updateDoc(doc(firestore, 'scheduleLocks/private-day-demo'), { reservations: [] }));
   }
+});
+
+test('assigned counsellors can read scheduled notes and open an empty scheduled editor', async () => {
+  await seedSessionForNotes('note-scheduled-demo', 'scheduled');
+  await seedSessionForNotes('note-empty-demo', 'scheduled', false);
+  const firestore = userDatabase('counsellor-demo');
+  const saved = await assertSucceeds(getDoc(doc(firestore, 'sessionNotes/note-scheduled-demo')));
+  assert.equal(saved.data().summary, 'Synthetic saved note.');
+  const empty = await assertSucceeds(getDoc(doc(firestore, 'sessionNotes/note-empty-demo')));
+  assert.equal(empty.exists(), false);
+  await assertSucceeds(setDoc(doc(firestore, 'sessionNotes/note-empty-demo'), {
+    sessionId: 'note-empty-demo', counsellorId: 'counsellor-demo',
+    summary: 'Synthetic first note.', updatedAt: serverTimestamp(),
+  }));
+});
+
+test('scheduled note edits require valid nonblank content and a fresh server timestamp', async () => {
+  await seedSessionForNotes('note-edit-demo', 'scheduled');
+  const firestore = userDatabase('counsellor-demo');
+  const reference = doc(firestore, 'sessionNotes/note-edit-demo');
+  await assertFails(updateDoc(reference, { summary: 'An edit without its save timestamp.' }));
+  await assertSucceeds(setDoc(reference, {
+    sessionId: 'note-edit-demo', counsellorId: 'counsellor-demo',
+    summary: 'Updated synthetic note.\nSecond line.', updatedAt: serverTimestamp(),
+  }));
+  assert.equal((await getDoc(reference)).data().summary, 'Updated synthetic note.\nSecond line.');
+  await assertSucceeds(setDoc(reference, {
+    sessionId: 'note-edit-demo', counsellorId: 'counsellor-demo',
+    summary: 'x'.repeat(10000), updatedAt: serverTimestamp(),
+  }));
+});
+
+test('students, other counsellors and admins cannot read notes and nobody can list or delete them', async () => {
+  await seedSessionForNotes('note-private-demo', 'scheduled');
+  for (const uid of ['student-demo', 'other-student-demo', 'other-counsellor-demo']) {
+    await assertFails(getDoc(doc(userDatabase(uid), 'sessionNotes/note-private-demo')));
+  }
+  await assertFails(getDoc(doc(userDatabase('admin-demo', { admin: true }), 'sessionNotes/note-private-demo')));
+  await assertFails(getDoc(doc(userDatabase('counsellor-demo', { admin: true }), 'sessionNotes/note-private-demo')));
+  const firestore = userDatabase('counsellor-demo');
+  await assertFails(getDocs(collection(firestore, 'sessionNotes')));
+  await assertFails(getDocs(query(collection(firestore, 'sessionNotes'), where('counsellorId', '==', 'counsellor-demo'))));
+  await assertFails(deleteDoc(doc(firestore, 'sessionNotes/note-private-demo')));
+});
+
+test('note writes reject field spoofing, extra fields, blank text and invalid timestamps', async () => {
+  await seedSessionForNotes('note-validation-demo', 'scheduled');
+  const firestore = userDatabase('counsellor-demo');
+  const reference = doc(firestore, 'sessionNotes/note-validation-demo');
+  const valid = {
+    sessionId: 'note-validation-demo', counsellorId: 'counsellor-demo',
+    summary: 'Synthetic replacement note.', updatedAt: serverTimestamp(),
+  };
+  const invalidNotes = [
+    { ...valid, sessionId: 'another-session' },
+    { ...valid, counsellorId: 'other-counsellor-demo' },
+    { ...valid, studentName: 'Unrequested synthetic field' },
+    { ...valid, summary: '' },
+    { ...valid, summary: ' \n\t ' },
+    { ...valid, summary: 'x'.repeat(10001) },
+    { ...valid, summary: 42 },
+    { ...valid, updatedAt: Timestamp.fromMillis(1000) },
+    { sessionId: valid.sessionId, counsellorId: valid.counsellorId, summary: valid.summary },
+  ];
+  for (const data of invalidNotes) {
+    await assertFails(setDoc(reference, data));
+  }
+  assert.equal((await getDoc(reference)).data().summary, 'Synthetic saved note.');
+});
+
+test('cancellation preserves saved notes but blocks later edits or new notes', async () => {
+  await seedSessionForNotes('note-cancelled-demo', 'scheduled');
+  await seedSessionForNotes('note-cancelled-empty-demo', 'cancelled', false);
+  const firestore = userDatabase('counsellor-demo');
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), 'sessionRequests/note-cancelled-demo'), { status: 'cancelled' });
+  });
+  const reference = doc(firestore, 'sessionNotes/note-cancelled-demo');
+  assert.equal((await assertSucceeds(getDoc(reference))).data().summary, 'Synthetic saved note.');
+  await assertFails(setDoc(reference, {
+    sessionId: 'note-cancelled-demo', counsellorId: 'counsellor-demo',
+    summary: 'A late edit must be rejected.', updatedAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(firestore, 'sessionNotes/note-cancelled-empty-demo'), {
+    sessionId: 'note-cancelled-empty-demo', counsellorId: 'counsellor-demo',
+    summary: 'A new cancelled-session note must be rejected.', updatedAt: serverTimestamp(),
+  }));
+  for (const status of ['requested', 'declined']) {
+    const sessionId = `note-${status}-demo`;
+    await seedSessionForNotes(sessionId, status);
+    await assertFails(getDoc(doc(firestore, `sessionNotes/${sessionId}`)));
+    await assertFails(setDoc(doc(firestore, `sessionNotes/${sessionId}`), {
+      sessionId, counsellorId: 'counsellor-demo', summary: 'Synthetic note.', updatedAt: serverTimestamp(),
+    }));
+  }
+});
+
+test('note access fails closed for missing or mismatched parent participants and existing note ownership', async () => {
+  await seedSessionForNotes('note-parent-demo', 'scheduled');
+  const firestore = userDatabase('counsellor-demo');
+  const reference = doc(firestore, 'sessionNotes/note-parent-demo');
+  const data = {
+    sessionId: 'note-parent-demo', counsellorId: 'counsellor-demo',
+    summary: 'Synthetic replacement.', updatedAt: serverTimestamp(),
+  };
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), 'sessionRequests/note-parent-demo'), { studentId: 'other-student-demo' });
+  });
+  await assertFails(getDoc(reference));
+  await assertFails(setDoc(reference, data));
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), 'sessionRequests/note-parent-demo'), {
+      studentId: 'student-demo', conversationId: 'missing-conversation',
+    });
+  });
+  await assertFails(getDoc(reference));
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), 'sessionRequests/note-parent-demo'), { conversationId: 'conversation-demo' });
+    await updateDoc(doc(context.firestore(), 'sessionNotes/note-parent-demo'), { counsellorId: 'other-counsellor-demo' });
+  });
+  await assertFails(getDoc(reference));
+  await assertFails(setDoc(reference, data));
+});
+
+test('disabled counsellors cannot read or edit their saved notes', async () => {
+  await seedSessionForNotes('note-disabled-demo', 'scheduled');
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), 'userProfiles/counsellor-demo'), { status: 'disabled' });
+  });
+  const firestore = userDatabase('counsellor-demo');
+  const reference = doc(firestore, 'sessionNotes/note-disabled-demo');
+  await assertFails(getDoc(reference));
+  await assertFails(setDoc(reference, {
+    sessionId: 'note-disabled-demo', counsellorId: 'counsellor-demo',
+    summary: 'Synthetic disabled write.', updatedAt: serverTimestamp(),
+  }));
 });

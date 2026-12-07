@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:mindcare_data/mindcare_data.dart';
 
+import 'student_auth_message.dart';
 import 'student_login_screen.dart';
-import '../dashboard/student_dashboard_screen.dart';
 
 class StudentRegistrationScreen extends StatefulWidget {
-  const StudentRegistrationScreen({super.key});
+  const StudentRegistrationScreen({super.key, this.auth});
+
+  final MindCareAuth? auth;
 
   @override
   State<StudentRegistrationScreen> createState() =>
@@ -13,12 +16,18 @@ class StudentRegistrationScreen extends StatefulWidget {
 
 class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _studentName = TextEditingController();
+  final _email = TextEditingController();
   final _password = TextEditingController();
   bool _acceptedTerms = false;
   bool _showTermsError = false;
+  bool _isSubmitting = false;
+  String? _errorMessage;
 
   @override
   void dispose() {
+    _studentName.dispose();
+    _email.dispose();
     _password.dispose();
     super.dispose();
   }
@@ -47,6 +56,7 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
           const SizedBox(height: 8),
           TextFormField(
             controller: controller,
+            enabled: !_isSubmitting,
             obscureText: password,
             autocorrect: false,
             enableSuggestions: !password,
@@ -80,11 +90,44 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
     );
   }
 
-  void _submit() {
-    // Preview navigation until backend authentication is connected.
-    Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
-      builder: (context) => const StudentDashboardScreen(),
-    ));
+  Future<void> _submit() async {
+    if (_isSubmitting) {
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    final isValid = _formKey.currentState?.validate() ?? false;
+    setState(() {
+      _showTermsError = !_acceptedTerms;
+    });
+    if (!isValid || !_acceptedTerms) {
+      return;
+    }
+
+    final auth = widget.auth;
+    if (auth == null) {
+      setState(() => _errorMessage =
+          'Registration is unavailable. Please try again later.');
+      return;
+    }
+    setState(() {
+      _isSubmitting = true;
+      _errorMessage = null;
+    });
+    try {
+      await auth.registerStudent(
+          _studentName.text.trim(), _email.text.trim(), _password.text);
+      if (mounted) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _errorMessage = studentAuthMessage(error));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
   }
 
   @override
@@ -135,19 +178,27 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
                                     children: [
                                       _field(
                                         label: 'Full name',
+                                        controller: _studentName,
                                         hint: 'Enter your full name',
                                         icon: Icons.person_outline,
                                         keyboardType: TextInputType.name,
                                         autofillHints: const [
                                           AutofillHints.name
                                         ],
-                                        validator: (value) => value == null ||
-                                                value.trim().isEmpty
-                                            ? 'Enter your full name'
-                                            : null,
+                                        validator: (value) {
+                                          final name = value?.trim() ?? '';
+                                          if (name.isEmpty) {
+                                            return 'Enter your full name';
+                                          }
+                                          if (name.length > 80) {
+                                            return 'Use 80 characters or fewer for your name';
+                                          }
+                                          return null;
+                                        },
                                       ),
                                       _field(
                                         label: 'University email',
+                                        controller: _email,
                                         hint: 'name@university.ac.lk',
                                         icon: Icons.mail_outline,
                                         keyboardType:
@@ -187,12 +238,15 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
                                         icon: Icons.lock_outline,
                                         password: true,
                                         textInputAction: TextInputAction.done,
-                                        validator: (value) =>
-                                            value == null || value.isEmpty
-                                                ? 'Confirm your password'
-                                                : value != _password.text
-                                                    ? 'Passwords do not match'
-                                                    : null,
+                                        validator: (value) {
+                                          if (value == null || value.isEmpty) {
+                                            return 'Confirm your password';
+                                          }
+                                          if (value != _password.text) {
+                                            return 'Passwords do not match';
+                                          }
+                                          return null;
+                                        },
                                       ),
                                       Container(
                                         padding: const EdgeInsets.symmetric(
@@ -250,9 +304,22 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
                                     ],
                                   ),
                                 ),
+                                if (_errorMessage != null)
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                        16, 0, 16, 12),
+                                    child: Semantics(
+                                      liveRegion: true,
+                                      child: Text(_errorMessage!,
+                                          style: TextStyle(
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .error)),
+                                    ),
+                                  ),
                                 SizedBox(
                                   child: ElevatedButton(
-                                    onPressed: _submit,
+                                    onPressed: _isSubmitting ? null : _submit,
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: const Color(0xFF1469FF),
                                       foregroundColor: Colors.white,
@@ -262,8 +329,11 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
                                       elevation: 0,
                                       shape: const StadiumBorder(),
                                     ),
-                                    child: const Text('Create account',
-                                        style: TextStyle(
+                                    child: Text(
+                                        _isSubmitting
+                                            ? 'Creating account...'
+                                            : 'Create account',
+                                        style: const TextStyle(
                                             color: Colors.white,
                                             fontSize: 15,
                                             fontWeight: FontWeight.w600)),
@@ -283,7 +353,8 @@ class _StudentRegistrationScreenState extends State<StudentRegistrationScreen> {
                                           .pushReplacement(
                                               MaterialPageRoute<void>(
                                         builder: (context) =>
-                                            const StudentLoginScreen(),
+                                            StudentLoginScreen(
+                                                auth: widget.auth),
                                       )),
                                       child: const Text('Sign in',
                                           style: TextStyle(

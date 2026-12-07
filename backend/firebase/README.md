@@ -19,3 +19,192 @@ firebase.cmd deploy --only firestore:rules --config backend/firebase/firebase.js
 ```
 
 Run the Admin Dashboard with `flutter run -d chrome`. Log in with a development admin account, open **View Users**, and click **Refresh users** after adding a test document. The dashboard account counts use the same directory.
+
+## Local authentication foundation
+
+Use the `demo-mindcare` project for local development. It has no live Firebase resources. Install Node.js and Java 21 or later, then install the packages from the repository root:
+
+```powershell
+npm.cmd --prefix backend/firebase ci
+npm.cmd --prefix backend/functions ci
+```
+
+Start Authentication on port 9099, Firestore on port 8080 and Functions on port 5001:
+
+```powershell
+npm.cmd --prefix backend/firebase run emulators
+```
+
+The emulator UI is at `http://127.0.0.1:4000`. Callables and Firestore triggers run through the local Functions emulator.
+
+In a separate PowerShell terminal, seed the synthetic accounts:
+
+```powershell
+$env:GCLOUD_PROJECT = 'demo-mindcare'
+$env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
+$env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080'
+npm.cmd --prefix backend/functions run seed:emulator
+```
+
+The seed refuses non-demo project IDs and non-local emulator addresses. It resets these fixtures on each run and does not log their private contents. The shared password below belongs only to the synthetic emulator accounts; passwords are held by Firebase Authentication, not Firestore.
+
+| UID | Email | Access |
+| --- | --- | --- |
+| `student-demo` | `student@mindcare.test` | Active student |
+| `counsellor-demo` | `counsellor@mindcare.test` | Active counsellor |
+| `other-student-demo` | `other.student@mindcare.test` | Unrelated student |
+| `other-counsellor-demo` | `other.counsellor@mindcare.test` | Unrelated counsellor |
+| `disabled-student-demo` | `disabled.student@mindcare.test` | Disabled student |
+| `admin-demo` | `admin@mindcare.test` | `admin: true` Auth claim |
+
+Emulator password: `MindCareDemo123!`
+
+## Profiles and permissions
+
+`userProfiles/{uid}` is the authoritative student/counsellor access record. Trusted provisioning sets `role` (`student` or `counsellor`) and `status` (`active` or `disabled`). The remaining fields are `displayName`, `anonymousChat`, `notificationsEnabled`, `isOnDuty`, `workingStartMinutes` and `workingEndMinutes`. Working hours are minutes after midnight, with defaults 540–1020. A start must precede its end within the same day.
+
+Owners can get their own profile, including when disabled, but cannot list profiles or create/delete one. Active owners may change their name and boolean preferences. Active counsellors may also change duty status and valid working hours. No client can change a role or access status. The admin account uses its existing Auth claim; it has no student/counsellor profile.
+
+`counsellorDirectory/{uid}` contains only `displayName`, `isOnDuty`, `status`, `workingStartMinutes` and `workingEndMinutes`. Active students/counsellors can read active records. Directory queries must include `where('status', '==', 'active')`. Directory writes remain trusted-server operations. A profile trigger keeps counsellor display names, status, duty and working hours in sync by reading the current authoritative profile. Older trigger deliveries cannot restore stale availability.
+
+Admin access to `accountDirectory` remains unchanged. An admin claim does not grant access to private student/counsellor profiles. Missing or disabled profiles must not grant access to protected messaging data when that feature is added.
+
+## Verification
+
+Run the rules tests with a temporary Auth/Firestore emulator session:
+
+```powershell
+npm.cmd --prefix backend/firebase test
+```
+
+If emulators are already running, use `npm.cmd --prefix backend/firebase run test:rules`. These rules tests clear the demo Firestore data; run the seed again afterwards. They cover profile privacy, role escalation, disabled access, field validation, safe-directory queries and the existing admin boundary.
+
+Run the standalone keyword matcher and seed safety checks:
+
+```powershell
+npm.cmd --prefix backend/functions test
+```
+
+No live rules or functions are deployed by these commands. Native student/counsellor application targets and live Firebase configuration still require a separate setup handoff.
+
+## Student registration and messaging
+
+`completeStudentProfile` creates a student profile and administrative directory entry together. Repeated and concurrent retries reuse the same Auth UID without overwriting the existing profile. Admin, counsellor and disabled identities cannot use this operation to become students. The demo environment accepts synthetic `.test` email domains only. Live registration requires a verified Auth email and an exact domain match in the private `registrationSettings/current.allowedEmailDomains` array; it stays unavailable until the team configures eligibility.
+
+`openConversation` lets an active student choose an active counsellor. It checks both current Auth accounts and profiles, and uses a stable SHA-256 ID for the pair. New anonymous conversations use a `Student ABC123` alias. If the student has disabled anonymous chat, a new conversation uses their profile display name. Changing that preference does not rewrite existing conversation aliases.
+
+Conversation documents and read markers are server-owned. Only active participants can read their conversation and saved message history. New messages require both participants' profiles to be active, the authenticated sender ID, 1–4000 non-blank characters and a server timestamp. Sent messages cannot be edited or deleted by clients. Trusted account-disabling operations must update `userProfiles.status` together with the Firebase Auth disabled flag, because Firestore rules use the authoritative profile.
+
+Inbox queries filter on the signed-in `studentId` or `counsellorId` and sort by `lastMessageAt` descending; the composite indexes are included. `onMessageCreated` updates the private inbox preview to at most 160 characters and ignores older/duplicate events using the stored timestamp and message ID. The complete text remains in the message document. `markConversationRead` advances only to a stored message timestamp, or the current inbox timestamp if no message ID is supplied; it never marks a future message read using the server clock.
+
+To run server helper integration tests, start only Auth and Firestore so automatic Functions triggers do not race the explicitly invoked handlers:
+
+```powershell
+.\backend\firebase\node_modules\.bin\firebase.cmd emulators:start --project demo-mindcare --only auth,firestore --config backend/firebase/firebase.json
+```
+
+In a separate terminal with the three emulator environment variables shown above:
+
+```powershell
+node --test backend/functions/integration/student_profile.js
+node --test backend/functions/integration/messaging.js
+node --test backend/functions/integration/risk_alerts.js
+node --test backend/functions/integration/push_notifications.js
+node --test backend/functions/integration/sessions.js
+```
+
+These integration fixtures have separate synthetic UIDs and are removed after testing. The messaging suite checks persistent conversation reuse, aliases, active-role access, history and preview ordering, read-marker races and safe directory synchronization. It invokes the same helpers as the callable/Firestore wrappers; a full app demonstration must also run the Functions emulator.
+
+With all three emulators running and the six demo accounts seeded, verify the actual HTTP callable and automatic trigger wiring:
+
+```powershell
+node --test backend/functions/integration/messaging_runtime.js
+```
+
+This runtime check uses only local emulator addresses and synthetic messages. It verifies a student send, counsellor reply, read marker, unrelated-account denial, sender-spoof denial and directory synchronization. It leaves the synthetic conversation available for the app demonstration.
+
+## Prototype flags and human review
+
+The emulator seed writes private `riskSettings/prototype` configuration with `enabled: true`, `keywords: ['demo review']` and `detectorVersion: 'keywords-demo-v1'`. This phrase is a synthetic test marker, not a clinical rule. There is no built-in clinical lexicon and no external AI service. Live settings must be reviewed and configured separately; the emulator seed cannot write them.
+
+Only student messages are checked. Matching ignores case and repeated whitespace, uses complete phrase boundaries, and does not interpret context, negation, intent or diagnosis. It can miss concerning messages and flag ordinary ones. A flag requests human review by the assigned counsellor; it does not guarantee immediate support or an emergency response. The team still owns the escalation procedure and service expectations.
+
+`riskAlerts/{messageHash}` links the conversation, original message and assigned counsellor. It stores the existing conversation alias, the generic reason `Prototype keyword flag`, actual detector version and review state. It does not invent a severity or diagnosis. A qualifying message creates one alert even if its trigger arrives late, runs again, or the assigned counsellor becomes disabled after the message was accepted. Disabled counsellors cannot read or review alerts until reactivated.
+
+`reviewAlert` requires the current assigned counsellor's active Auth account and profile. Review moves from `new` to `acknowledged` to `reviewed`, with server timestamps and reviewer UIDs. Notes are limited to 2000 characters. Same-state retries do not overwrite notes or timestamps; clients cannot directly write alerts.
+
+Private `messageProcessing/{messageHash}` records hold only routing IDs, a generic status, detector version and processing time. Missing, disabled or malformed settings never supply an implicit rule or create an invented flag. Configuration errors are recorded without logging message content. The first processing decision stays fixed on retry; changing settings does not automatically rescan older messages. A separate approved reprocessing procedure would be needed for those records.
+
+Every accepted message creates one durable `userNotifications/{recipientUid}/items/message-{messageHash}` record for the other participant. A qualifying student message also creates `alert-{messageHash}` for the assigned counsellor. Titles and bodies remain generic; source text, student identity, matched phrases and review notes are never copied into notification previews. Active recipients can read their own records and mark them read, but cannot change server-owned content or delivery status.
+
+In-app records are independent of push permission and preferences. Their initial `pushStatus: pending` does not mean a platform notification was delivered, viewed or reviewed. The notification trigger records the separate push outcome described below.
+
+With Auth, Firestore and Functions emulators running and the demo accounts seeded, verify ordinary and qualifying messages, automatic flag creation, generic notifications, review permissions and review persistence:
+
+```powershell
+$env:GCLOUD_PROJECT = 'demo-mindcare'
+$env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
+$env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080'
+node --test backend/functions/integration/risk_runtime.js
+```
+
+This check leaves a new synthetic flag available for the app demonstration and restores the valid demo settings after its malformed-configuration fixture.
+
+## Device registration and push transport
+
+The client uses the current Firebase Messaging `register()` / `onRegistered` flow and sends the resulting Firebase Installation ID (FID) to `registerDevice({installationId, platform})`. Supported platforms are `android`, `ios` and `web`. The callable checks the current active Auth account and profile and derives the UID itself. Clients cannot choose a UID or directly read/write registration records.
+
+Private `deviceRegistrations/{sha256(installationId)}` records contain `uid`, `installationId`, `platform`, `updatedAt` and `targetType: fid`. Registering the same installation after an account switch moves its single binding to the current account. `unregisterDevice({installationId})` removes only the caller's binding; an old account's delayed logout cannot delete a newer account's registration. A disabled owner can still remove their own binding using their existing authenticated session during sign-out.
+
+`onNotificationCreated` checks the recipient's current Auth account, authoritative profile and notification preference. Live dispatch additionally requires private `pushSettings/current` with `enabled: true` after the team approves and configures the Firebase apps and FCM setup. No emulator seed enables live push. Web delivery also needs the approved app configuration, service worker and VAPID setup; Apple delivery needs the relevant push capabilities and APNs configuration.
+
+The server calls Firebase Admin `send({fid, notification, data})`. It always uses the generic title `MindCare update`, body `Open MindCare to view an update.` and only an opaque `notificationId` in `data`. It does not forward the durable record's title/body, source messages, student aliases, review notes or clinical type. The FID API is documented in the [Firebase Admin send guide](https://firebase.google.com/docs/cloud-messaging/send/admin-sdk).
+
+| Push status | Meaning |
+| --- | --- |
+| `pending` | The durable item exists and its push attempt has not finished. |
+| `accepted` | FCM accepted at least one device request; this does not establish device delivery, reading or human review. |
+| `failed` | Dispatch failed or a previous attempt's outcome is unknown. The in-app item remains available. |
+| `no_device` | No current usable registration was found. |
+| `disabled` | The account, preference or live push configuration prevents dispatch. |
+| `emulator` | The local demo intentionally skipped FCM. |
+
+Private `pushDeliveries/{hash}` receipts atomically claim one attempt per recipient/notification. Duplicate invocations do not resend. A later invocation that finds an unfinished claim older than five minutes records `failed` / `outcome_unknown` without sending again. No background timer or automatic retry is used to guess whether an ambiguous network send succeeded.
+
+Each attempt considers the ten most recently updated registrations. It checks the binding and profile again before dispatch and prunes encountered registrations older than 30 days. Explicit unregistered/invalid-FID responses remove only the same UID/FID/timestamp binding that failed; they cannot remove a refreshed or reassigned registration. The client should refresh registration on startup and the SDK registration callback. No raw FIDs, message contents or provider error payloads are logged.
+
+The default emulator path never initializes or calls real FCM, even if live settings and synthetic bindings exist. Helper tests inject a fake sender to exercise acceptance/failure and race handling without contacting FCM. Actual platform notification delivery has not been verified against live Firebase credentials.
+
+With all three local emulators running and accounts seeded, verify HTTP ownership changes, stale logout protection, disabled-owner cleanup, private records and automatic emulator/preference statuses:
+
+```powershell
+$env:GCLOUD_PROJECT = 'demo-mindcare'
+$env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
+$env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080'
+node --test backend/functions/integration/push_runtime.js
+```
+
+## Session requests and scheduling
+
+`requestSession` accepts `conversationId`, a stable 20-character `requestId`, a UTC `requestedStart` string and an optional topic of at most 200 characters. The student client creates the request ID once and keeps it for retries. The server combines that nonce with the authenticated student UID to create the session ID. Identical retries return the existing record and do not duplicate notifications; reusing the nonce with different details is rejected. An unchanged historical retry does not fail merely because its original time has passed or availability has changed.
+
+New requests require an active student and counsellor in the parent conversation, including current Firebase Auth checks. The counsellor must be on duty. All selected starts use whole minutes and are interpreted against the Sri Lanka campus clock, UTC+05:30. Sessions last 30 minutes, start in the future within 365 days, fall on Monday–Friday, and fit completely within the counsellor's configured working hours. Default hours are 09:00–17:00, so the last default start is 16:30. Availability changes do not automatically cancel previously approved sessions.
+
+`sessionRequests/{sessionId}` contains the conversation and participant IDs, existing student alias, `requested` status, requested start, initially null scheduled start, duration, topic and creation time. The server also keeps a revision counter and the actor/time of later changes. Active participants can read their own records and query by `studentId` or `counsellorId`, ordered by `requestedStart`. Clients cannot write these records directly.
+
+The assigned active counsellor uses `respondToSession` to schedule or decline a request. A scheduled request may be rescheduled or cancelled. The student can cancel their own requested or scheduled session. Declined/cancelled records cannot reopen. Repeating the same status and scheduled time is harmless, does not increment the revision, and does not duplicate notifications. Active owners may still cancel when the other participant is unavailable.
+
+Private `scheduleLocks/{hash}` records hold a counsellor's reservations for one campus day. Approval reads that day's reservations and rejects any overlapping 30-minute interval, including different starts such as 09:00 and 09:15. Adjacent intervals such as 09:00–09:30 and 09:30–10:00 are allowed. Rescheduling reads the old/new day locks and releases/reserves in the same transaction; a conflicting reschedule leaves the original booking intact. Cancellation releases its reservation atomically. No client can read or modify these locks.
+
+Each real request or state change creates one generic session notification for the other participant. Topics, student aliases and appointment times are not put into previews. Push preferences and emulator safeguards apply through the existing notification trigger.
+
+The session helper suite checks campus UTC boundaries, nonce reuse, historical retries, actor permissions, actual Auth state, simultaneous overlapping approvals, adjacent slots, atomic rescheduling/cancellation, terminal states and parent membership. With only Auth/Firestore emulators running, use the helper command listed above. With all three emulators running and the six accounts seeded, check the actual callable path:
+
+```powershell
+$env:GCLOUD_PROJECT = 'demo-mindcare'
+$env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
+$env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080'
+node --test backend/functions/integration/sessions_runtime.js
+```
+
+The runtime check leaves a future scheduled session and a new request for the synthetic student account so the team can inspect the connected calendar and request screens. It does not deploy anything or use live student data.

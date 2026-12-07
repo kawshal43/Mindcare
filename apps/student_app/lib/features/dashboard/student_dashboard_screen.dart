@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:mindcare_core/mindcare_core.dart';
+import 'package:mindcare_data/mindcare_data.dart';
 import '../resources/student_resources_screen.dart';
 import '../profile/student_profile_screen.dart';
 import '../mood/student_mood_screen.dart';
@@ -7,15 +11,26 @@ import '../mood/student_journal_screen.dart';
 import '../support/student_support_screen.dart';
 import '../breathing/student_breathing_screen.dart';
 import '../support/student_emergency_support_screen.dart';
+import '../support/student_counsellor_chat_screen.dart';
+import '../sessions/student_sessions_screen.dart';
+import '../notifications/student_notifications_screen.dart';
+import '../notifications/student_notification_text.dart';
 
 class StudentDashboardScreen extends StatefulWidget {
-  const StudentDashboardScreen({super.key});
+  const StudentDashboardScreen(
+      {super.key, this.auth, this.messaging, this.push, this.profile});
+
+  final MindCareAuth? auth;
+  final MindCareMessaging? messaging;
+  final MindCarePush? push;
+  final UserProfile? profile;
 
   @override
   State<StudentDashboardScreen> createState() => _StudentDashboardScreenState();
 }
 
-class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
+class _StudentDashboardScreenState extends State<StudentDashboardScreen>
+    with WidgetsBindingObserver {
   int _selectedTab = 0;
   bool _showBreathing = false;
   bool _showEmergencySupport = false;
@@ -23,6 +38,353 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   List<JournalEntry>? _sessionJournals;
   List<MoodEntry> get _moods => _sessionMoods ??= [];
   List<JournalEntry> get _journals => _sessionJournals ??= [];
+  Stream<List<AppNotification>>? _notifications;
+  StreamSubscription<String>? _openedNotificationSubscription;
+  StreamSubscription<String>? _registeredDeviceSubscription;
+  final _pendingNotificationIds = <String>[];
+  String? _openingNotificationId;
+  String? _pushWarning;
+  int _accountVersion = 0;
+  bool _refreshingRegistration = false;
+  AppLifecycleState? _lifecycleState = WidgetsBinding.instance.lifecycleState;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _connectAccount();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    ModalRoute.of(context);
+    _schedulePendingNotifications();
+  }
+
+  @override
+  void didUpdateWidget(covariant StudentDashboardScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.profile?.uid != widget.profile?.uid ||
+        oldWidget.profile?.isActive != widget.profile?.isActive ||
+        oldWidget.messaging != widget.messaging ||
+        oldWidget.auth != widget.auth ||
+        oldWidget.push != widget.push) {
+      _connectAccount();
+      if (oldWidget.profile?.uid != widget.profile?.uid) {
+        _selectedTab = 0;
+        _sessionMoods = null;
+        _sessionJournals = null;
+        _showBreathing = false;
+        _showEmergencySupport = false;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+        });
+      }
+    } else if (oldWidget.profile?.notificationsEnabled !=
+        widget.profile?.notificationsEnabled) {
+      _updateDeviceRegistration();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _lifecycleState = state;
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshDeviceRegistration());
+      _schedulePendingNotifications();
+    }
+  }
+
+  @override
+  void dispose() {
+    _accountVersion++;
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_openedNotificationSubscription?.cancel());
+    unawaited(_registeredDeviceSubscription?.cancel());
+    _pendingNotificationIds.clear();
+    super.dispose();
+  }
+
+  bool _sameAccount(String uid, int version) {
+    return mounted &&
+        version == _accountVersion &&
+        widget.profile?.uid == uid &&
+        widget.profile?.isActive == true &&
+        widget.profile?.role == 'student';
+  }
+
+  bool _canOpenFrom(BuildContext source, String uid, int version) {
+    final foreground =
+        _lifecycleState == null || _lifecycleState == AppLifecycleState.resumed;
+    return _sameAccount(uid, version) &&
+        foreground &&
+        source.mounted &&
+        (ModalRoute.of(source)?.isCurrent ?? false);
+  }
+
+  void _connectAccount() {
+    _accountVersion++;
+    unawaited(_openedNotificationSubscription?.cancel());
+    unawaited(_registeredDeviceSubscription?.cancel());
+    _openedNotificationSubscription = null;
+    _registeredDeviceSubscription = null;
+    _pendingNotificationIds.clear();
+    _openingNotificationId = null;
+    _pushWarning = null;
+    _refreshingRegistration = false;
+    _notifications = null;
+    final profile = widget.profile;
+    if (profile == null || !profile.isActive || profile.role != 'student') {
+      return;
+    }
+    _notifications = widget.messaging?.watchNotifications(profile.uid);
+    final push = widget.push;
+    if (push == null) return;
+    final version = _accountVersion;
+    _openedNotificationSubscription = push.openedNotificationIds.listen((id) {
+      if (_sameAccount(profile.uid, version)) _queueNotification(id);
+    }, onError: (Object _) {
+      if (_sameAccount(profile.uid, version)) {
+        setState(() => _pushWarning =
+            'Device updates are unavailable. Use the in-app notification list.');
+      }
+    });
+    _updateDeviceRegistration();
+    unawaited(_loadInitialNotification(push, profile.uid, version));
+  }
+
+  void _updateDeviceRegistration() {
+    unawaited(_registeredDeviceSubscription?.cancel());
+    _registeredDeviceSubscription = null;
+    final push = widget.push;
+    final profile = widget.profile;
+    if (push == null ||
+        profile == null ||
+        !profile.isActive ||
+        !profile.notificationsEnabled) {
+      return;
+    }
+    final version = _accountVersion;
+    _registeredDeviceSubscription = push.registeredDeviceIds.listen((id) async {
+      if (!_sameAccount(profile.uid, version) ||
+          widget.profile?.notificationsEnabled != true) {
+        return;
+      }
+      try {
+        await push.registerRefreshedDevice(id);
+      } catch (_) {
+        if (_sameAccount(profile.uid, version) &&
+            widget.profile?.notificationsEnabled == true) {
+          setState(() => _pushWarning =
+              'Device notifications could not refresh. In-app updates remain available.');
+        }
+      }
+    }, onError: (Object _) {
+      if (_sameAccount(profile.uid, version)) {
+        setState(() => _pushWarning =
+            'Device notifications could not refresh. In-app updates remain available.');
+      }
+    });
+    unawaited(_refreshDeviceRegistration());
+  }
+
+  Future<void> _refreshDeviceRegistration() async {
+    final push = widget.push;
+    final profile = widget.profile;
+    if (push == null ||
+        profile == null ||
+        !profile.isActive ||
+        !profile.notificationsEnabled ||
+        _refreshingRegistration) {
+      return;
+    }
+    final version = _accountVersion;
+    _refreshingRegistration = true;
+    try {
+      await push.refreshRegistration();
+    } catch (_) {
+      if (_sameAccount(profile.uid, version)) {
+        setState(() => _pushWarning =
+            'Device notifications could not refresh. In-app updates remain available.');
+      }
+    } finally {
+      if (_sameAccount(profile.uid, version)) _refreshingRegistration = false;
+    }
+  }
+
+  Future<void> _loadInitialNotification(
+      MindCarePush push, String uid, int version) async {
+    try {
+      final id = await push.initialNotificationId();
+      if (_sameAccount(uid, version) && id != null) _queueNotification(id);
+    } catch (_) {
+      if (_sameAccount(uid, version)) {
+        setState(() => _pushWarning =
+            'Open your notification list to view support updates.');
+      }
+    }
+  }
+
+  void _queueNotification(String id) {
+    if (id.isEmpty ||
+        id.length > 128 ||
+        id.contains('/') ||
+        id == _openingNotificationId ||
+        _pendingNotificationIds.contains(id)) {
+      return;
+    }
+    if (_pendingNotificationIds.length == 20) {
+      _pendingNotificationIds.removeAt(0);
+    }
+    _pendingNotificationIds.add(id);
+    _schedulePendingNotifications();
+  }
+
+  void _schedulePendingNotifications() {
+    if (_pendingNotificationIds.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final uid = widget.profile?.uid;
+      if (uid == null ||
+          !_canOpenFrom(context, uid, _accountVersion) ||
+          _openingNotificationId != null ||
+          _pendingNotificationIds.isEmpty) {
+        return;
+      }
+      final id = _pendingNotificationIds.removeAt(0);
+      unawaited(_openPushNotification(id, uid, _accountVersion));
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _deferPushNotification(
+      BuildContext source, String uid, int version, String id) {
+    if (_sameAccount(uid, version) &&
+        identical(source, context) &&
+        !_pendingNotificationIds.contains(id)) {
+      _pendingNotificationIds.add(id);
+    }
+  }
+
+  Future<void> _openPushNotification(String id, String uid, int version) async {
+    try {
+      await _openNotification(context, id);
+    } catch (error) {
+      if (mounted && _sameAccount(uid, version)) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(error is StateError
+                ? error.message.toString()
+                : 'Unable to open this update. Use your notification list and retry.')));
+      }
+    }
+  }
+
+  Future<void> _openNotification(BuildContext source, String id) async {
+    final messaging = widget.messaging;
+    final uid = widget.profile?.uid;
+    final version = _accountVersion;
+    if (messaging == null ||
+        uid == null ||
+        _openingNotificationId != null ||
+        !_canOpenFrom(source, uid, version)) {
+      return;
+    }
+    setState(() => _openingNotificationId = id);
+    try {
+      final notification = await messaging.loadNotification(id);
+      if (!source.mounted) return;
+      if (!_canOpenFrom(source, uid, version)) {
+        _deferPushNotification(source, uid, version, id);
+        return;
+      }
+      if (notification.id != id || !isStudentNotification(notification)) return;
+      final conversation =
+          await messaging.loadConversation(notification.conversationId);
+      if (!source.mounted) return;
+      if (!_canOpenFrom(source, uid, version)) {
+        _deferPushNotification(source, uid, version, id);
+        return;
+      }
+      if (conversation.id != notification.conversationId ||
+          conversation.studentId != uid) {
+        throw StateError(
+            'This update is not available for this student account.');
+      }
+      await messaging.markNotificationRead(id);
+      if (!source.mounted) return;
+      if (!_canOpenFrom(source, uid, version)) {
+        _deferPushNotification(source, uid, version, id);
+        return;
+      }
+      await Navigator.of(source)
+          .push(MaterialPageRoute<void>(builder: (routeContext) {
+        if (notification.type == 'session') {
+          return StudentSessionsScreen(
+              messaging: messaging,
+              studentId: uid,
+              conversationId: conversation.id,
+              counsellorName: conversation.counsellorName);
+        }
+        return Scaffold(
+          backgroundColor: const Color(0xFFF1F0EC),
+          body: StudentCounsellorChatScreen(
+              messaging: messaging,
+              conversationId: conversation.id,
+              studentId: uid,
+              counsellorName: conversation.counsellorName,
+              studentAlias: conversation.studentAlias,
+              onBack: () => Navigator.of(routeContext).pop()),
+        );
+      }));
+    } finally {
+      if (_sameAccount(uid, version)) {
+        setState(() => _openingNotificationId = null);
+        _schedulePendingNotifications();
+      }
+    }
+  }
+
+  void _openNotifications() {
+    final messaging = widget.messaging;
+    final profile = widget.profile;
+    if (messaging == null || profile == null || !profile.isActive) {
+      _comingSoon(context, 'Notifications');
+      return;
+    }
+    Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (context) => StudentNotificationsScreen(
+            messaging: messaging,
+            studentId: profile.uid,
+            onOpen: _openNotification)));
+  }
+
+  Widget _notificationBell() {
+    return StreamBuilder<List<AppNotification>>(
+      stream: _notifications,
+      builder: (context, snapshot) {
+        int unread = 0;
+        if (!snapshot.hasError) {
+          for (final notification in snapshot.data ?? <AppNotification>[]) {
+            if (isStudentNotification(notification) && !notification.isRead) {
+              unread++;
+            }
+          }
+        }
+        return IconButton(
+          tooltip: 'Notifications',
+          onPressed: _openNotifications,
+          icon: Semantics(
+              label: '$unread unread notifications',
+              child: Badge(
+                  label: Text('$unread'),
+                  isLabelVisible: unread > 0,
+                  child: const Icon(Icons.notifications_none_rounded,
+                      color: Color(0xFF1469FF)))),
+        );
+      },
+    );
+  }
 
   void _comingSoon(BuildContext context, String feature) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -80,8 +442,14 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           else
             _buildHome(context),
           StudentMoodScreen(entries: _moods, journals: _journals),
-          const StudentSupportScreen(),
-          const StudentProfileScreen(),
+          StudentSupportScreen(
+            key: ValueKey(widget.profile?.uid),
+            messaging: widget.messaging,
+            profile: widget.profile,
+            active: _selectedTab == 2,
+          ),
+          StudentProfileScreen(
+              auth: widget.auth, profile: widget.profile, push: widget.push),
         ],
       ),
     );
@@ -105,16 +473,16 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                         Icon(Icons.person, color: Color(0xFF14223B), size: 28),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Good afternoon,',
+                        const Text('Good afternoon,',
                             style: TextStyle(
                                 fontSize: 11, color: Color(0xFF555957))),
-                        SizedBox(height: 6),
-                        Text('Dilini Rangika',
-                            style: TextStyle(
+                        const SizedBox(height: 6),
+                        Text(widget.profile?.displayName ?? 'Student',
+                            style: const TextStyle(
                                 fontSize: 23,
                                 fontWeight: FontWeight.w700,
                                 color: Color(0xFF14223B))),
@@ -124,15 +492,20 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                   Container(
                     decoration: const BoxDecoration(
                         color: Colors.white, shape: BoxShape.circle),
-                    child: IconButton(
-                      tooltip: 'Notifications',
-                      onPressed: () => _comingSoon(context, 'Notifications'),
-                      icon: const Icon(Icons.notifications_none_rounded,
-                          color: Color(0xFF1469FF)),
-                    ),
+                    child: _notificationBell(),
                   ),
                 ],
               ),
+              if (_pushWarning != null)
+                Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(_pushWarning!,
+                        style: const TextStyle(fontSize: 12))),
+              if (_openingNotificationId != null)
+                const Padding(
+                    padding: EdgeInsets.only(top: 12),
+                    child: Text('Opening support update...',
+                        style: TextStyle(fontSize: 12))),
               const SizedBox(height: 16),
               TextField(
                 readOnly: true,

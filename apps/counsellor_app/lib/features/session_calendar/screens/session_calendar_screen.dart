@@ -1,255 +1,196 @@
 import 'package:flutter/material.dart';
+import 'package:mindcare_core/mindcare_core.dart';
+import 'package:mindcare_data/mindcare_data.dart';
 
-import '../../../app/theme.dart';
-import '../../../shared/mock_data.dart';
+import '../../../shared/session_format.dart';
 import '../../../shared/widgets/page_header.dart';
 import '../../../shared/widgets/pill_button.dart';
+import '../../../shared/widgets/responsive_page.dart';
+import '../../../shared/widgets/session_booking_card.dart';
 import '../../../shared/widgets/status_badge.dart';
+import '../../../app/theme.dart';
 
 class SessionCalendarScreen extends StatefulWidget {
   const SessionCalendarScreen({
     super.key,
+    required this.bookings,
+    required this.profile,
+    required this.messaging,
+    required this.isLoading,
+    required this.errorMessage,
+    required this.onRetry,
     required this.onManageAvailability,
     required this.onOpenSessionNotes,
+    this.selectedCampusDate,
+    this.clock,
   });
 
+  final List<SessionBooking> bookings;
+  final UserProfile profile;
+  final MindCareMessaging? messaging;
+  final bool isLoading;
+  final String? errorMessage;
+  final VoidCallback onRetry;
   final VoidCallback onManageAvailability;
-  final ValueChanged<String> onOpenSessionNotes;
+  final ValueChanged<SessionBooking> onOpenSessionNotes;
+  final DateTime? selectedCampusDate;
+  final DateTime Function()? clock;
 
   @override
   State<SessionCalendarScreen> createState() => _SessionCalendarScreenState();
 }
 
 class _SessionCalendarScreenState extends State<SessionCalendarScreen> {
-  // Default to index 3 (Thursday, 15 October) to match the Figma design.
-  int _selectedDayIndex = 3;
+  late DateTime _selectedDate;
+  late DateTime _weekStart;
 
-  List<ScheduledSession> _getSessionsForDay(int dayNumber) {
-    final sessions = <ScheduledSession>[];
-    for (final session in MockCounsellorData.scheduledSessions) {
-      if (session.dayNumber == dayNumber) {
-        sessions.add(session);
-      }
+  @override
+  void initState() {
+    super.initState();
+    final today = toCampusTime((widget.clock ?? DateTime.now)());
+    _selectDate(widget.selectedCampusDate ?? today);
+  }
+
+  @override
+  void didUpdateWidget(covariant SessionCalendarScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.selectedCampusDate != null &&
+        oldWidget.selectedCampusDate != widget.selectedCampusDate) {
+      _selectDate(widget.selectedCampusDate!);
     }
-    return sessions;
+  }
+
+  void _selectDate(DateTime campusDate) {
+    _selectedDate =
+        DateTime.utc(campusDate.year, campusDate.month, campusDate.day);
+    _weekStart =
+        _selectedDate.subtract(Duration(days: _selectedDate.weekday - 1));
+  }
+
+  void _moveWeek(int direction) {
+    setState(() {
+      _selectedDate = _selectedDate.add(Duration(days: direction * 7));
+      _weekStart = _weekStart.add(Duration(days: direction * 7));
+    });
+  }
+
+  Future<void> _chooseDate() async {
+    final campusNow = toCampusTime((widget.clock ?? DateTime.now)());
+    final date = await showDatePicker(
+      context: context,
+      initialDate:
+          DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(campusNow.year + 10, 12, 31),
+      helpText: 'Calendar date in Sri Lanka',
+    );
+    if (mounted && date != null) {
+      setState(() => _selectDate(date));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final days = MockCounsellorData.weekDays;
-    final selectedDay = days[_selectedDayIndex];
-    final sessions = _getSessionsForDay(selectedDay.dayNumber);
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+    const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final sessions = <SessionBooking>[];
+    for (final booking in widget.bookings) {
+      if (booking.status == 'scheduled' &&
+          isSessionOnCampusDate(booking.start, _selectedDate)) {
+        sessions.add(booking);
+      }
+    }
+    sessions.sort((first, second) => first.start.compareTo(second.start));
+    final weekEnd = _weekStart.add(const Duration(days: 6));
+    return ResponsivePage(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const PageHeader(
             label: 'YOUR WEEK',
             title: 'Session calendar',
-            subtitle: 'Plan your week, one conversation at a time.',
+            subtitle: 'All times use Sri Lanka time (UTC+05:30).',
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           Row(
             children: [
-              for (int index = 0; index < days.length; index++) ...[
-                Expanded(
-                  child: _DayPill(
-                    day: days[index],
-                    isSelected: index == _selectedDayIndex,
-                    onTap: () {
-                      setState(() {
-                        _selectedDayIndex = index;
-                      });
+              IconButton(
+                onPressed: () => _moveWeek(-1),
+                tooltip: 'Previous week',
+                icon: const Icon(Icons.chevron_left),
+              ),
+              Expanded(
+                child: Text(
+                    '${formatCampusDateFields(_weekStart)} – ${formatCampusDateFields(weekEnd)}',
+                    textAlign: TextAlign.center),
+              ),
+              IconButton(
+                onPressed: () => _moveWeek(1),
+                tooltip: 'Next week',
+                icon: const Icon(Icons.chevron_right),
+              ),
+            ],
+          ),
+          TextButton(
+              onPressed: _chooseDate,
+              child: const Text('Choose calendar date')),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (int index = 0; index < 7; index++)
+                Tooltip(
+                  message: formatCampusDateFields(
+                      _weekStart.add(Duration(days: index))),
+                  child: ChoiceChip(
+                    label: Text(
+                        '${dayNames[index]} ${_weekStart.add(Duration(days: index)).day}'),
+                    selected:
+                        _selectedDate == _weekStart.add(Duration(days: index)),
+                    onSelected: (_) {
+                      setState(() => _selectedDate =
+                          _weekStart.add(Duration(days: index)));
                     },
                   ),
                 ),
-                if (index < days.length - 1) const SizedBox(width: 6),
-              ],
             ],
           ),
-          const SizedBox(height: 24),
-          Text(
-            selectedDay.fullDateLabel,
-            style: const TextStyle(
-              color: AppColors.textDark,
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
+          const SizedBox(height: 20),
+          Text(formatCampusDateFields(_selectedDate),
+              style:
+                  const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 10),
-          StatusBadge(
-            text: '${sessions.length} UPCOMING',
-            backgroundColor: AppColors.orange,
-            horizontalPadding: 18,
-          ),
+          if (!widget.isLoading && widget.errorMessage == null)
+            StatusBadge(
+              text: '${sessions.length} SCHEDULED',
+              backgroundColor: AppColors.orange,
+            ),
           const SizedBox(height: 18),
-          if (sessions.isEmpty)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: const Text(
-                'No sessions scheduled for this day.',
-                style: TextStyle(color: AppColors.textMuted, fontSize: 14),
-              ),
-            )
+          if (widget.isLoading)
+            const Center(child: CircularProgressIndicator())
+          else if (widget.errorMessage != null) ...[
+            Text(widget.errorMessage!),
+            TextButton(
+                onPressed: widget.onRetry, child: const Text('Retry sessions')),
+          ] else if (sessions.isEmpty)
+            const Text('No sessions scheduled for this date.')
           else
-            for (final session in sessions) ...[
-              _SessionCard(
-                session: session,
-                onTap: () => widget.onOpenSessionNotes(session.studentCode),
+            for (final booking in sessions) ...[
+              SessionBookingCard(
+                key: ValueKey(booking.id),
+                booking: booking,
+                bookings: widget.bookings,
+                profile: widget.profile,
+                messaging: widget.messaging,
+                onOpenNotes: widget.onOpenSessionNotes,
+                clock: widget.clock,
               ),
               const SizedBox(height: 16),
             ],
           const SizedBox(height: 12),
           PillButton(
-            text: 'Manage availability',
-            height: 52,
-            onPressed: widget.onManageAvailability,
-          ),
+              text: 'Manage availability',
+              onPressed: widget.onManageAvailability),
         ],
-      ),
-    );
-  }
-}
-
-class _DayPill extends StatelessWidget {
-  const _DayPill({
-    required this.day,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  final CalendarDay day;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    Color backgroundColor = AppColors.surface;
-    Color dayLetterColor = AppColors.textMuted;
-    Color numberColor = AppColors.textDark;
-
-    if (isSelected) {
-      backgroundColor = AppColors.primaryBlue;
-      dayLetterColor = AppColors.surface;
-      numberColor = AppColors.surface;
-    }
-
-    return Material(
-      color: backgroundColor,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Column(
-            children: [
-              Text(
-                day.shortDay,
-                style: TextStyle(
-                  color: dayLetterColor,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '${day.dayNumber}',
-                style: TextStyle(
-                  color: numberColor,
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SessionCard extends StatelessWidget {
-  const _SessionCard({
-    required this.session,
-    required this.onTap,
-  });
-
-  final ScheduledSession session;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(24),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(24),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: 72,
-                    child: Text(
-                      session.time,
-                      style: const TextStyle(
-                        color: AppColors.textDark,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          session.displayName,
-                          style: const TextStyle(
-                            color: AppColors.textDark,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          session.sessionType,
-                          style: const TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              Align(
-                alignment: Alignment.centerRight,
-                child: StatusBadge(
-                  text: session.statusLabel,
-                  backgroundColor: AppColors.green,
-                  horizontalPadding: 24,
-                  verticalPadding: 8,
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

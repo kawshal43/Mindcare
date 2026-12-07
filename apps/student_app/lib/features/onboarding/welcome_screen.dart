@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:mindcare_data/mindcare_data.dart';
 import '../auth/student_login_screen.dart';
 import '../auth/student_registration_screen.dart';
 
 class WelcomeScreen extends StatelessWidget {
-  const WelcomeScreen({super.key});
+  const WelcomeScreen({super.key, this.auth});
+
+  final MindCareAuth? auth;
 
   @override
   Widget build(BuildContext context) {
@@ -102,7 +105,7 @@ class WelcomeScreen extends StatelessWidget {
                               Navigator.of(context)
                                   .push(MaterialPageRoute<void>(
                                 builder: (context) =>
-                                    const StudentRegistrationScreen(),
+                                    StudentRegistrationScreen(auth: auth),
                               ));
                             },
                             style: ElevatedButton.styleFrom(
@@ -142,7 +145,7 @@ class WelcomeScreen extends StatelessWidget {
                                 Navigator.of(context)
                                     .push(MaterialPageRoute<void>(
                                   builder: (context) =>
-                                      const StudentLoginScreen(),
+                                      StudentLoginScreen(auth: auth),
                                 ));
                               },
                               child: const Text('Log in',

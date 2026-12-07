@@ -130,7 +130,7 @@ Replace public counsellor self-registration in the old activity diagram with adm
 
 ## Gemini implementation and remaining evaluation
 
-The optional Gemini message-review integration is implemented for synthetic emulator accounts, with backend-only key handling, validated responses, bounded retries and a daily request limit. Automated tests use mocked model decisions. An actual key-based smoke test and measured model evaluation remain pending; do not claim that model accuracy or live student use has been verified. Real student use requires an approved privacy design and provider review, including restrictions on sensitive information and clinical practice. Earlier verification reports describe their original revisions and predate this integration.
+The optional Gemini message-review integration is implemented for synthetic emulator accounts, with backend-only key handling, validated responses, bounded retries and a daily request limit. Unit and worker tests use mocked decisions; the later [delivery verification](delivery-verification.md) also records six real-key synthetic examples and an actual Firebase-triggered Gemini review. These limited checks do not establish clinical accuracy or readiness for real student use. Real student use requires an approved privacy design and provider review, including restrictions on sensitive information and clinical practice. Earlier verification reports describe their original revisions and predate this integration.
 
 ## AI assistance declaration for team review
 

@@ -4,6 +4,8 @@ OUSL EEY4189 Group 09 Flutter workspace. The combined workspace connects student
 
 Use synthetic data with the local emulators. The combined implementation is prepared for a local web demo.
 
+For a demonstration on another Windows laptop, use the [portable demo guide](docs/windows-demo.md). It packages the built web apps and local backend without a Gemini key or a Flutter requirement on the receiving laptop. See the [delivery verification](docs/reports/delivery-verification.md) for actual tests and remaining platform checks.
+
 ## Workspace
 
 | Path | Purpose |

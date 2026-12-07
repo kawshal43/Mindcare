@@ -26,6 +26,8 @@ GEMINI_MAX_REQUESTS_PER_DAY=50
 
 Choose a model available to your key that supports [generateContent](https://aistudio.google.com/api-reference/generate-content) and [structured JSON output](https://aistudio.google.com/docs/structured-output). There is no hardcoded model to become obsolete. A bad key, unavailable model or invalid output produces a human-review fallback rather than a successful negative result.
 
+The configured development key passed synthetic checks with `gemini-3.5-flash-lite` on 7 December 2026. Google rejected `gemini-2.5-flash-lite` for this key despite listing it, so listing a model alone does not establish that it accepts requests. Availability can change; confirm an actual call with your key. Run `npm.cmd --prefix backend/functions run gemini:smoke` for the six fixed synthetic checks. This command makes real provider requests and prints only example labels, decisions and timing. The default unit-test command does not contact Gemini.
+
 Restart the local Functions emulator after changing configuration. `GEMINI_ENABLED=false` leaves the ordinary demo without a Gemini secret requirement. Enabling Gemini binds the key to its analysis function; [Firebase Secret Manager](https://firebase.google.com/docs/functions/config-env#secret_parameters) is the deployment mechanism. No Firebase deployment is included in this implementation, and the synthetic-only runtime guard still applies if deployed.
 
 The existing keyword demo remains available. It shares the same alert and notification IDs with Gemini, so a message has at most one review request. Its reason identifies which detector first created the flag.
@@ -57,6 +59,8 @@ Replace both angle-bracket placeholders with the document IDs shown in your loca
 ## Test and demonstrate
 
 See the [verification record](reports/gemini-verification.md) for executed checks and outstanding live tests.
+
+The later [delivery verification](reports/delivery-verification.md) records the real-key smoke test, full account workflows and Windows package checks.
 
 Backend unit tests:
 

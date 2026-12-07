@@ -155,7 +155,8 @@ class _MindCareCounsellorAppState extends State<MindCareCounsellorApp> {
           }
           final uid = userSnapshot.data;
           if (uid == null || _isCheckingSignIn) {
-            return LoginScreen(signIn: _signIn);
+            return LoginScreen(
+                signIn: _signIn, resetPassword: _auth.resetPassword);
           }
 
           return StreamBuilder<UserProfile?>(

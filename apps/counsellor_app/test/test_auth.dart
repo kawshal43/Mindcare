@@ -53,6 +53,52 @@ class TestMindCareAuth extends Fake implements MindCareAuth {
   Object? preferenceError;
   Future<void>? pendingPreference;
   final savedNotificationPreferences = <bool>[];
+  Object? resetPasswordError;
+  Future<void>? pendingPasswordReset;
+  final resetEmails = <String>[];
+  Object? displayNameError;
+  Future<void>? pendingDisplayName;
+  bool autoEmitDisplayName = true;
+  final savedDisplayNames = <String>[];
+  Object? passwordChangeError;
+  Future<void>? pendingPasswordChange;
+  final passwordChanges = <List<String>>[];
+
+  @override
+  Future<void> resetPassword(String email) async {
+    resetEmails.add(email);
+    if (pendingPasswordReset != null) await pendingPasswordReset;
+    if (resetPasswordError != null) throw resetPasswordError!;
+  }
+
+  @override
+  Future<void> changePassword(
+      String currentPassword, String newPassword) async {
+    passwordChanges.add([currentPassword, newPassword]);
+    if (pendingPasswordChange != null) await pendingPasswordChange;
+    if (passwordChangeError != null) throw passwordChangeError!;
+  }
+
+  @override
+  Future<void> updateDisplayName(String value) async {
+    final previous = profile;
+    savedDisplayNames.add(value);
+    if (pendingDisplayName != null) await pendingDisplayName;
+    if (displayNameError != null) throw displayNameError!;
+    if (autoEmitDisplayName && previous != null && currentUid == previous.uid) {
+      updateProfile(UserProfile(
+        uid: previous.uid,
+        displayName: value,
+        role: previous.role,
+        status: previous.status,
+        anonymousChat: previous.anonymousChat,
+        notificationsEnabled: previous.notificationsEnabled,
+        isOnDuty: previous.isOnDuty,
+        workingStartMinutes: previous.workingStartMinutes,
+        workingEndMinutes: previous.workingEndMinutes,
+      ));
+    }
+  }
 
   @override
   Future<void> savePreferences(

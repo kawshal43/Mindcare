@@ -25,6 +25,23 @@ const {
 
 let testEnvironment;
 
+test('Gemini processing and request budgets are server-owned', async () => {
+  const paths = ['geminiProcessing/synthetic-message', 'geminiUsage/2026-12-07'];
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    for (const recordPath of paths) {
+      await setDoc(doc(context.firestore(), recordPath), { status: 'pending', requestCount: 1 });
+    }
+  });
+  for (const db of [userDatabase('student-demo'), userDatabase('counsellor-demo'),
+    userDatabase('admin-demo', { admin: true }), testEnvironment.unauthenticatedContext().firestore()]) {
+    for (const recordPath of paths) {
+      await assertFails(getDoc(doc(db, recordPath)));
+      await assertFails(setDoc(doc(db, recordPath), { status: 'completed' }));
+      await assertFails(deleteDoc(doc(db, recordPath)));
+    }
+  }
+});
+
 test('admin inbox is owner-only, server-created and can only be marked read', async () => {
   const path = 'adminNotifications/admin-demo/items/synthetic-admin-item';
   await testEnvironment.withSecurityRulesDisabled(async (context) => {
@@ -275,10 +292,10 @@ test('a stored cutoff rejects old clinical sessions without blocking fresh ones 
 });
 
 test('clients cannot add, lower, raise or remove the server-owned session cutoff', async () => {
-  const owner = userDatabase('student-demo');
+  const cutoff = Math.floor(Date.now() / 1000);
+  const owner = userDatabase('student-demo', { auth_time: cutoff });
   const reference = doc(owner, 'userProfiles/student-demo');
   await assertFails(updateDoc(reference, { authValidAfterSeconds: 0 }));
-  const cutoff = Math.floor(Date.now() / 1000);
   await testEnvironment.withSecurityRulesDisabled(async (context) => {
     await updateDoc(doc(context.firestore(), 'userProfiles/student-demo'), { authValidAfterSeconds: cutoff });
   });

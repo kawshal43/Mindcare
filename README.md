@@ -4,6 +4,8 @@ OUSL EEY4189 Group 09 Flutter workspace. The combined workspace connects student
 
 Use synthetic data with the local emulators. The combined implementation is prepared for a local web demo.
 
+For a demonstration from a GitHub checkout on another Windows laptop, follow the [clone-and-run guide](docs/windows-source-demo.md). One PowerShell launcher builds the three apps and starts their local backend. See the [delivery verification](docs/reports/delivery-verification.md) for actual tests and remaining platform checks.
+
 ## Workspace
 
 | Path | Purpose |

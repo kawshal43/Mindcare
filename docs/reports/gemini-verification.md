@@ -2,6 +2,8 @@
 
 Date: 7 December 2026, Sri Lanka time. Branch: `kawshal/AiImpl`.
 
+This record describes the initial implementation without a key. The later [delivery verification](delivery-verification.md) supersedes its pending real-key checks and records the full test and Windows-package results.
+
 ## Delivered steps
 
 1. `e19ab4d`: plan and local-secret ignore rules.

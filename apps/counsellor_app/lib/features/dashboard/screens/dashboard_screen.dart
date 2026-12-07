@@ -349,7 +349,8 @@ class _NextSessionCard extends StatelessWidget {
     } else if (booking != null) {
       title = booking!.studentAlias;
       details =
-          '${formatSessionStart(booking!.start)}\n30 minutes · Sri Lanka time';
+          '${formatSessionStart(booking!.start)}\n30 minutes · Sri Lanka time\n'
+          'Mode: ${sessionModeLabel(booking!.sessionMode)}';
     }
     return Container(
       width: double.infinity,

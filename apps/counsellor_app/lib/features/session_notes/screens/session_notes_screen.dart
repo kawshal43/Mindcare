@@ -36,10 +36,13 @@ class SessionNotesScreen extends StatefulWidget {
 
 class _SessionNotesScreenState extends State<SessionNotesScreen> {
   final TextEditingController _summaryController = TextEditingController();
+  final TextEditingController _followUpController = TextEditingController();
   StreamSubscription<SessionNote?>? _subscription;
   int _subscriptionVersion = 0;
+  int _sessionVersion = 0;
   SessionNote? _savedNote;
   String _baselineSummary = '';
+  String _baselineFollowUpPlan = '';
   bool _isLoading = true;
   bool _isDirty = false;
   bool _hasRemoteChange = false;
@@ -47,6 +50,7 @@ class _SessionNotesScreenState extends State<SessionNotesScreen> {
   bool _awaitingConfirmation = false;
   bool _isOpeningConversation = false;
   String? _submittedSummary;
+  String? _submittedFollowUpPlan;
   String? _loadError;
   String? _saveError;
   String? _saveMessage;
@@ -82,18 +86,22 @@ class _SessionNotesScreenState extends State<SessionNotesScreen> {
   }
 
   void _resetSession() {
+    _sessionVersion++;
     _subscriptionVersion++;
     unawaited(_subscription?.cancel());
     _subscription = null;
     _summaryController.clear();
+    _followUpController.clear();
     _savedNote = null;
     _baselineSummary = '';
+    _baselineFollowUpPlan = '';
     _isDirty = false;
     _hasRemoteChange = false;
     _isSaving = false;
     _awaitingConfirmation = false;
     _isOpeningConversation = false;
     _submittedSummary = null;
+    _submittedFollowUpPlan = null;
     _loadError = null;
     _saveError = null;
     _saveMessage = null;
@@ -135,12 +143,15 @@ class _SessionNotesScreenState extends State<SessionNotesScreen> {
             note.counsellorId != widget.profile.uid)) {
       setState(() {
         _summaryController.clear();
+        _followUpController.clear();
         _savedNote = null;
         _baselineSummary = '';
+        _baselineFollowUpPlan = '';
         _isDirty = false;
         _hasRemoteChange = false;
         _awaitingConfirmation = false;
         _submittedSummary = null;
+        _submittedFollowUpPlan = null;
         _saveMessage = null;
         _saveError = null;
         _isLoading = false;
@@ -150,32 +161,44 @@ class _SessionNotesScreenState extends State<SessionNotesScreen> {
       return;
     }
     final incoming = note?.summary ?? '';
+    final incomingFollowUpPlan = note?.followUpPlan ?? '';
     setState(() {
       _isLoading = false;
       _loadError = null;
       _savedNote = note;
       if (_submittedSummary != null &&
+          _submittedFollowUpPlan != null &&
           incoming == _submittedSummary &&
-          _summaryController.text.trim() == _submittedSummary) {
-        _confirmSave(incoming);
+          incomingFollowUpPlan == _submittedFollowUpPlan &&
+          _summaryController.text.trim() == _submittedSummary &&
+          _followUpController.text.trim() == _submittedFollowUpPlan) {
+        _confirmSave(incoming, incomingFollowUpPlan);
       } else if (_isDirty) {
-        if (incoming != _baselineSummary) _hasRemoteChange = true;
+        if (incoming != _baselineSummary ||
+            incomingFollowUpPlan != _baselineFollowUpPlan) {
+          _hasRemoteChange = true;
+        }
       } else {
         _baselineSummary = incoming;
+        _baselineFollowUpPlan = incomingFollowUpPlan;
         _summaryController.text = incoming;
+        _followUpController.text = incomingFollowUpPlan;
         _hasRemoteChange = false;
       }
     });
     _notifyDraftState();
   }
 
-  void _confirmSave(String summary) {
+  void _confirmSave(String summary, String followUpPlan) {
     _baselineSummary = summary;
+    _baselineFollowUpPlan = followUpPlan;
     _summaryController.text = summary;
+    _followUpController.text = followUpPlan;
     _isDirty = false;
     _hasRemoteChange = false;
     _awaitingConfirmation = false;
     _submittedSummary = null;
+    _submittedFollowUpPlan = null;
     _saveError = null;
     _saveMessage = 'Note saved.';
   }
@@ -193,8 +216,10 @@ class _SessionNotesScreenState extends State<SessionNotesScreen> {
 
   void _noteChanged(String value) {
     setState(() {
-      _isDirty = value != _baselineSummary;
+      _isDirty = _summaryController.text != _baselineSummary ||
+          _followUpController.text != _baselineFollowUpPlan;
       _submittedSummary = null;
+      _submittedFollowUpPlan = null;
       _saveError = null;
       _saveMessage = null;
     });
@@ -204,11 +229,14 @@ class _SessionNotesScreenState extends State<SessionNotesScreen> {
   void _useSavedNote() {
     setState(() {
       _baselineSummary = _savedNote?.summary ?? '';
+      _baselineFollowUpPlan = _savedNote?.followUpPlan ?? '';
       _summaryController.text = _baselineSummary;
+      _followUpController.text = _baselineFollowUpPlan;
       _isDirty = false;
       _hasRemoteChange = false;
       _saveError = null;
       _submittedSummary = null;
+      _submittedFollowUpPlan = null;
     });
     _notifyDraftState();
   }
@@ -216,18 +244,22 @@ class _SessionNotesScreenState extends State<SessionNotesScreen> {
   void _keepDraft() {
     setState(() {
       _baselineSummary = _savedNote?.summary ?? '';
-      _isDirty = _summaryController.text != _baselineSummary;
+      _baselineFollowUpPlan = _savedNote?.followUpPlan ?? '';
+      _isDirty = _summaryController.text != _baselineSummary ||
+          _followUpController.text != _baselineFollowUpPlan;
       _hasRemoteChange = false;
       _submittedSummary = null;
+      _submittedFollowUpPlan = null;
     });
     _notifyDraftState();
   }
 
-  bool _sameSession(String uid, String sessionId) {
+  bool _sameSession(String uid, String sessionId, int version) {
     return mounted &&
         _canAccessSession &&
         widget.profile.uid == uid &&
-        widget.booking?.id == sessionId;
+        widget.booking?.id == sessionId &&
+        version == _sessionVersion;
   }
 
   Future<void> _save() async {
@@ -244,31 +276,43 @@ class _SessionNotesScreenState extends State<SessionNotesScreen> {
       return;
     }
     final summary = _summaryController.text.trim();
+    final followUpPlan = _followUpController.text.trim();
     if (summary.isEmpty || summary.length > 10000) {
       setState(
           () => _saveError = 'Enter a note between 1 and 10000 characters.');
       return;
     }
+    if (followUpPlan.length > 10000) {
+      setState(() =>
+          _saveError = 'Keep the follow-up plan within 10000 characters.');
+      return;
+    }
     final uid = widget.profile.uid;
     final sessionId = booking!.id;
+    final version = _sessionVersion;
     setState(() {
       _isSaving = true;
       _awaitingConfirmation = true;
       _submittedSummary = summary;
+      _submittedFollowUpPlan = followUpPlan;
       _saveError = null;
       _saveMessage = null;
     });
     _notifyDraftState();
     try {
-      await messaging.saveSessionNote(sessionId, summary);
-      if (_sameSession(uid, sessionId) && _savedNote?.summary == summary) {
-        setState(() => _confirmSave(summary));
+      await messaging.saveSessionNote(sessionId, summary,
+          followUpPlan: followUpPlan);
+      if (_sameSession(uid, sessionId, version) &&
+          _savedNote?.summary == summary &&
+          _savedNote?.followUpPlan == followUpPlan) {
+        setState(() => _confirmSave(summary, followUpPlan));
       }
     } catch (_) {
-      if (_sameSession(uid, sessionId)) {
+      if (_sameSession(uid, sessionId, version)) {
         setState(() {
-          if (_savedNote?.summary == summary) {
-            _confirmSave(summary);
+          if (_savedNote?.summary == summary &&
+              _savedNote?.followUpPlan == followUpPlan) {
+            _confirmSave(summary, followUpPlan);
           } else {
             _awaitingConfirmation = false;
             _saveError =
@@ -277,7 +321,7 @@ class _SessionNotesScreenState extends State<SessionNotesScreen> {
         });
       }
     } finally {
-      if (_sameSession(uid, sessionId)) {
+      if (_sameSession(uid, sessionId, version)) {
         setState(() => _isSaving = false);
         _notifyDraftState();
       }
@@ -289,6 +333,7 @@ class _SessionNotesScreenState extends State<SessionNotesScreen> {
     if (action == null || _isOpeningConversation) return;
     final uid = widget.profile.uid;
     final sessionId = widget.booking!.id;
+    final version = _sessionVersion;
     setState(() {
       _isOpeningConversation = true;
       _conversationError = null;
@@ -296,12 +341,12 @@ class _SessionNotesScreenState extends State<SessionNotesScreen> {
     try {
       await action();
     } catch (_) {
-      if (_sameSession(uid, sessionId)) {
+      if (_sameSession(uid, sessionId, version)) {
         setState(() => _conversationError =
             'Could not open this conversation. Please retry.');
       }
     } finally {
-      if (_sameSession(uid, sessionId)) {
+      if (_sameSession(uid, sessionId, version)) {
         setState(() => _isOpeningConversation = false);
       }
     }
@@ -309,10 +354,12 @@ class _SessionNotesScreenState extends State<SessionNotesScreen> {
 
   @override
   void dispose() {
+    _sessionVersion++;
     widget.onDraftStateChanged?.call(false, false);
     _subscriptionVersion++;
     unawaited(_subscription?.cancel());
     _summaryController.dispose();
+    _followUpController.dispose();
     super.dispose();
   }
 
@@ -386,6 +433,7 @@ class _SessionNotesScreenState extends State<SessionNotesScreen> {
               ],
               const SizedBox(height: 16),
               TextFormField(
+                key: const ValueKey('note-summary'),
                 controller: _summaryController,
                 readOnly: !canWrite || isBusy,
                 minLines: 5,
@@ -396,8 +444,22 @@ class _SessionNotesScreenState extends State<SessionNotesScreen> {
                   labelText: _isDirty && !canWrite
                       ? 'Unsaved draft (read-only)'
                       : 'Session summary',
+                  hintText: 'Record observations and support provided.',
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                key: const ValueKey('note-follow-up'),
+                controller: _followUpController,
+                readOnly: !canWrite || isBusy,
+                minLines: 3,
+                maxLines: 8,
+                maxLength: 10000,
+                onChanged: _noteChanged,
+                decoration: const InputDecoration(
+                  labelText: 'Private follow-up plan (optional)',
                   hintText:
-                      'Record observations, support and agreed follow-up.',
+                      'Record agreed next steps. Only the assigned counsellor can read this plan.',
                 ),
               ),
               if (_hasRemoteChange) ...[
@@ -408,6 +470,10 @@ class _SessionNotesScreenState extends State<SessionNotesScreen> {
                 const Text('Latest saved note',
                     style: TextStyle(fontWeight: FontWeight.bold)),
                 Text(_savedNote?.summary ?? 'No saved note.'),
+                const SizedBox(height: 8),
+                const Text('Latest saved follow-up plan',
+                    style: TextStyle(fontWeight: FontWeight.bold)),
+                Text(_savedNote?.followUpPlan ?? ''),
                 Wrap(
                   spacing: 8,
                   children: [

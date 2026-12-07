@@ -397,8 +397,8 @@ void main() {
       ..noteSaveError = StateError('Unavailable');
     await pumpApp(tester, messaging, push: push);
     await openNotes(tester);
-    await tester.enterText(
-        find.byType(TextFormField), 'Preserve this private draft.');
+    await tester.enterText(find.byKey(const ValueKey('note-summary')),
+        'Preserve this private draft.');
     await tapText(tester, 'Save note');
     push.openedIds.add('update-1');
     await tester.pumpAndSettle();
@@ -406,7 +406,7 @@ void main() {
     expect(find.text('Leave this session note?'), findsNothing);
     expect(
         tester
-            .widget<TextFormField>(find.byType(TextFormField))
+            .widget<TextFormField>(find.byKey(const ValueKey('note-summary')))
             .controller!
             .text,
         'Preserve this private draft.');
@@ -414,6 +414,32 @@ void main() {
     await tapText(tester, 'Save note');
     expect(find.byType(SupportChatScreen), findsOneWidget);
     expect(messaging.readNotificationIds, ['update-1']);
+  });
+
+  testWidgets('queues a push while only the private follow-up plan is dirty',
+      (tester) async {
+    final push = TestMindCarePush();
+    final messaging = TestMindCareMessaging()
+      ..notifications = [update()]
+      ..sessions = [testSession(status: 'scheduled')];
+    messaging.notes['session-a12'] = const SessionNote(
+      sessionId: 'session-a12',
+      counsellorId: 'counsellor-1',
+      summary: 'Saved summary.',
+      followUpPlan: 'Saved private plan.',
+    );
+    await pumpApp(tester, messaging, push: push);
+    await openNotes(tester);
+    await tester.enterText(find.byKey(const ValueKey('note-follow-up')),
+        'A private plan that must survive.');
+    push.openedIds.add('update-1');
+    await tester.pumpAndSettle();
+    expect(messaging.loadedNotificationIds, isEmpty);
+    expect(find.byType(SupportChatScreen), findsNothing);
+    await tapText(tester, 'Save note');
+    expect(messaging.savedSummaries, ['Saved summary.']);
+    expect(messaging.savedFollowUpPlans, ['A private plan that must survive.']);
+    expect(find.byType(SupportChatScreen), findsOneWidget);
   });
 
   testWidgets('holds a push until a pending note save receives confirmation',
@@ -426,7 +452,8 @@ void main() {
       ..pendingNoteSave = completion.future;
     await pumpApp(tester, messaging, push: push);
     await openNotes(tester);
-    await tester.enterText(find.byType(TextFormField), 'Wait for this save.');
+    await tester.enterText(
+        find.byKey(const ValueKey('note-summary')), 'Wait for this save.');
     await tapText(tester, 'Save note');
     push.openedIds.add('update-1');
     await tester.pumpAndSettle();

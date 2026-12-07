@@ -29,6 +29,7 @@ void main() {
   }
 
   Future<void> tapText(WidgetTester tester, String text) async {
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text(text));
     await tester.pumpAndSettle();
     await tester.tap(find.text(text));
@@ -38,10 +39,38 @@ void main() {
   Future<void> chooseTime(
       WidgetTester tester, String button, int hour, int minute) async {
     await tapText(tester, button);
-    final fields = find.byType(TextFormField);
+    final fields = find.descendant(
+        of: find.byType(TimePickerDialog),
+        matching: find.byType(TextFormField));
     await tester.enterText(fields.at(0), hour.toString().padLeft(2, '0'));
     await tester.enterText(fields.at(1), minute.toString().padLeft(2, '0'));
     await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+  }
+
+  Widget bookingApp(TestMindCareMessaging messaging, SessionBooking booking,
+      {UserProfile? profile}) {
+    return MaterialApp(
+        home: Scaffold(
+            body: SingleChildScrollView(
+      child: SessionBookingCard(
+        key: const ValueKey('booking-under-test'),
+        booking: booking,
+        bookings: [booking],
+        profile: profile ?? counsellorProfile(),
+        messaging: messaging,
+        onOpenNotes: (_) {},
+      ),
+    )));
+  }
+
+  Future<void> chooseMode(WidgetTester tester, String label) async {
+    final selector = find.byType(DropdownButtonFormField<String>);
+    await tester.ensureVisible(selector);
+    await tester.pumpAndSettle();
+    await tester.tap(selector);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(label).last);
     await tester.pumpAndSettle();
   }
 
@@ -115,6 +144,170 @@ void main() {
     expect(find.text('Requests (1)'), findsOneWidget);
     expect(find.text('Student A12'), findsOneWidget);
     expect(find.text('Other counsellor student'), findsNothing);
+  });
+
+  testWidgets(
+      'waits for confirmed mode and meeting instructions as well as status',
+      (tester) async {
+    final booking = testSession();
+    final messaging = TestMindCareMessaging()..autoEmitResponses = false;
+    addTearDown(messaging.close);
+    await tester.pumpWidget(bookingApp(messaging, booking));
+    await tester.pumpAndSettle();
+    expect(find.text('Mode: Not specified'), findsOneWidget);
+    await chooseMode(tester, 'Campus');
+    await tester.enterText(
+        find.byKey(const ValueKey('meeting-details-session-a12')),
+        '  Wellbeing centre, room 2  ');
+    await tapText(tester, 'Accept requested time');
+    expect(messaging.responseModes, ['campus']);
+    expect(messaging.responseMeetingDetails, ['Wellbeing centre, room 2']);
+    await tester.pumpWidget(bookingApp(
+        messaging,
+        testSession(
+            status: 'scheduled', requestedStart: booking.requestedStart)));
+    await tester.pumpAndSettle();
+    expect(find.text('Waiting for the schedule to refresh.'), findsOneWidget);
+    expect(find.text('Mode: Not specified'), findsOneWidget);
+    await tester.pumpWidget(bookingApp(
+        messaging,
+        testSession(
+            status: 'scheduled',
+            requestedStart: booking.requestedStart,
+            sessionMode: 'campus',
+            meetingDetails: 'Wellbeing centre, room 2')));
+    await tester.pumpAndSettle();
+    expect(find.text('Waiting for the schedule to refresh.'), findsNothing);
+    expect(find.text('Mode: Campus'), findsOneWidget);
+    expect(find.text('Meeting instructions: Wellbeing centre, room 2'),
+        findsOneWidget);
+  });
+
+  testWidgets(
+      'retains failed meeting drafts and reschedules with the same details',
+      (tester) async {
+    final booking = testSession(
+        status: 'scheduled',
+        sessionMode: 'campus',
+        meetingDetails: 'Original campus room');
+    final messaging = TestMindCareMessaging()
+      ..sessions = [booking]
+      ..responseError =
+          StateError('That time is already booked. Choose another time.');
+    await pumpApp(tester, messaging);
+    await tapText(tester, 'View schedule');
+    await chooseMode(tester, 'Online');
+    await tester.enterText(
+        find.byKey(const ValueKey('meeting-details-session-a12')),
+        'Please use the meeting details agreed in chat.');
+    await tapText(tester, 'Reschedule session');
+    expect(find.text('Mode: Campus'), findsOneWidget);
+    expect(
+        tester
+            .widget<TextFormField>(
+                find.byKey(const ValueKey('meeting-details-session-a12')))
+            .controller!
+            .text,
+        'Please use the meeting details agreed in chat.');
+    messaging.responseError = null;
+    await tapText(tester, 'Reschedule session');
+    expect(messaging.responseModes, ['online', 'online']);
+    expect(messaging.responseMeetingDetails.toSet(),
+        {'Please use the meeting details agreed in chat.'});
+    expect(find.text('Mode: Online'), findsOneWidget);
+    expect(
+        find.text(
+            'Meeting instructions: Please use the meeting details agreed in chat.'),
+        findsOneWidget);
+  });
+
+  testWidgets(
+      'bounds public meeting instructions and preserves details on cancellation',
+      (tester) async {
+    final messaging = TestMindCareMessaging()
+      ..sessions = [
+        testSession(
+            status: 'scheduled',
+            sessionMode: 'campus',
+            meetingDetails: 'Room 2'),
+      ];
+    await pumpApp(tester, messaging);
+    await tapText(tester, 'View schedule');
+    final instructions =
+        find.byKey(const ValueKey('meeting-details-session-a12'));
+    await tester.enterText(instructions, 'A' * 501);
+    expect(tester.widget<TextFormField>(instructions).controller!.text.length,
+        500);
+    await tapText(tester, 'Cancel session');
+    expect(messaging.responseModes, [null]);
+    expect(messaging.responseMeetingDetails, [null]);
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Session requests');
+    await tapText(tester, 'History (1)');
+    expect(find.text('Mode: Campus'), findsOneWidget);
+    expect(find.text('Meeting instructions: Room 2'), findsOneWidget);
+    expect(find.byType(DropdownButtonFormField<String>), findsNothing);
+    expect(find.byKey(const ValueKey('meeting-details-session-a12')),
+        findsNothing);
+  });
+
+  testWidgets(
+      'clears meeting drafts and ignores a late result after a booking change',
+      (tester) async {
+    final completion = Completer<void>();
+    final messaging = TestMindCareMessaging()
+      ..pendingResponse = completion.future
+      ..responseError = StateError('Old booking failure');
+    addTearDown(messaging.close);
+    await tester.pumpWidget(bookingApp(messaging, testSession()));
+    await tester.pumpAndSettle();
+    await chooseMode(tester, 'Online');
+    await tester.enterText(
+        find.byKey(const ValueKey('meeting-details-session-a12')),
+        'Old booking instructions');
+    await tapText(tester, 'Accept requested time');
+    await tester.pumpWidget(bookingApp(
+        messaging,
+        testSession(
+            id: 'session-b08',
+            sessionMode: 'campus',
+            meetingDetails: 'New room')));
+    await tester.pumpAndSettle();
+    completion.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Old booking failure'), findsNothing);
+    expect(find.textContaining('Old booking instructions'), findsNothing);
+    expect(
+        tester
+            .widget<TextFormField>(
+                find.byKey(const ValueKey('meeting-details-session-b08')))
+            .controller!
+            .text,
+        'New room');
+    expect(find.text('Saving session change...'), findsNothing);
+  });
+
+  testWidgets('meeting controls support large text with the keyboard open',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 220);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.8;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final messaging = TestMindCareMessaging()..sessions = [testSession()];
+    await pumpApp(tester, messaging);
+    await tapText(tester, 'Session requests');
+    await chooseMode(tester, 'Campus');
+    await tester.enterText(
+        find.byKey(const ValueKey('meeting-details-session-a12')), 'Room 2');
+    await tapText(tester, 'Accept requested time');
+    expect(messaging.responseModes, ['campus']);
+    expect(messaging.responseMeetingDetails, ['Room 2']);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(
@@ -421,10 +614,10 @@ void main() {
             .booking!
             .id,
         'actual-booking-id');
-    expect(find.byType(TextFormField), findsOneWidget);
+    expect(find.byType(TextFormField), findsNWidgets(2));
     expect(
         tester
-            .widget<TextFormField>(find.byType(TextFormField))
+            .widget<TextFormField>(find.byKey(const ValueKey('note-summary')))
             .controller!
             .text,
         isEmpty);

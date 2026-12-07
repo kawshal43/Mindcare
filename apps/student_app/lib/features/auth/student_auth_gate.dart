@@ -109,6 +109,7 @@ class _StudentProfileGate extends StatefulWidget {
 
 class _StudentProfileGateState extends State<_StudentProfileGate> {
   late Stream<UserProfile?> _profile = widget.auth.watchProfile(widget.userId);
+  String _recoveryName = '';
 
   void _retry() {
     setState(() => _profile = widget.auth.watchProfile(widget.userId));
@@ -142,10 +143,16 @@ class _StudentProfileGateState extends State<_StudentProfileGate> {
         final profile = snapshot.data;
         if (profile == null) {
           _closeAccountRoutes();
+          final needsVerification = widget.auth.emailVerificationRequired;
           return _AccountMessage(
             title: 'Finish setting up your account',
-            message:
-                'Your sign-in is saved. Add your name to finish your student profile.',
+            message: needsVerification
+                ? 'Verify your email using the link in your inbox, then enter your full name and complete your student profile. University email eligibility is checked when you finish.'
+                : 'Your sign-in is saved. Enter your full name to complete your student profile. University email eligibility is checked when you finish.',
+            initialDisplayName: _recoveryName,
+            onDisplayNameChanged: (value) => _recoveryName = value,
+            onSendVerification:
+                needsVerification ? widget.auth.sendVerificationEmail : null,
             onRecover: (displayName) =>
                 widget.auth.completeStudentProfile(displayName: displayName),
             onRetry: _retry,
@@ -198,6 +205,9 @@ class _AccountMessage extends StatefulWidget {
     this.onRetry,
     this.onRecover,
     this.onSignOut,
+    this.initialDisplayName = '',
+    this.onDisplayNameChanged,
+    this.onSendVerification,
   });
 
   final String title;
@@ -205,6 +215,9 @@ class _AccountMessage extends StatefulWidget {
   final VoidCallback? onRetry;
   final Future<void> Function(String displayName)? onRecover;
   final Future<void> Function()? onSignOut;
+  final String initialDisplayName;
+  final ValueChanged<String>? onDisplayNameChanged;
+  final Future<bool> Function()? onSendVerification;
 
   @override
   State<_AccountMessage> createState() => _AccountMessageState();
@@ -213,8 +226,43 @@ class _AccountMessage extends StatefulWidget {
 class _AccountMessageState extends State<_AccountMessage> {
   bool _busy = false;
   String? _error;
+  String? _notice;
+  bool _verificationFinished = false;
+  bool _resending = false;
   final _formKey = GlobalKey<FormState>();
-  String _displayName = '';
+  late String _displayName = widget.initialDisplayName;
+
+  Future<void> _sendVerification() async {
+    if (_busy || widget.onSendVerification == null) return;
+    setState(() {
+      _busy = true;
+      _resending = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      final sent = await widget.onSendVerification!();
+      if (mounted) {
+        setState(() {
+          _verificationFinished = !sent;
+          _notice = sent
+              ? 'Verification email requested. Check your inbox, open the link, then complete your profile.'
+              : 'No verification email was needed. Complete your profile to continue.';
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = studentAuthMessage(error));
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _resending = false;
+        });
+      }
+    }
+  }
 
   void _recover() {
     if (_formKey.currentState?.validate() ?? false) {
@@ -226,6 +274,7 @@ class _AccountMessageState extends State<_AccountMessage> {
     setState(() {
       _busy = true;
       _error = null;
+      _notice = null;
     });
     try {
       await action();
@@ -258,6 +307,10 @@ class _AccountMessageState extends State<_AccountMessage> {
                     style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 12),
                 Text(widget.message),
+                if (_notice != null) ...[
+                  const SizedBox(height: 12),
+                  Semantics(liveRegion: true, child: Text(_notice!)),
+                ],
                 if (_error != null) ...[
                   const SizedBox(height: 12),
                   Text(_error!,
@@ -269,10 +322,14 @@ class _AccountMessageState extends State<_AccountMessage> {
                   Form(
                     key: _formKey,
                     child: TextFormField(
+                      initialValue: widget.initialDisplayName,
                       decoration: const InputDecoration(labelText: 'Full name'),
                       enabled: !_busy,
                       keyboardType: TextInputType.name,
-                      onChanged: (value) => _displayName = value,
+                      onChanged: (value) {
+                        _displayName = value;
+                        widget.onDisplayNameChanged?.call(value);
+                      },
                       validator: (value) {
                         final name = value?.trim() ?? '';
                         if (name.isEmpty) {
@@ -294,6 +351,13 @@ class _AccountMessageState extends State<_AccountMessage> {
                   TextButton(
                     onPressed: _busy ? null : widget.onRetry,
                     child: const Text('Retry'),
+                  ),
+                if (widget.onSendVerification != null && !_verificationFinished)
+                  TextButton(
+                    onPressed: _busy ? null : _sendVerification,
+                    child: Text(_resending
+                        ? 'Sending verification...'
+                        : 'Resend verification email'),
                   ),
                 if (widget.onSignOut != null)
                   TextButton(

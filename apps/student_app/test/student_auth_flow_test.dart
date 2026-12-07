@@ -121,6 +121,85 @@ void main() {
     expect(find.byType(StudentDashboardScreen), findsOneWidget);
   });
 
+  testWidgets(
+      'unverified recovery resends without granting access and preserves the name',
+      (tester) async {
+    final auth = TestStudentAuth(userId: 'student-a')
+      ..emailVerificationRequired = true
+      ..verificationWait = Completer<bool>();
+    await pumpApp(tester, auth);
+    expect(
+        find.textContaining('Verify your email using the link in your inbox'),
+        findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), ' Pending Student ');
+    await tapText(tester, 'Resend verification email');
+
+    expect(auth.verificationSendCount, 1);
+    expect(find.text('Sending verification...'), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNull);
+    expect(find.byType(StudentDashboardScreen), findsNothing);
+    auth.verificationWait!.complete(true);
+    await tester.pumpAndSettle();
+    expect(
+        find.text(
+            'Verification email requested. Check your inbox, open the link, then complete your profile.'),
+        findsOneWidget);
+    expect(auth.profiles['student-a'], isNull);
+
+    await tapText(tester, 'Complete profile');
+    expect(
+        find.text(
+            'Open the verification link in your email, then retry account setup.'),
+        findsOneWidget);
+    await tapText(tester, 'Retry');
+    expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        ' Pending Student ');
+    expect(find.byType(StudentDashboardScreen), findsNothing);
+  });
+
+  testWidgets(
+      'verification resend failure is safe and keeps recovery available',
+      (tester) async {
+    final auth = TestStudentAuth(userId: 'student-a')
+      ..emailVerificationRequired = true
+      ..verificationFailure = StateError(
+          'Unable to send the verification email. Please retry from account setup.');
+    await pumpApp(tester, auth);
+    await tester.enterText(find.byType(TextFormField), 'Test Student');
+    await tapText(tester, 'Resend verification email');
+
+    expect(
+        find.text(
+            'Unable to send the verification email. Please retry from account setup.'),
+        findsOneWidget);
+    expect(auth.profiles['student-a'], isNull);
+    expect(find.text('Resend verification email'), findsOneWidget);
+    expect(tester.widget<TextFormField>(find.byType(TextFormField)).enabled,
+        isTrue);
+  });
+
+  testWidgets(
+      'already verified resend result still requires profile completion',
+      (tester) async {
+    final auth = TestStudentAuth(userId: 'student-a')
+      ..emailVerificationRequired = true
+      ..verificationSent = false;
+    await pumpApp(tester, auth);
+    await tester.enterText(find.byType(TextFormField), 'Verified Student');
+    await tapText(tester, 'Resend verification email');
+
+    expect(
+        find.text(
+            'No verification email was needed. Complete your profile to continue.'),
+        findsOneWidget);
+    expect(find.byType(StudentDashboardScreen), findsNothing);
+    expect(auth.profiles['student-a'], isNull);
+    await tapText(tester, 'Complete profile');
+    expect(find.byType(StudentDashboardScreen), findsOneWidget);
+  });
+
   testWidgets('profile load failure has a safe retry', (tester) async {
     final auth = TestStudentAuth(userId: 'student-a', profile: studentProfile())
       ..failProfile = true;
@@ -349,6 +428,12 @@ class TestStudentAuth extends Fake implements MindCareAuth {
   String? previousPassword;
   String? changedPassword;
   int signOutCount = 0;
+  @override
+  bool emailVerificationRequired = false;
+  int verificationSendCount = 0;
+  bool verificationSent = true;
+  StateError? verificationFailure;
+  Completer<bool>? verificationWait;
 
   @override
   Stream<String?> get userIds async* {
@@ -406,7 +491,21 @@ class TestStudentAuth extends Fake implements MindCareAuth {
   @override
   Future<void> completeStudentProfile({String? displayName}) async {
     recoveryName = displayName;
+    if (emailVerificationRequired) {
+      throw StateError(
+          'Open the verification link in your email, then retry account setup.');
+    }
     emitProfile(studentProfile(uid: userId!, name: displayName!));
+  }
+
+  @override
+  Future<bool> sendVerificationEmail() async {
+    verificationSendCount++;
+    if (verificationFailure != null) throw verificationFailure!;
+    final sent =
+        await (verificationWait?.future ?? Future.value(verificationSent));
+    if (!sent) emailVerificationRequired = false;
+    return sent;
   }
 
   @override

@@ -381,8 +381,10 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         TextButton(
-                                          onPressed: () =>
-                                              _openEditResourceDialog(resource),
+                                          onPressed: widget.saving
+                                              ? null
+                                              : () => _openEditResourceDialog(
+                                                  resource),
                                           child: const Text(
                                             'Edit',
                                             style: TextStyle(
@@ -393,8 +395,10 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
                                           ),
                                         ),
                                         TextButton(
-                                          onPressed: () =>
-                                              _confirmDeleteResource(resource),
+                                          onPressed: widget.saving
+                                              ? null
+                                              : () => _confirmDeleteResource(
+                                                  resource),
                                           child: const Text(
                                             'Delete',
                                             style: TextStyle(

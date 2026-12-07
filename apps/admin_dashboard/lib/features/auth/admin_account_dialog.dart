@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'admin_auth.dart';
+import 'admin_email_change_dialog.dart';
 
 class AdminAccountDialog extends StatefulWidget {
   const AdminAccountDialog(
@@ -130,6 +131,16 @@ class _AdminAccountDialogState extends State<AdminAccountDialog> {
     }
   }
 
+  Future<void> _openEmailChange() async {
+    if (_isSaving) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) =>
+          AdminEmailChangeDialog(auth: widget.auth, account: _account),
+    );
+    if (mounted) await _refreshAccount();
+  }
+
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
@@ -142,6 +153,9 @@ class _AdminAccountDialogState extends State<AdminAccountDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Sign-in email: ${_account.email}'),
+            TextButton(
+                onPressed: _isSaving ? null : _openEmailChange,
+                child: const Text('Change email')),
             const SizedBox(height: 16),
             Form(
               key: _nameForm,

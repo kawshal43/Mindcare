@@ -7,11 +7,13 @@ class AdminAccount {
     required this.uid,
     required this.email,
     required this.displayName,
+    required this.emailVerified,
   });
 
   final String uid;
   final String email;
   final String displayName;
+  final bool emailVerified;
 }
 
 class AdminAuth {
@@ -81,6 +83,7 @@ class AdminAuth {
         uid: currentUser.uid,
         email: email,
         displayName: currentUser.displayName?.trim() ?? '',
+        emailVerified: currentUser.emailVerified,
       );
     }
     return null;
@@ -178,16 +181,44 @@ class AdminAuth {
   }
 
   Future<void> resetPassword(String value) async {
+    final email = _validatedEmail(value);
+    try {
+      await _firebaseAuth.sendPasswordResetEmail(email: email);
+    } on FirebaseAuthException catch (error) {
+      if (error.code != 'user-not-found') rethrow;
+    }
+  }
+
+  Future<AdminAccount> requestEmailChange(
+    String value,
+    String currentPassword, {
+    required String expectedUid,
+  }) async {
+    final email = _validatedEmail(value);
+    if (currentPassword.isEmpty || currentPassword.length > 4096) {
+      throw ArgumentError('Enter your current password.');
+    }
+    final account = await refreshAccount(expectedUid: expectedUid);
+    if (email.toLowerCase() == account.email.toLowerCase()) {
+      throw ArgumentError('Enter a different email address.');
+    }
+    await _currentUser(expectedUid).reauthenticateWithCredential(
+      EmailAuthProvider.credential(
+          email: account.email, password: currentPassword),
+    );
+    await refreshAccount(expectedUid: expectedUid);
+    await _currentUser(expectedUid).verifyBeforeUpdateEmail(email);
+    // A requested address is not the sign-in address until Firebase confirms it.
+    return refreshAccount(expectedUid: expectedUid);
+  }
+
+  String _validatedEmail(String value) {
     final email = value.trim();
     if (email.isEmpty ||
         email.length > 254 ||
         !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
       throw ArgumentError('Enter a valid email address.');
     }
-    try {
-      await _firebaseAuth.sendPasswordResetEmail(email: email);
-    } on FirebaseAuthException catch (error) {
-      if (error.code != 'user-not-found') rethrow;
-    }
+    return email;
   }
 }

@@ -99,6 +99,19 @@ class TestUser extends Fake implements User {
   Completer<void>? tokenWait;
   Future<void> Function()? onReload;
   FirebaseAuthException? nameError;
+  FirebaseAuthException? emailChangeError;
+  Completer<void>? emailChangeWait;
+  final requestedEmails = <String>[];
+  @override
+  bool emailVerified = false;
+
+  void completeEmailVerification(String newEmail) {
+    auth?.accounts.remove(email);
+    email = newEmail;
+    emailVerified = true;
+    auth?.accounts[email] = this;
+    auth?.emitCurrentUser();
+  }
 
   @override
   Future<IdTokenResult> getIdTokenResult([bool forceRefresh = false]) async {
@@ -141,6 +154,15 @@ class TestUser extends Fake implements User {
     operations.add('updatePassword');
     password = newPassword;
     auth?.emitCurrentUser();
+  }
+
+  @override
+  Future<void> verifyBeforeUpdateEmail(String newEmail,
+      [ActionCodeSettings? actionCodeSettings]) async {
+    operations.add('verifyBeforeUpdateEmail');
+    if (emailChangeWait != null) await emailChangeWait!.future;
+    if (emailChangeError != null) throw emailChangeError!;
+    requestedEmails.add(newEmail);
   }
 }
 

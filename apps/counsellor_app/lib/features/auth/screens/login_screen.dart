@@ -160,7 +160,8 @@ class _LoginScreenState extends State<LoginScreen> {
               Center(
                 child: Image.asset(
                   'assets/images/mindcare_logo.png',
-                  width: 200,
+                  width: 150,
+                  height: 68,
                   fit: BoxFit.contain,
                   semanticLabel: 'MindCare',
                 ),

@@ -1,9 +1,25 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { campusDateFor, parseUtcStart, sessionIdFor, validateCampusSlot } = require('../src/sessions');
+const { campusDateFor, parseUtcStart, sessionIdFor, validateCampusSlot, readSessionMode, readMeetingDetails } = require('../src/sessions');
 
 const officeHours = { isOnDuty: true, workingStartMinutes: 540, workingEndMinutes: 1020 };
 const now = Date.parse('2026-12-01T00:00:00Z');
+
+test('session modes retain an honest default for older records', () => {
+  assert.equal(readSessionMode(undefined), 'unspecified');
+  for (const mode of ['online', 'campus', 'unspecified']) assert.equal(readSessionMode(mode), mode);
+  for (const mode of [null, '', 'video-call', {}, 1]) {
+    assert.throws(() => readSessionMode(mode), { code: 'invalid-argument' });
+  }
+});
+
+test('meeting instructions are optional plain text with a bounded length', () => {
+  assert.equal(readMeetingDetails(undefined), '');
+  assert.equal(readMeetingDetails('  Campus room 2  '), 'Campus room 2');
+  for (const details of [null, 1, {}, 'x'.repeat(501)]) {
+    assert.throws(() => readMeetingDetails(details), { code: 'invalid-argument' });
+  }
+});
 
 test('session timestamps accept UTC whole minutes and reject invalid or normalized dates', () => {
   assert.equal(parseUtcStart('2027-01-04T03:30:00.000000Z').toDate().toISOString(), '2027-01-04T03:30:00.000Z');

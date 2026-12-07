@@ -139,6 +139,19 @@ async function seedSessionForNotes(sessionId, status, withNote = true) {
   });
 }
 
+test('follow-up plans stay private and accept bounded text on legacy notes', async () => {
+  await seedSessionForNotes('follow-up-demo', 'scheduled');
+  const note = doc(userDatabase('counsellor-demo'), 'sessionNotes/follow-up-demo');
+  await assertSucceeds(updateDoc(note, { followUpPlan: 'Synthetic agreed follow-up', updatedAt: serverTimestamp() }));
+  await assertSucceeds(getDoc(note));
+  await assertFails(updateDoc(note, { followUpPlan: 'x'.repeat(10001), updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(note, { followUpPlan: 7, updatedAt: serverTimestamp() }));
+  for (const db of [userDatabase('student-demo'), userDatabase('other-counsellor-demo'), userDatabase('admin-demo', { admin: true })]) {
+    await assertFails(getDoc(doc(db, 'sessionNotes/follow-up-demo')));
+  }
+  await assertSucceeds(updateDoc(note, { followUpPlan: '', updatedAt: serverTimestamp() }));
+});
+
 before(async () => {
   const projectId = process.env.GCLOUD_PROJECT || 'demo-mindcare';
   if (!projectId.startsWith('demo-')) {

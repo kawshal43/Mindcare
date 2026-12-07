@@ -370,7 +370,9 @@ class TestSessions extends Fake implements MindCareMessaging {
 
   @override
   Future<String> requestSession(String conversationId, DateTime start,
-      {required String requestId, String topic = ''}) async {
+      {required String requestId,
+      String topic = '',
+      String sessionMode = 'unspecified'}) async {
     requestCount++;
     requestIds.add(requestId);
     requestedConversation = conversationId;
@@ -385,7 +387,9 @@ class TestSessions extends Fake implements MindCareMessaging {
 
   @override
   Future<void> respondToSession(String sessionId, String status,
-      {DateTime? scheduledStart}) async {
+      {DateTime? scheduledStart,
+      String? sessionMode,
+      String? meetingDetails}) async {
     cancelledId = sessionId;
     cancelledStatus = status;
     if (cancelFailure) {

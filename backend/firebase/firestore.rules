@@ -196,13 +196,14 @@ service cloud.firestore {
 
       function validNote(note) {
         return note.keys().hasAll(['sessionId', 'counsellorId', 'summary', 'updatedAt'])
-          && note.keys().hasOnly(['sessionId', 'counsellorId', 'summary', 'updatedAt'])
+          && note.keys().hasOnly(['sessionId', 'counsellorId', 'summary', 'followUpPlan', 'updatedAt'])
           && note.sessionId == sessionId
           && note.counsellorId == request.auth.uid
           && note.summary is string
           && note.summary.size() > 0
           && note.summary.size() <= 10000
           && note.summary.matches('[\\s\\S]*\\S[\\s\\S]*')
+          && (!('followUpPlan' in note) || (note.followUpPlan is string && note.followUpPlan.size() <= 10000))
           && note.updatedAt is timestamp;
       }
 

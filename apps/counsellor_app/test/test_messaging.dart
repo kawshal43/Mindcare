@@ -359,7 +359,9 @@ class TestMindCareMessaging extends Fake implements MindCareMessaging {
 
   @override
   Future<void> respondToSession(String sessionId, String status,
-      {DateTime? scheduledStart}) async {
+      {DateTime? scheduledStart,
+      String? sessionMode,
+      String? meetingDetails}) async {
     responseIds.add(sessionId);
     responseStatuses.add(status);
     responseStarts.add(scheduledStart);
@@ -409,7 +411,8 @@ class TestMindCareMessaging extends Fake implements MindCareMessaging {
   }
 
   @override
-  Future<void> saveSessionNote(String sessionId, String summary) async {
+  Future<void> saveSessionNote(String sessionId, String summary,
+      {String? followUpPlan}) async {
     final ownerId = noteOwnerId;
     savedNoteIds.add(sessionId);
     savedSummaries.add(summary);

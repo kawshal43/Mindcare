@@ -163,8 +163,8 @@ class _StudentBreathingScreenState extends State<StudentBreathingScreen>
                                           ? '${4 - _seconds % 4} sec'
                                           : 'At your own pace',
                                       textAlign: TextAlign.center,
-                                      style: const TextStyle(
-                                          fontSize: 10,
+                                      style: TextStyle(
+                                          fontSize: _running ? 16 : 10,
                                           color: Color(0xFF14223B))),
                                 ]),
                           ),

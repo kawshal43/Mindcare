@@ -196,22 +196,26 @@ class MindCareMessaging {
         .map((snapshot) {
       final alerts = <RiskAlert>[];
       for (final doc in snapshot.docs) {
-        final data = doc.data();
-        alerts.add(RiskAlert(
-            id: doc.id,
-            conversationId: data['conversationId'] as String,
-            messageId: data['messageId'] as String,
-            counsellorId: data['counsellorId'] as String,
-            studentAlias: data['studentAlias'] as String,
-            reason: data['reason'] as String,
-            status: data['status'] as String,
-            createdAt: _date(data['createdAt']),
-            acknowledgedAt: _date(data['acknowledgedAt']),
-            reviewedAt: _date(data['reviewedAt']),
-            reviewNote: data['reviewNote'] as String? ?? ''));
+        alerts.add(_alert(doc));
       }
       return alerts;
     });
+  }
+
+  Future<RiskAlert> loadAlert(String alertId) async {
+    try {
+      final snapshot = await _firestore
+          .collection('riskAlerts')
+          .doc(alertId)
+          .get(const GetOptions(source: Source.server));
+      if (!snapshot.exists) {
+        throw StateError('This alert is no longer available.');
+      }
+      return _alert(snapshot);
+    } catch (_) {
+      throw StateError(
+          'Unable to open this alert. Please retry from your review list.');
+    }
   }
 
   Future<ChatMessage> loadAlertMessage(RiskAlert alert) async {
@@ -243,25 +247,32 @@ class MindCareMessaging {
         .doc(uid)
         .collection('items')
         .orderBy('createdAt', descending: true)
-        .limit(100)
         .snapshots()
         .map((snapshot) {
       final notifications = <AppNotification>[];
       for (final doc in snapshot.docs) {
-        final data = doc.data();
-        notifications.add(AppNotification(
-            id: doc.id,
-            title: data['title'] as String,
-            body: data['body'] as String,
-            type: data['type'] as String,
-            conversationId: data['conversationId'] as String,
-            alertId: data['alertId'] as String?,
-            createdAt: _date(data['createdAt']),
-            isRead: data['isRead'] == true,
-            pushStatus: data['pushStatus'] as String? ?? 'pending'));
+        notifications.add(_notification(doc));
       }
       return notifications;
     });
+  }
+
+  Future<AppNotification> loadNotification(String notificationId) async {
+    try {
+      final snapshot = await _firestore
+          .collection('userNotifications')
+          .doc(_uid)
+          .collection('items')
+          .doc(notificationId)
+          .get(const GetOptions(source: Source.server));
+      if (!snapshot.exists) {
+        throw StateError('This update is no longer available.');
+      }
+      return _notification(snapshot);
+    } catch (_) {
+      throw StateError(
+          'Unable to open this update. Please retry from your notification list.');
+    }
   }
 
   Future<void> markNotificationRead(String notificationId) async {
@@ -277,7 +288,8 @@ class MindCareMessaging {
     }
   }
 
-  String createSessionRequestId() => _firestore.collection('sessionRequests').doc().id;
+  String createSessionRequestId() =>
+      _firestore.collection('sessionRequests').doc().id;
 
   Future<String> requestSession(String conversationId, DateTime start,
       {required String requestId, String topic = ''}) async {
@@ -378,6 +390,37 @@ class MindCareMessaging {
         text: data['text'] as String,
         sentAt: _date(data['sentAt']),
         isPending: snapshot.metadata.hasPendingWrites);
+  }
+
+  RiskAlert _alert(DocumentSnapshot<Map<String, dynamic>> snapshot) {
+    final data = snapshot.data()!;
+    return RiskAlert(
+        id: snapshot.id,
+        conversationId: data['conversationId'] as String,
+        messageId: data['messageId'] as String,
+        counsellorId: data['counsellorId'] as String,
+        studentAlias: data['studentAlias'] as String,
+        reason: data['reason'] as String,
+        status: data['status'] as String,
+        createdAt: _date(data['createdAt']),
+        acknowledgedAt: _date(data['acknowledgedAt']),
+        reviewedAt: _date(data['reviewedAt']),
+        reviewNote: data['reviewNote'] as String? ?? '');
+  }
+
+  AppNotification _notification(
+      DocumentSnapshot<Map<String, dynamic>> snapshot) {
+    final data = snapshot.data()!;
+    return AppNotification(
+        id: snapshot.id,
+        title: data['title'] as String,
+        body: data['body'] as String,
+        type: data['type'] as String,
+        conversationId: data['conversationId'] as String,
+        alertId: data['alertId'] as String?,
+        createdAt: _date(data['createdAt']),
+        isRead: data['isRead'] == true,
+        pushStatus: data['pushStatus'] as String? ?? 'pending');
   }
 
   DateTime? _date(dynamic value) {

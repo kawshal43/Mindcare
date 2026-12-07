@@ -4,19 +4,23 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:mindcare_core/mindcare_core.dart';
 
 import 'firebase_connection.dart';
+import 'mindcare_push.dart';
 
 class MindCareAuth {
   MindCareAuth(
       {FirebaseAuth? auth,
       FirebaseFirestore? firestore,
-      FirebaseFunctions? functions})
+      FirebaseFunctions? functions,
+      Future<UserProfile?> Function(String uid)? profileLoader})
       : _auth = auth ?? FirebaseConnection.auth,
         _firestore = firestore ?? FirebaseConnection.firestore,
-        _functions = functions ?? FirebaseConnection.functions;
+        _functions = functions ?? FirebaseConnection.functions,
+        _profileLoader = profileLoader;
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
   final FirebaseFunctions _functions;
+  final Future<UserProfile?> Function(String uid)? _profileLoader;
 
   Stream<String?> get userIds =>
       _auth.idTokenChanges().map((user) => user?.uid);
@@ -25,7 +29,8 @@ class MindCareAuth {
     return _firestore
         .collection('userProfiles')
         .doc(uid)
-        .snapshots()
+        .snapshots(includeMetadataChanges: true)
+        .where((snapshot) => !snapshot.metadata.hasPendingWrites)
         .map((snapshot) {
       final data = snapshot.data();
       if (data == null) {
@@ -37,38 +42,56 @@ class MindCareAuth {
 
   Future<void> signIn(String email, String password,
       {required String role}) async {
+    String? accessMessage;
     try {
       final result = await _auth.signInWithEmailAndPassword(
           email: email.trim(), password: password);
       final uid = result.user!.uid;
-      final snapshot =
-          await _firestore.collection('userProfiles').doc(uid).get();
-      final data = snapshot.data();
-      if (data == null) {
+      final profile = await _loadProfile(uid);
+      if (profile == null) {
         // The student gate offers a retry after a partially completed registration.
         if (role == 'student') {
           return;
         }
-        throw StateError(
-            'Your account profile is not ready. Contact the administrator.');
+        accessMessage =
+            'Your account profile is not ready. Contact the administrator.';
+        throw StateError(accessMessage);
       }
-      final profile = UserProfile.fromMap(uid, data);
       if (profile.role != role) {
-        throw StateError('This account does not have $role access.');
+        accessMessage = 'This account does not have $role access.';
+        throw StateError(accessMessage);
       }
       if (!profile.isActive) {
-        throw StateError('This account has been disabled.');
+        accessMessage = 'This account has been disabled.';
+        throw StateError(accessMessage);
       }
     } on FirebaseAuthException catch (error) {
       throw StateError(_authMessage(error.code));
-    } catch (error) {
-      await _auth.signOut();
-      if (error is StateError) {
-        rethrow;
+    } catch (_) {
+      try {
+        await _auth.signOut();
+      } catch (_) {
+        // The app gates still deny missing, disabled and incorrect-role profiles.
       }
-      throw StateError(
+      throw StateError(accessMessage ??
           'Unable to load your account. Check your connection and try again.');
     }
+  }
+
+  Future<UserProfile?> _loadProfile(String uid) async {
+    final loader = _profileLoader;
+    if (loader != null) {
+      return loader(uid);
+    }
+    final snapshot = await _firestore
+        .collection('userProfiles')
+        .doc(uid)
+        .get(const GetOptions(source: Source.server));
+    final data = snapshot.data();
+    if (data == null) {
+      return null;
+    }
+    return UserProfile.fromMap(uid, data);
   }
 
   Future<void> registerStudent(
@@ -108,6 +131,8 @@ class MindCareAuth {
 
   Future<void> signOut() async {
     try {
+      await MindCarePush.removeCurrentDevice()
+          .timeout(const Duration(seconds: 5), onTimeout: () {});
       await _auth.signOut();
     } catch (_) {
       throw StateError('Unable to sign out. Please try again.');

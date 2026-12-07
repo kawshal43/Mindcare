@@ -299,9 +299,6 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                       fontWeight: FontWeight.w700,
                       color: Color(0xFF14223B),
                       letterSpacing: -0.5)),
-              const SizedBox(height: 8),
-              const Text('Your wellbeing, your choices.',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF7C8798))),
               const SizedBox(height: 16),
               Container(
                 padding: const EdgeInsets.all(18),

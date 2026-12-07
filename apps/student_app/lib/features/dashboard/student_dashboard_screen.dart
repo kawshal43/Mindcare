@@ -6,7 +6,6 @@ import 'package:mindcare_data/mindcare_data.dart';
 import '../resources/student_resources_screen.dart';
 import '../profile/student_profile_screen.dart';
 import '../mood/student_mood_screen.dart';
-import '../mood/journal_models.dart';
 import '../mood/student_journal_screen.dart';
 import '../support/student_support_screen.dart';
 import '../breathing/student_breathing_screen.dart';
@@ -18,12 +17,18 @@ import '../notifications/student_notification_text.dart';
 
 class StudentDashboardScreen extends StatefulWidget {
   const StudentDashboardScreen(
-      {super.key, this.auth, this.messaging, this.push, this.profile});
+      {super.key,
+      this.auth,
+      this.messaging,
+      this.push,
+      this.profile,
+      this.wellbeing});
 
   final MindCareAuth? auth;
   final MindCareMessaging? messaging;
   final MindCarePush? push;
   final UserProfile? profile;
+  final StudentWellbeing? wellbeing;
 
   @override
   State<StudentDashboardScreen> createState() => _StudentDashboardScreenState();
@@ -441,8 +446,14 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen>
             )
           else
             _buildHome(context),
-          StudentMoodScreen(entries: _moods, journals: _journals),
+          StudentMoodScreen(
+            entries: _moods,
+            journals: _journals,
+            wellbeing: widget.wellbeing,
+            uid: widget.profile?.uid,
+          ),
           StudentSupportScreen(
+            wellbeing: widget.wellbeing,
             key: ValueKey(widget.profile?.uid),
             messaging: widget.messaging,
             profile: widget.profile,
@@ -838,11 +849,14 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen>
                 builder: (context) => StudentJournalScreen(
                   journals: _journals,
                   entries: _moods,
+                  wellbeing: widget.wellbeing,
+                  uid: widget.profile?.uid,
                 ),
               ));
             } else if (label == 'Resources') {
               Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (context) => const StudentResourcesScreen(),
+                builder: (context) =>
+                    StudentResourcesScreen(wellbeing: widget.wellbeing),
               ));
             } else {
               _comingSoon(context, label);

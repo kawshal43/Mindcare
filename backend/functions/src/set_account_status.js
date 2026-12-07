@@ -1,6 +1,6 @@
 const { randomUUID } = require('node:crypto');
 const { getAuth } = require('firebase-admin/auth');
-const { getFirestore, Timestamp } = require('firebase-admin/firestore');
+const { getFirestore, FieldValue, Timestamp } = require('firebase-admin/firestore');
 const { HttpsError, onCall } = require('firebase-functions/v2/https');
 
 const lockDurationMs = 120000;
@@ -89,6 +89,14 @@ async function setAccountStatus(request, auth, firestore) {
       }
       verifyDirectoryAccount(directory.data(), user);
       verifyProfile(currentProfile.data(), directory.data().role);
+      if (directory.data().status !== status) {
+        transaction.create(firestore.collection('accountActivity').doc(), {
+          action: status === 'disabled' ? 'accountDisabled' : 'accountEnabled',
+          actorUid: request.auth.uid,
+          accountUid: uid,
+          createdAt: FieldValue.serverTimestamp(),
+        });
+      }
       transaction.update(account, { status });
       if (currentProfile.exists) {
         transaction.update(profile, { status });

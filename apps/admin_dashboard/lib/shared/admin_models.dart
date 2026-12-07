@@ -69,6 +69,8 @@ class SupportResource {
     required this.description,
     required this.category,
     required this.updatedDateLabel,
+    this.published = false,
+    this.link = '',
   });
 
   final String id;
@@ -76,12 +78,16 @@ class SupportResource {
   final String description;
   final String category;
   final String updatedDateLabel;
+  final bool published;
+  final String link;
 
   SupportResource copyWith({
     String? title,
     String? description,
     String? category,
     String? updatedDateLabel,
+    bool? published,
+    String? link,
   }) {
     return SupportResource(
       id: id,
@@ -89,6 +95,8 @@ class SupportResource {
       description: description ?? this.description,
       category: category ?? this.category,
       updatedDateLabel: updatedDateLabel ?? this.updatedDateLabel,
+      published: published ?? this.published,
+      link: link ?? this.link,
     );
   }
 }

@@ -1,5 +1,5 @@
 const { createHash } = require('node:crypto');
-const { Timestamp } = require('firebase-admin/firestore');
+const { FieldValue, Timestamp } = require('firebase-admin/firestore');
 const { HttpsError } = require('firebase-functions/v2/https');
 
 async function requireAdmin(request, auth) {
@@ -31,8 +31,8 @@ function readAccountDetails(data) {
   const email = typeof data?.email === 'string' ? data.email.trim().toLowerCase() : '';
   const password = data?.password;
 
-  if (fullName.length === 0 || fullName.length > 100) {
-    throw new HttpsError('invalid-argument', 'Enter a full name of 1 to 100 characters.');
+  if (fullName.length === 0 || fullName.length > 80) {
+    throw new HttpsError('invalid-argument', 'Enter a full name of 1 to 80 characters.');
   }
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new HttpsError('invalid-argument', 'Enter a valid email address.');
@@ -72,34 +72,72 @@ async function createCounsellorAccount(request, auth, firestore) {
     await requireAdmin(request, auth);
     const account = readAccountDetails(request.data);
     const { fullName, email } = account;
-    // A stable UID lets retries finish a failed directory write without creating another login.
+    // A stable UID lets retries finish an incomplete provisioning attempt without creating another login.
     const uid = 'counsellor-' + createHash('sha256').update(email).digest('hex');
     const directory = firestore.collection('accountDirectory').doc(uid);
+    const profile = firestore.collection('userProfiles').doc(uid);
+    const statusLock = firestore.collection('accountStatusLocks').doc(uid);
     const existing = await directory.get();
+
+    let user;
     if (existing.exists) {
       confirmDirectoryRecord(existing.data(), email);
-      const user = await auth.getUser(uid);
-      if (user.email !== email) {
-        throw new HttpsError('failed-precondition', 'This account needs review.');
-      }
-      return { uid, created: false };
+      user = await auth.getUser(uid);
+    } else {
+      user = await createOrRecoverUser(auth, uid, account);
+    }
+    if (user.email !== email || user.customClaims?.admin === true ||
+        (user.customClaims?.role && user.customClaims.role !== 'counsellor')) {
+      throw new HttpsError('failed-precondition', 'This account needs review.');
     }
 
-    const user = await createOrRecoverUser(auth, uid, account);
+    const status = user.disabled ? 'disabled' : 'active';
     const created = await firestore.runTransaction(async (transaction) => {
       const current = await transaction.get(directory);
+      const currentProfile = await transaction.get(profile);
+      const lock = await transaction.get(statusLock);
+      if (lock.data()?.expiresAt?.toMillis() > Date.now()) {
+        throw new HttpsError('aborted', 'An account change is in progress. Please retry.');
+      }
       if (current.exists) {
         confirmDirectoryRecord(current.data(), email);
-        return false;
       }
-      transaction.create(directory, {
-        fullName,
-        email,
-        role: 'counsellor',
-        status: user.disabled ? 'disabled' : 'active',
-        createdAt: Timestamp.fromDate(new Date(user.metadata.creationTime)),
-      });
-      return true;
+      if ((current.exists && current.data().status !== status) ||
+          (currentProfile.exists && (currentProfile.data().role !== 'counsellor' ||
+            currentProfile.data().status !== status))) {
+        throw new HttpsError('failed-precondition', 'This account needs review.');
+      }
+
+      if (!currentProfile.exists) {
+        transaction.create(profile, {
+          displayName: current.exists ? current.data().fullName : fullName,
+          role: 'counsellor',
+          status,
+          anonymousChat: true,
+          notificationsEnabled: false,
+          isOnDuty: false,
+          workingStartMinutes: 540,
+          workingEndMinutes: 1020,
+        });
+      }
+      if (!current.exists) {
+        transaction.create(directory, {
+          fullName: currentProfile.exists ? currentProfile.data().displayName : fullName,
+          email,
+          role: 'counsellor',
+          status,
+          createdAt: Timestamp.fromDate(new Date(user.metadata.creationTime)),
+        });
+      }
+      if (!current.exists || !currentProfile.exists) {
+        transaction.create(firestore.collection('accountActivity').doc(), {
+          action: 'counsellorCreated',
+          actorUid: request.auth.uid,
+          accountUid: uid,
+          createdAt: FieldValue.serverTimestamp(),
+        });
+      }
+      return !current.exists || !currentProfile.exists;
     });
     return { uid, created };
   } catch (error) {

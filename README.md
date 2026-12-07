@@ -1,8 +1,8 @@
 # MindCare
 
-OUSL EEY4189 Group 09 Flutter workspace. The `kawshal/backend` branch connects Member 3 messaging, prototype alerts, notifications, sessions and confidential counsellor notes to Firebase, together with the student/counsellor authentication prerequisites.
+OUSL EEY4189 Group 09 Flutter workspace. The combined workspace connects student, counsellor and admin workflows to Firebase. It includes messaging, prototype alerts, notifications, sessions, confidential session notes, account management, private mood records and journals, and support resource publishing.
 
-Use synthetic data with the local emulators. This branch has not been deployed to live Firebase. Mood, journal, resource publishing and admin provisioning are owned by the other project parts; their existing prototype screens do not establish backend completion.
+Use synthetic data with the local emulators. The combined implementation is prepared for a local web demo.
 
 ## Workspace
 
@@ -43,23 +43,28 @@ Run the apps from their own directories, in separate terminals:
 
 ```powershell
 cd apps/student_app
-flutter run -d chrome --web-port 5000
+flutter run -d chrome --web-port 8301 --dart-define=USE_FIREBASE_EMULATORS=true
 ```
 
 ```powershell
 cd apps/counsellor_app
-flutter run -d chrome --web-port 5002
+flutter run -d chrome --web-port 8302 --dart-define=USE_FIREBASE_EMULATORS=true
 ```
 
-Use `student@mindcare.test` and `counsellor@mindcare.test`, both with the synthetic password `MindCareDemo123!`. The student picks the seeded counsellor to open a conversation. The ordinary message `Hello from the demo` produces a message notification. The synthetic marker `demo review` additionally requests human review in the assigned counsellor's Risk alerts screen. Acknowledge the flag before marking the review complete.
+```powershell
+cd apps/admin_dashboard
+flutter run -d chrome --web-port 8303 --dart-define=USE_FIREBASE_EMULATORS=true
+```
+
+Use `student@mindcare.test`, `counsellor@mindcare.test` and `admin@mindcare.test` with the synthetic password `MindCareDemo123!`. The student picks the seeded counsellor to open a conversation. The ordinary message `Hello from the demo` produces a message notification. The synthetic marker `demo review` additionally requests human review in the assigned counsellor's Risk alerts screen. Acknowledge the flag before marking the review complete.
 
 The emulator UI is at <http://127.0.0.1:4000>. Auth uses port 9099, Firestore 8080 and Functions 5001. Restarting without an export discards local data. Seeding resets fixture account settings; rules tests clear demo Firestore data, so reseed after running them.
 
-Student/counsellor builds use emulators by default. Android emulator connections use `10.0.2.2`; web and iOS simulators use `127.0.0.1`. A physical-device demo needs separately reviewed emulator host bindings and firewall settings, plus `--dart-define=FIREBASE_EMULATOR_HOST=<computer-LAN-address>`; the current loopback bindings cannot be reached from another device. The existing admin runner has its own Firebase setup; do not assume it targets these emulators.
+Student/counsellor builds use emulators by default. Android emulator connections use `10.0.2.2`; web and iOS simulators use `127.0.0.1`. A physical-device demo needs separately reviewed emulator host bindings and firewall settings, plus `--dart-define=FIREBASE_EMULATOR_HOST=<computer-LAN-address>`; the current loopback bindings cannot be reached from another device. The explicit emulator flag connects the admin web app to the same demo project as the other apps.
 
 ## Test and build
 
-Run `flutter test` inside each changed app or package. Run `flutter analyze` and `dart format --output=none --set-exit-if-changed lib test` in the same directory. Build the browser apps with `flutter build web` inside each app.
+Run `flutter test` inside each changed app or package. Run `flutter analyze` and `dart format --output=none --set-exit-if-changed lib test` in the same directory. Build each browser app with `flutter build web --dart-define=USE_FIREBASE_EMULATORS=true` inside its app directory.
 
 ```powershell
 npm.cmd --prefix backend/functions test
@@ -69,6 +74,15 @@ npm.cmd --prefix backend/firebase test
 Stop the running demo before the second command: it starts its own temporary Auth/Firestore emulators on the same ports. With an Auth/Firestore-only session already running, use `npm.cmd --prefix backend/firebase run test:rules` instead. Avoid running helper/rules fixtures while a browser demo or automatic Functions triggers are using the same data.
 
 The [backend guide](backend/firebase/README.md) explains isolated helper tests, actual HTTP/trigger tests, schema and access permissions. The [Member 3 verification record](docs/reports/member3-verification.md) records what was actually run and the remaining limitations.
+
+### Combined demonstration
+
+1. Sign in as the admin, create a synthetic counsellor account and check the user list and activity feed.
+2. Sign in as the new counsellor on the separate origin. Update availability and check the student counsellor picker.
+3. In the student app, save a mood twice on the same campus day. Reopen history and confirm the new score replaced the first entry. Create and edit a private journal entry and reopen it.
+4. As admin, create a draft resource, then publish it. Check that the existing resource screen on the student app updates only after publication.
+5. Send the synthetic messages above, review the flag, schedule a session and save a confidential note as its assigned counsellor.
+6. Disable a synthetic account as admin, verify protected access closes, then enable it and sign in again.
 
 ## Privacy and prototype boundaries
 

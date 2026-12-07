@@ -24,6 +24,78 @@ const {
 
 let testEnvironment;
 
+test('keeps daily moods private and denies client writes', async () => {
+  const path = 'userProfiles/student-demo/dailyMoods/2026-12-07';
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), path), {
+      score: 4, reflection: 'Synthetic reflection', updatedAt: Timestamp.now(),
+    });
+  });
+  await assertSucceeds(getDoc(doc(userDatabase('student-demo'), path)));
+  for (const db of [
+    userDatabase('other-student-demo'),
+    userDatabase('counsellor-demo'),
+    userDatabase('admin-demo', { admin: true }),
+  ]) {
+    await assertFails(getDoc(doc(db, path)));
+  }
+  await assertFails(setDoc(doc(userDatabase('student-demo'), path), { score: 5 }));
+});
+
+test('keeps journal entries private and validates timestamps and mood', async () => {
+  const path = 'userProfiles/student-demo/journals/synthetic';
+  const owner = userDatabase('student-demo');
+  await assertSucceeds(setDoc(doc(owner, path), {
+    title: 'Synthetic note', body: 'Synthetic entry', mood: -1,
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(updateDoc(doc(owner, path), { title: 'Edited', updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(doc(owner, path), { mood: 5, updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(doc(owner, path), { createdAt: Timestamp.fromMillis(0), updatedAt: serverTimestamp() }));
+  await assertFails(getDoc(doc(userDatabase('other-student-demo'), path)));
+  await assertFails(getDoc(doc(userDatabase('admin-demo', { admin: true }), path)));
+  await assertFails(getDoc(doc(userDatabase('disabled-student-demo'), 'userProfiles/disabled-student-demo/journals/synthetic')));
+});
+
+test('only admins manage resources and students only query published items', async () => {
+  const admin = userDatabase('admin-demo', { admin: true });
+  const student = userDatabase('student-demo');
+  const draft = {
+    title: 'Synthetic resource', category: 'Wellbeing', description: 'Sample description',
+    published: false, link: '', updatedAt: serverTimestamp(),
+  };
+  await assertFails(setDoc(doc(student, 'supportResources/one'), draft));
+  await assertSucceeds(setDoc(doc(admin, 'supportResources/one'), draft));
+  await assertFails(getDoc(doc(student, 'supportResources/one')));
+  await assertFails(getDocs(collection(student, 'supportResources')));
+  await assertFails(updateDoc(doc(admin, 'supportResources/one'), {
+    link: 'http://example.test', updatedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(updateDoc(doc(admin, 'supportResources/one'), {
+    published: true, updatedAt: serverTimestamp(),
+  }));
+  const published = await assertSucceeds(getDocs(query(
+    collection(student, 'supportResources'), where('published', '==', true),
+  )));
+  assert.equal(published.size, 1);
+  await assertFails(getDoc(doc(userDatabase('disabled-student-demo'), 'supportResources/one')));
+  await assertSucceeds(deleteDoc(doc(admin, 'supportResources/one')));
+});
+
+test('account activity is readable by admins and writable only by the trusted server', async () => {
+  const path = 'accountActivity/synthetic';
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), path), {
+      action: 'accountEnabled', actorUid: 'admin-demo', accountUid: 'student-demo',
+      createdAt: Timestamp.now(),
+    });
+  });
+  const admin = userDatabase('admin-demo', { admin: true });
+  await assertSucceeds(getDoc(doc(admin, path)));
+  await assertFails(updateDoc(doc(admin, path), { actorUid: 'other-admin' }));
+  await assertFails(getDoc(doc(userDatabase('student-demo'), path)));
+});
+
 function sampleProfile(role = 'student', status = 'active') {
   return {
     displayName: 'Sample User',
@@ -76,7 +148,7 @@ before(async () => {
   const rules = readFileSync(path.join(__dirname, '../firestore.rules'), 'utf8');
   testEnvironment = await initializeTestEnvironment({
     projectId,
-    firestore: { host: '127.0.0.1', port: 8080, rules },
+    firestore: { host: '127.0.0.1', port: Number(process.env.FIRESTORE_EMULATOR_HOST?.split(':')[1] || 8080), rules },
   });
 });
 

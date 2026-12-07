@@ -58,6 +58,32 @@ The seed refuses non-demo project IDs and non-local emulator addresses. It reset
 | `admin-demo` | `admin@mindcare.test` | `admin: true` Auth claim |
 
 Emulator password: `MindCareDemo123!`
+## Run all three web apps locally
+
+From the repository root, use a separate PowerShell terminal for each app. The three ports give the apps separate browser sessions. All three apps use the same `demo-mindcare` Auth and Firestore emulators and the accounts above.
+
+```powershell
+# Student terminal
+cd apps/student_app
+flutter run -d chrome --web-port=8301 --dart-define=USE_FIREBASE_EMULATORS=true
+
+# Counsellor terminal
+cd apps/counsellor_app
+flutter run -d chrome --web-port=8302 --dart-define=USE_FIREBASE_EMULATORS=true
+
+# Admin terminal
+cd apps/admin_dashboard
+flutter run -d chrome --web-port=8303 --dart-define=USE_FIREBASE_EMULATORS=true
+```
+
+The clients use callable regions that match their server exports. Account administration uses `asia-south1`, and student and counsellor support operations use `us-central1`. Both regions use the local Functions emulator on port 5001.
+
+## Student wellbeing and support resources
+
+- An active student saves a daily mood through the `saveDailyMood` callable. The server assigns the Sri Lanka campus date and replaces the existing record for that day. The score is 1–5 and the optional reflection supports up to 2,000 characters.
+- Journal entries are private to the active student who owns them. The journal supports new entries and edits. The title limit is 120 characters and the body limit is 10,000 characters.
+- Admins manage `supportResources`. New resources start as drafts unless explicitly published. Students query published records. Links are optional and use HTTPS. Dashboard resource counts come from these stored records.
+- The admin activity feed reads trusted counsellor provisioning and account status changes from `accountActivity`. Each entry includes the actor ID, affected account ID, action and server time.
 
 ## Profiles and permissions
 
@@ -124,6 +150,8 @@ node --test backend/functions/integration/messaging_runtime.js
 This runtime check uses only local emulator addresses and synthetic messages. It verifies a student send, counsellor reply, read marker, unrelated-account denial, sender-spoof denial and directory synchronization. It leaves the synthetic conversation available for the app demonstration.
 
 ## Prototype flags and human review
+
+For a real pilot, the project team needs to name the reviewer and backup, agree the service hours and escalation procedure, and approve who maintains the detector configuration. The demo can show an assigned counsellor reviewing a synthetic flag. Real configuration and operating arrangements remain pending.
 
 The emulator seed writes private `riskSettings/prototype` configuration with `enabled: true`, `keywords: ['demo review']` and `detectorVersion: 'keywords-demo-v1'`. This phrase is a synthetic test marker, not a clinical rule. There is no built-in clinical lexicon and no external AI service. Live settings must be reviewed and configured separately; the emulator seed cannot write them.
 

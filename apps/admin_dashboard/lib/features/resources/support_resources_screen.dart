@@ -11,13 +11,17 @@ class SupportResourcesScreen extends StatefulWidget {
     required this.onAddResource,
     required this.onUpdateResource,
     required this.onDeleteResource,
+    this.saving = false,
   });
 
   final List<SupportResource> resources;
+  final bool saving;
   final void Function({
     required String title,
     required String category,
     required String description,
+    required bool published,
+    required String link,
   }) onAddResource;
   final ValueChanged<SupportResource> onUpdateResource;
   final ValueChanged<SupportResource> onDeleteResource;
@@ -61,7 +65,7 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
       builder: (context) => const _ResourceFormDialog(),
     );
 
-    if (result == null) {
+    if (!mounted || result == null || widget.saving) {
       return;
     }
 
@@ -69,6 +73,8 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
       title: result.title,
       category: result.category,
       description: result.description,
+      published: result.published,
+      link: result.link,
     );
   }
 
@@ -78,7 +84,7 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
       builder: (context) => _ResourceFormDialog(existingResource: resource),
     );
 
-    if (result == null) {
+    if (!mounted || result == null || widget.saving) {
       return;
     }
 
@@ -87,6 +93,8 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
         title: result.title,
         category: result.category,
         description: result.description,
+        published: result.published,
+        link: result.link,
       ),
     );
   }
@@ -129,7 +137,7 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
       },
     );
 
-    if (shouldDelete == true) {
+    if (mounted && shouldDelete == true && !widget.saving) {
       widget.onDeleteResource(resource);
     }
   }
@@ -169,7 +177,7 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
               ],
             ),
             ElevatedButton.icon(
-              onPressed: _openAddResourceDialog,
+              onPressed: widget.saving ? null : _openAddResourceDialog,
               icon: const Icon(Icons.add, size: 18),
               label: const Text('Add Resource'),
             ),
@@ -327,7 +335,7 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
                                           ),
                                           const SizedBox(height: 4),
                                           Text(
-                                            resource.description,
+                                            '${resource.published ? 'Published' : 'Draft'} • ${resource.description}',
                                             maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
                                             style: const TextStyle(
@@ -420,11 +428,15 @@ class _ResourceFormResult {
     required this.title,
     required this.category,
     required this.description,
+    required this.published,
+    required this.link,
   });
 
   final String title;
   final String category;
   final String description;
+  final bool published;
+  final String link;
 }
 
 class _ResourceFormDialog extends StatefulWidget {
@@ -443,6 +455,8 @@ class _ResourceFormDialogState extends State<_ResourceFormDialog> {
   late final TextEditingController _titleController;
   late final TextEditingController _descriptionController;
   late String _selectedCategory;
+  late bool _published = widget.existingResource?.published ?? false;
+  late final _link = TextEditingController(text: widget.existingResource?.link);
 
   bool get _isEditing => widget.existingResource != null;
 
@@ -466,6 +480,7 @@ class _ResourceFormDialogState extends State<_ResourceFormDialog> {
   void dispose() {
     _titleController.dispose();
     _descriptionController.dispose();
+    _link.dispose();
     super.dispose();
   }
 
@@ -502,6 +517,8 @@ class _ResourceFormDialogState extends State<_ResourceFormDialog> {
         title: _titleController.text.trim(),
         category: _selectedCategory,
         description: _descriptionController.text.trim(),
+        published: _published,
+        link: _link.text.trim(),
       ),
     );
   }
@@ -538,6 +555,7 @@ class _ResourceFormDialogState extends State<_ResourceFormDialog> {
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _titleController,
+                  maxLength: 120,
                   textInputAction: TextInputAction.next,
                   validator: _validateTitle,
                   decoration: const InputDecoration(
@@ -582,7 +600,32 @@ class _ResourceFormDialogState extends State<_ResourceFormDialog> {
                 ),
                 const SizedBox(height: 8),
                 TextFormField(
+                  controller: _link,
+                  maxLength: 2048,
+                  decoration:
+                      const InputDecoration(labelText: 'HTTPS link (optional)'),
+                  validator: (value) {
+                    final text = value?.trim() ?? '';
+                    final uri = Uri.tryParse(text);
+                    if (text.isNotEmpty &&
+                        (uri == null ||
+                            uri.scheme != 'https' ||
+                            uri.host.isEmpty ||
+                            uri.userInfo.isNotEmpty)) {
+                      return 'Enter a valid HTTPS link.';
+                    }
+                    return null;
+                  },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(_published ? 'Published' : 'Draft'),
+                  value: _published,
+                  onChanged: (value) => setState(() => _published = value),
+                ),
+                TextFormField(
                   controller: _descriptionController,
+                  maxLength: 5000,
                   maxLines: 4,
                   validator: _validateDescription,
                   decoration: const InputDecoration(

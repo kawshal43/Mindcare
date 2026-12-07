@@ -5,6 +5,7 @@ const { onCall } = require('firebase-functions/v2/https');
 const { createCounsellorAccount } = require('./create_counsellor');
 const { setAccountStatusCallable } = require('./set_account_status');
 const { onDocumentCreated, onDocumentWritten } = require('firebase-functions/v2/firestore');
+const { saveDailyMood } = require('./save_daily_mood');
 const { completeStudentProfile } = require('./complete_student_profile');
 const { reviewAlert } = require('./risk_alerts');
 const { registerDevice, unregisterDevice, deliverNotification } = require('./push_notifications');
@@ -24,6 +25,8 @@ exports.completeStudentProfile = onCall(
   { region: 'us-central1' },
   completeStudentProfile,
 );
+
+exports.saveDailyMood = onCall({ region: 'us-central1' }, saveDailyMood);
 
 exports.openConversation = onCall({ region: 'us-central1' }, openConversation);
 exports.markConversationRead = onCall({ region: 'us-central1' }, markConversationRead);

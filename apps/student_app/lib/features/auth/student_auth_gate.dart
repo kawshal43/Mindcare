@@ -12,11 +12,13 @@ class StudentAuthGate extends StatefulWidget {
       this.auth,
       this.messaging,
       this.push,
+      this.wellbeing,
       this.onRetryConnection});
 
   final MindCareAuth? auth;
   final MindCareMessaging? messaging;
   final MindCarePush? push;
+  final StudentWellbeing? wellbeing;
   final VoidCallback? onRetryConnection;
 
   @override
@@ -81,6 +83,7 @@ class _StudentAuthGateState extends State<StudentAuthGate> {
               auth: auth,
               messaging: widget.messaging,
               push: widget.push,
+              wellbeing: widget.wellbeing,
               userId: userId,
             ),
           ),
@@ -96,11 +99,13 @@ class _StudentProfileGate extends StatefulWidget {
     required this.userId,
     this.messaging,
     this.push,
+    this.wellbeing,
   });
 
   final MindCareAuth auth;
   final MindCareMessaging? messaging;
   final MindCarePush? push;
+  final StudentWellbeing? wellbeing;
   final String userId;
 
   @override
@@ -180,6 +185,7 @@ class _StudentProfileGateState extends State<_StudentProfileGate> {
           auth: widget.auth,
           messaging: widget.messaging,
           push: widget.push,
+          wellbeing: widget.wellbeing,
           profile: profile,
         );
       },

@@ -29,10 +29,22 @@ Future<void> main() async {
     functions.useFunctionsEmulator(host.isEmpty ? '127.0.0.1' : host, 5001);
   }
 
+  final directory = AdminUserDirectory(FirebaseFirestore.instanceFor(app: app));
   runApp(MindCareAdminApp(
     auth: AdminAuth(FirebaseAuth.instanceFor(app: app)),
-    loadUsers:
-        AdminUserDirectory(FirebaseFirestore.instanceFor(app: app)).loadUsers,
+    loadUsers: directory.loadUsers,
+    watchActivity: directory.watchActivity,
+    watchResources: directory.watchResources,
+    saveResource: directory.saveResource,
+    deleteResource: directory.deleteResource,
+    createCounsellor: (fullName, email, password) async {
+      final result = await functions.httpsCallable('createCounsellor').call({
+        'fullName': fullName,
+        'email': email,
+        'password': password,
+      });
+      return (result.data as Map)['created'] as bool;
+    },
     setAccountStatus: (uid, status) async {
       await functions.httpsCallable('setAccountStatus').call({
         'uid': uid,

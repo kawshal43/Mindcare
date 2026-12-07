@@ -1,2 +1,2 @@
-typedef MoodEntry = ({DateTime date, int mood, String reflection});
-typedef JournalEntry = ({DateTime date, String title, String body, int mood});
+export 'package:mindcare_data/mindcare_data.dart'
+    show MoodEntry, JournalEntry, StudentWellbeing, campusDay;

@@ -48,7 +48,60 @@ service cloud.firestore {
       );
     }
 
+    function isStudentOwner(uid) {
+      return isActiveUser() && request.auth.uid == uid
+        && get(/databases/$(database)/documents/userProfiles/$(uid)).data.role == 'student';
+    }
+
+    match /userProfiles/{uid}/dailyMoods/{day} {
+      allow read: if isStudentOwner(uid);
+    }
+
+    match /userProfiles/{uid}/journals/{entryId} {
+      function validEntry() {
+        let entry = request.resource.data;
+        return entry.keys().hasOnly(['title', 'body', 'mood', 'createdAt', 'updatedAt'])
+          && entry.title is string && entry.title.size() > 0 && entry.title.size() <= 120
+          && entry.body is string && entry.body.size() <= 10000
+          && entry.mood is int && entry.mood >= -1 && entry.mood <= 4
+          && entry.updatedAt == request.time;
+      }
+
+      allow read: if isStudentOwner(uid);
+      allow create: if isStudentOwner(uid) && validEntry()
+        && request.resource.data.createdAt == request.time;
+      allow update: if isStudentOwner(uid) && validEntry()
+        && request.resource.data.createdAt == resource.data.createdAt;
+    }
+
+    match /supportResources/{resourceId} {
+      function isAdmin() {
+        return request.auth != null && request.auth.token.admin == true;
+      }
+
+      function validResource() {
+        let item = request.resource.data;
+        return item.keys().hasOnly(['title', 'description', 'category', 'published', 'link', 'updatedAt'])
+          && item.title is string && item.title.size() > 0 && item.title.size() <= 120
+          && item.description is string && item.description.size() > 0 && item.description.size() <= 5000
+          && item.category is string && item.category.size() > 0 && item.category.size() <= 80
+          && item.published is bool
+          && item.link is string && item.link.size() <= 2048
+          && (item.link == '' || item.link.matches('https://[^/@ ]+([/?#][^ ]*)?'))
+          && item.updatedAt == request.time;
+      }
+
+      allow read: if isAdmin() || (isActiveUser() && resource.data.published == true
+        && get(/databases/$(database)/documents/userProfiles/$(request.auth.uid)).data.role == 'student');
+      allow create, update: if isAdmin() && validResource();
+      allow delete: if isAdmin();
+    }
+
     match /accountDirectory/{uid} {
+      allow read: if request.auth != null && request.auth.token.admin == true;
+    }
+
+    match /accountActivity/{activityId} {
       allow read: if request.auth != null && request.auth.token.admin == true;
     }
 

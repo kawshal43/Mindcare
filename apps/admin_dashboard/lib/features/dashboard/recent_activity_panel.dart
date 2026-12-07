@@ -8,9 +8,11 @@ class RecentActivityPanel extends StatelessWidget {
   const RecentActivityPanel({
     super.key,
     required this.activities,
+    this.message,
   });
 
   final List<ActivityItem> activities;
+  final String? message;
 
   IconData _iconForType(ActivityType type) {
     switch (type) {
@@ -61,10 +63,10 @@ class RecentActivityPanel extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         if (activities.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
             child: Text(
-              'No recent administrative activity.',
+              message ?? 'No recent administrative activity.',
               style: TextStyle(
                 fontSize: 13,
                 color: AdminTheme.textSecondary,

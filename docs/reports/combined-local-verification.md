@@ -1,0 +1,46 @@
+# MindCare combined local verification
+
+The local integration uses the contents of main at 0bea238 and the existing team backend changes through cae0d18. The working copy contains additional uncommitted account, wellbeing and resource changes.
+
+## Confirmed checks
+
+| Check | Result |
+| --- | --- |
+| Backend unit tests | 46 passed |
+| Firestore emulator rules | 35 passed, including private moods and journals, draft visibility and admin-only activity |
+| Daily mood callable | Passed against Auth, Firestore and Functions emulators |
+| Sessions and confidential notes runtime | 2 session and 2 note checks passed in one seeded emulator run |
+| Flutter student | 119 tests passed |
+| Flutter counsellor | 104 tests passed |
+| Flutter admin | 14 tests passed |
+| Shared data analysis | No issues |
+| Web builds | Student, counsellor and admin builds passed in emulator mode |
+
+The mood callable uses the Sri Lanka campus date. A new score for the same day replaces the previous score. Journal entries remain private to their owner. The admin writes draft or published resources, and only published resources are available in the student app.
+
+## Submission dependencies
+
+- Use the root README to run the three apps and seed synthetic accounts.
+- Confirm live project access, student email eligibility, delivery platforms and the people responsible for human review. The local keyword prototype requests human review for configured phrases.
+- Record real email and push behaviour only after testing on the agreed live project and platform.
+- Run the report's TC01–TC12 manually against the agreed submission build. Attach the actual results and new captures to the report. The report PDF was not available in this working folder.
+- The admin profile editor applies to the running session. System Settings remains a prototype pending agreed settings.
+
+## Architecture for the report
+
+```mermaid
+flowchart LR
+    Student[Student app] --> Auth[Firebase Authentication]
+    Counsellor[Counsellor app] --> Auth
+    Admin[Admin dashboard] --> Auth
+    Student -->|Private journal and published resources| Rules[Firestore rules]
+    Counsellor -->|Assigned sessions and notes| Rules
+    Admin -->|Directory, activity and resource management| Rules
+    Student -->|Daily mood and support operations| Functions[Trusted functions]
+    Admin -->|Provisioning and account status| Functions
+    Rules --> Records[(Firestore)]
+    Functions --> Records
+    Functions --> Auth
+```
+
+Firebase Auth owns credentials. The user profile controls student and counsellor access. The account directory stores administrative identity and status fields. Conversations and sessions link the student and assigned counsellor. Notes remain visible to the assigned counsellor. The report should describe the configurable keyword detector and its human review workflow.

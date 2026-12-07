@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'student_mood_history_screen.dart';
 
 class StudentMoodScreen extends StatefulWidget {
-  const StudentMoodScreen({super.key, this.entries, this.journals});
+  const StudentMoodScreen(
+      {super.key, this.entries, this.journals, this.wellbeing, this.uid});
 
   final List<MoodEntry>? entries;
   final List<JournalEntry>? journals;
+  final StudentWellbeing? wellbeing;
+  final String? uid;
 
   @override
   State<StudentMoodScreen> createState() => _StudentMoodScreenState();
@@ -23,6 +26,7 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
   final List<MoodEntry> _localEntries = [];
   List<MoodEntry> get _entries => widget.entries ?? _localEntries;
   int _selectedMood = 3;
+  bool _saving = false;
 
   @override
   void dispose() {
@@ -30,20 +34,35 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
     super.dispose();
   }
 
-  void _save() {
+  Future<void> _save() async {
+    if (_saving) return;
     FocusScope.of(context).unfocus();
-    final now = DateTime.now();
-    setState(() {
-      _entries.removeWhere((entry) => DateUtils.isSameDay(entry.date, now));
-      _entries.insert(0, (
-        date: now,
-        mood: _selectedMood,
-        reflection: _reflection.text.trim()
+    final mood = _selectedMood;
+    final reflection = _reflection.text.trim();
+    setState(() => _saving = true);
+    try {
+      final wellbeing = widget.wellbeing;
+      if (wellbeing != null) {
+        await wellbeing.saveMood(mood, reflection);
+      } else {
+        final day = campusDay(DateTime.now());
+        _entries.removeWhere((entry) => DateUtils.isSameDay(entry.date, day));
+        _entries.insert(0, (date: day, mood: mood, reflection: reflection));
+      }
+      if (!mounted) return;
+      _reflection.clear();
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text("Today's mood recorded."),
       ));
-    });
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-      content: Text("Today's mood recorded."),
-    ));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Could not save your mood. Please try again.'),
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   bool _historyVisible = false;
@@ -68,6 +87,8 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
       return StudentMoodHistoryScreen(
         entries: _entries,
         journals: _journals,
+        wellbeing: widget.wellbeing,
+        uid: widget.uid,
         onBack: () => setState(() => _historyVisible = false),
       );
     }
@@ -190,6 +211,8 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: _reflection,
+                    enabled: !_saving,
+                    maxLength: 2000,
                     minLines: 3,
                     maxLines: 6,
                     textCapitalization: TextCapitalization.sentences,
@@ -254,7 +277,7 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
                 ),
               ),
               ElevatedButton(
-                onPressed: _save,
+                onPressed: _saving ? null : _save,
                 style: ElevatedButton.styleFrom(
                   minimumSize: const Size.fromHeight(54),
                   padding:

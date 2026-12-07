@@ -3,10 +3,13 @@ const { after, before, test } = require('node:test');
 const { deleteApp, initializeApp } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
 
-const authUrl = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1';
-const functionsUrl = 'http://127.0.0.1:5001/demo-mindcare/us-central1';
+const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+const firestoreHost = process.env.FIRESTORE_EMULATOR_HOST;
+const functionsHost = process.env.FUNCTIONS_EMULATOR_HOST ?? '127.0.0.1:5001';
+const authUrl = 'http://' + authHost + '/identitytoolkit.googleapis.com/v1';
+const functionsUrl = 'http://' + functionsHost + '/demo-mindcare/us-central1';
 const databaseName = 'projects/demo-mindcare/databases/(default)';
-const firestoreUrl = `http://127.0.0.1:8080/v1/${databaseName}`;
+const firestoreUrl = `http://${firestoreHost}/v1/${databaseName}`;
 let app;
 let firestore;
 let studentToken;
@@ -79,8 +82,7 @@ function futureStart() {
 
 before(async () => {
   if (process.env.GCLOUD_PROJECT !== 'demo-mindcare'
-    || process.env.FIREBASE_AUTH_EMULATOR_HOST !== '127.0.0.1:9099'
-    || process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8080') {
+    || ![authHost, firestoreHost, functionsHost].every((host) => /^127\.0\.0\.1:\d+$/.test(host ?? ''))) {
     throw new Error('Runtime tests require the local demo-mindcare emulators.');
   }
   app = initializeApp({ projectId: 'demo-mindcare' });

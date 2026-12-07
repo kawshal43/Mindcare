@@ -207,6 +207,9 @@ class MindCareAuth {
     try {
       await user.reauthenticateWithCredential(EmailAuthProvider.credential(
           email: email, password: currentPassword));
+      if (_auth.currentUser?.uid != user.uid) {
+        throw StateError('Sign in again before changing your password.');
+      }
       await user.updatePassword(newPassword);
     } on FirebaseAuthException catch (error) {
       throw StateError(_authMessage(error.code));

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:mindcare_data/mindcare_data.dart';
 
 import 'features/auth/student_auth_gate.dart';
@@ -10,10 +11,15 @@ void main() {
 
 class MindCareApp extends StatelessWidget {
   const MindCareApp(
-      {super.key, this.auth, this.messaging, this.onRetryConnection});
+      {super.key,
+      this.auth,
+      this.messaging,
+      this.push,
+      this.onRetryConnection});
 
   final MindCareAuth? auth;
   final MindCareMessaging? messaging;
+  final MindCarePush? push;
   final VoidCallback? onRetryConnection;
 
   @override
@@ -21,6 +27,14 @@ class MindCareApp extends StatelessWidget {
     return MaterialApp(
       title: 'MindCare',
       debugShowCheckedModeBanner: false,
+      builder: (context, child) {
+        final app = child ?? const SizedBox.shrink();
+        if (kIsWeb && FirebaseConnection.useEmulators) {
+          return Padding(
+              padding: const EdgeInsets.only(bottom: 64), child: app);
+        }
+        return app;
+      },
       theme: ThemeData(
         fontFamily: 'Inter',
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
@@ -29,6 +43,7 @@ class MindCareApp extends StatelessWidget {
       home: StudentAuthGate(
           auth: auth,
           messaging: messaging,
+          push: push,
           onRetryConnection: onRetryConnection),
     );
   }
@@ -44,10 +59,12 @@ class _StudentStartup extends StatefulWidget {
 class _StudentStartupState extends State<_StudentStartup> {
   late Future<MindCareAuth> _connection = _connect();
   MindCareMessaging? _messaging;
+  MindCarePush? _push;
 
   Future<MindCareAuth> _connect() async {
     await FirebaseConnection.initialize();
     _messaging = MindCareMessaging();
+    _push = MindCarePush();
     return MindCareAuth();
   }
 
@@ -68,6 +85,7 @@ class _StudentStartupState extends State<_StudentStartup> {
         return MindCareApp(
           auth: snapshot.data,
           messaging: snapshot.hasData ? _messaging : null,
+          push: snapshot.hasData ? _push : null,
           onRetryConnection: _retry,
         );
       },

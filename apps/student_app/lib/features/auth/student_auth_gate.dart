@@ -8,10 +8,15 @@ import 'student_auth_message.dart';
 
 class StudentAuthGate extends StatefulWidget {
   const StudentAuthGate(
-      {super.key, this.auth, this.messaging, this.onRetryConnection});
+      {super.key,
+      this.auth,
+      this.messaging,
+      this.push,
+      this.onRetryConnection});
 
   final MindCareAuth? auth;
   final MindCareMessaging? messaging;
+  final MindCarePush? push;
   final VoidCallback? onRetryConnection;
 
   @override
@@ -75,6 +80,7 @@ class _StudentAuthGateState extends State<StudentAuthGate> {
             builder: (context) => _StudentProfileGate(
               auth: auth,
               messaging: widget.messaging,
+              push: widget.push,
               userId: userId,
             ),
           ),
@@ -89,10 +95,12 @@ class _StudentProfileGate extends StatefulWidget {
     required this.auth,
     required this.userId,
     this.messaging,
+    this.push,
   });
 
   final MindCareAuth auth;
   final MindCareMessaging? messaging;
+  final MindCarePush? push;
   final String userId;
 
   @override
@@ -164,6 +172,7 @@ class _StudentProfileGateState extends State<_StudentProfileGate> {
           key: ValueKey(profile.uid),
           auth: widget.auth,
           messaging: widget.messaging,
+          push: widget.push,
           profile: profile,
         );
       },

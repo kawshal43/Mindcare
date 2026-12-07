@@ -6,10 +6,11 @@ import '../auth/forgot_password_screen.dart';
 import '../auth/student_auth_message.dart';
 
 class StudentProfileScreen extends StatefulWidget {
-  const StudentProfileScreen({super.key, this.auth, this.profile});
+  const StudentProfileScreen({super.key, this.auth, this.profile, this.push});
 
   final MindCareAuth? auth;
   final UserProfile? profile;
+  final MindCarePush? push;
 
   @override
   State<StudentProfileScreen> createState() => _StudentProfileScreenState();
@@ -20,6 +21,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
   late bool _notifications = widget.profile?.notificationsEnabled ?? true;
   bool _busy = false;
   String? _error;
+  String? _pushMessage;
 
   @override
   void didUpdateWidget(covariant StudentProfileScreen oldWidget) {
@@ -27,6 +29,11 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
     if (widget.profile != oldWidget.profile) {
       _anonymousChat = widget.profile?.anonymousChat ?? true;
       _notifications = widget.profile?.notificationsEnabled ?? true;
+    }
+    if (widget.profile?.uid != oldWidget.profile?.uid) {
+      _busy = false;
+      _error = null;
+      _pushMessage = null;
     }
   }
 
@@ -43,38 +50,93 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
           _error = 'Account settings are unavailable. Please try again later.');
       return;
     }
+    final studentId = widget.profile?.uid;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
       await action(auth);
-      if (mounted && successMessage != null) {
+      if (mounted &&
+          widget.profile?.uid == studentId &&
+          successMessage != null) {
         final messenger = ScaffoldMessenger.of(context);
         messenger.hideCurrentSnackBar();
         messenger.showSnackBar(SnackBar(content: Text(successMessage)));
       }
     } catch (error) {
-      if (mounted) {
+      if (mounted && widget.profile?.uid == studentId) {
         setState(() => _error = studentAuthMessage(error));
       }
     } finally {
-      if (mounted) {
+      if (mounted && widget.profile?.uid == studentId) {
         setState(() => _busy = false);
       }
     }
   }
 
   Future<void> _savePreferences(bool anonymousChat, bool notifications) async {
+    final studentId = widget.profile?.uid;
     await _run((auth) async {
       await auth.savePreferences(
           anonymousChat: anonymousChat, notificationsEnabled: notifications);
-      if (mounted) {
+      if (mounted && widget.profile?.uid == studentId) {
         setState(() {
           _anonymousChat = anonymousChat;
           _notifications = notifications;
         });
       }
+    });
+  }
+
+  Future<void> _enableDeviceNotifications() async {
+    final push = widget.push;
+    if (push == null) {
+      setState(() =>
+          _pushMessage = 'This build supports in-app notifications only.');
+      return;
+    }
+    final studentId = widget.profile?.uid;
+    await _run((auth) async {
+      final status = await push.enable();
+      if (!mounted || widget.profile?.uid != studentId) return;
+      final enabled = status == PushSetupStatus.enabled;
+      await auth.savePreferences(
+          anonymousChat: _anonymousChat, notificationsEnabled: enabled);
+      if (!mounted || widget.profile?.uid != studentId) return;
+      setState(() {
+        _notifications = enabled;
+        if (status == PushSetupStatus.enabled) {
+          _pushMessage =
+              'Device notifications enabled. Delivery can still be delayed.';
+        } else if (status == PushSetupStatus.permissionDenied) {
+          _pushMessage =
+              'Permission was not granted. In-app updates remain available.';
+        } else {
+          _pushMessage =
+              'Device notifications are unavailable on this device or build. In-app updates remain available.';
+        }
+      });
+    });
+  }
+
+  Future<void> _changeDevicePreference(bool enabled) async {
+    if (enabled) {
+      setState(() => _pushMessage =
+          'Use Enable device notifications to request permission on this device.');
+      return;
+    }
+    final studentId = widget.profile?.uid;
+    await _run((auth) async {
+      await auth.savePreferences(
+          anonymousChat: _anonymousChat, notificationsEnabled: false);
+      if (!mounted || widget.profile?.uid != studentId) return;
+      setState(() {
+        _notifications = false;
+        _pushMessage =
+            'Device notifications are off. In-app updates remain available.';
+      });
+      await widget.push?.disable();
     });
   }
 
@@ -330,13 +392,24 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                     ),
                     const SizedBox(height: 8),
                     _setting(
-                      title: 'Notifications',
-                      subtitle: 'Receive account notifications',
+                      title: 'Device notifications',
+                      subtitle:
+                          'In-app updates remain available when this is off',
                       icon: Icons.notifications_none_rounded,
                       value: _notifications,
-                      onChanged: (value) =>
-                          _savePreferences(_anonymousChat, value),
+                      onChanged: _changeDevicePreference,
                     ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : _enableDeviceNotifications,
+                      icon: const Icon(Icons.notifications_active_outlined),
+                      label: const Text('Enable device notifications'),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(_pushMessage ??
+                        (widget.push == null
+                            ? 'This build supports in-app notifications only.'
+                            : 'Enable device notifications to request permission. Updates stay available in the notification list.')),
                   ],
                 ),
               ),

@@ -12,6 +12,10 @@ class SupportResourceData {
     this.published = false,
   });
 
+  /// Reads content from a Firestore document, leaving metadata to the adapter.
+  ///
+  /// Stored documents use an empty string for an omitted link and an explicit
+  /// boolean for publication. The constructor defaults apply to new drafts.
   factory SupportResourceData.fromMap(Map<String, Object?> data) {
     return SupportResourceData(
       title: data['title'] as String,
@@ -26,6 +30,8 @@ class SupportResourceData {
   final String description;
   final String category;
   final String link;
+
+  /// A resource becomes eligible for the student feed when this is true.
   final bool published;
 
   /// Serializes the content fields. The data adapter supplies the document ID

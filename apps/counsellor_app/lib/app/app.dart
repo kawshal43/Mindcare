@@ -178,6 +178,7 @@ class _MindCareCounsellorAppState extends State<MindCareCounsellorApp> {
               return CounsellorShell(
                 key: ValueKey(uid),
                 profile: profile,
+                auth: _auth,
                 messaging: widget.messaging,
                 onSignOut: _auth.signOut,
               );

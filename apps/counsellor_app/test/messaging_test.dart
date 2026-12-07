@@ -203,7 +203,15 @@ void main() {
 
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
-    expect(find.text('00'), findsOneWidget);
+    expect(
+        find.descendant(
+          of: find
+              .ancestor(
+                  of: find.text('Unread chats'), matching: find.byType(InkWell))
+              .first,
+          matching: find.text('00'),
+        ),
+        findsOneWidget);
   });
 
   testWidgets('loads older history using the oldest timestamp and message ID',

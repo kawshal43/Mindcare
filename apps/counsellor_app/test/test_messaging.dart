@@ -48,10 +48,42 @@ RiskAlert testRiskAlert({
   );
 }
 
+DateTime futureSessionStart({int hour = 10, int minute = 0}) {
+  var date = toCampusTime(DateTime.now()).add(const Duration(days: 1));
+  while (date.weekday > DateTime.friday) {
+    date = date.add(const Duration(days: 1));
+  }
+  return campusTimeToUtc(date, hour: hour, minute: minute);
+}
+
+SessionBooking testSession({
+  String id = 'session-a12',
+  String status = 'requested',
+  String studentAlias = 'Student A12',
+  String counsellorId = 'counsellor-1',
+  DateTime? requestedStart,
+  DateTime? scheduledStart,
+}) {
+  final start = requestedStart ?? futureSessionStart();
+  return SessionBooking(
+    id: id,
+    conversationId: 'conversation-a12',
+    studentId: 'student-1',
+    counsellorId: counsellorId,
+    studentAlias: studentAlias,
+    status: status,
+    requestedStart: start,
+    scheduledStart: scheduledStart ?? (status == 'scheduled' ? start : null),
+    topic: 'Synthetic session request',
+  );
+}
+
 class TestMindCareMessaging extends Fake implements MindCareMessaging {
   List<Conversation> conversations = [testConversation()];
   final Map<String, List<ChatMessage>> messages = {};
   List<RiskAlert> alerts = [];
+  List<SessionBooking> sessions = [];
+  final _sessionChanges = StreamController<List<SessionBooking>>.broadcast();
   final _alertChanges = StreamController<List<RiskAlert>>.broadcast();
   final Map<String, Conversation> conversationRecords = {};
   final _conversationChanges = StreamController<List<Conversation>>.broadcast();
@@ -64,11 +96,21 @@ class TestMindCareMessaging extends Fake implements MindCareMessaging {
   Object? sourceError;
   Object? reviewError;
   Object? conversationLoadError;
+  Object? sessionsError;
+  Object? responseError;
   Future<void>? pendingSend;
   Future<void>? pendingInbox;
   Future<void>? pendingAlerts;
   Future<void>? pendingSource;
   Future<void>? pendingReview;
+  Future<void>? pendingSessions;
+  Future<void>? pendingResponse;
+  bool autoEmitResponses = true;
+  String? watchedSessionsUid;
+  String? watchedSessionsRole;
+  final responseStatuses = <String>[];
+  final responseIds = <String>[];
+  final responseStarts = <DateTime?>[];
   bool autoEmitReviews = true;
   ChatMessage? sourceMessage;
   int sourceLoads = 0;
@@ -213,6 +255,54 @@ class TestMindCareMessaging extends Fake implements MindCareMessaging {
   }
 
   @override
+  Stream<List<SessionBooking>> watchSessions(String uid,
+      {required String role}) async* {
+    watchedSessionsUid = uid;
+    watchedSessionsRole = role;
+    if (pendingSessions != null) await pendingSessions;
+    if (sessionsError != null) throw sessionsError!;
+    yield sessions;
+    yield* _sessionChanges.stream;
+  }
+
+  @override
+  Future<void> respondToSession(String sessionId, String status,
+      {DateTime? scheduledStart}) async {
+    responseIds.add(sessionId);
+    responseStatuses.add(status);
+    responseStarts.add(scheduledStart);
+    if (pendingResponse != null) await pendingResponse;
+    if (responseError != null) throw responseError!;
+    if (autoEmitResponses) {
+      final updated = <SessionBooking>[];
+      for (final booking in sessions) {
+        if (booking.id == sessionId) {
+          updated.add(SessionBooking(
+            id: booking.id,
+            conversationId: booking.conversationId,
+            studentId: booking.studentId,
+            counsellorId: booking.counsellorId,
+            studentAlias: booking.studentAlias,
+            status: status,
+            requestedStart: booking.requestedStart,
+            scheduledStart: scheduledStart ?? booking.scheduledStart,
+            durationMinutes: booking.durationMinutes,
+            topic: booking.topic,
+          ));
+        } else {
+          updated.add(booking);
+        }
+      }
+      emitSessions(updated);
+    }
+  }
+
+  void emitSessions(List<SessionBooking> value) {
+    sessions = value;
+    _sessionChanges.add(value);
+  }
+
+  @override
   String createMessageId(String conversationId) => 'test-message-${_nextId++}';
 
   @override
@@ -284,6 +374,7 @@ class TestMindCareMessaging extends Fake implements MindCareMessaging {
   Future<void> close() async {
     await _conversationChanges.close();
     await _alertChanges.close();
+    await _sessionChanges.close();
     for (final controller in _messageChanges.values) {
       await controller.close();
     }

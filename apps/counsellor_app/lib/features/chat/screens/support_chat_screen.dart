@@ -438,7 +438,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
             const SizedBox(height: 8),
             if (!isCompact) ...[
               PillButton(
-                text: 'Open session notes preview',
+                text: 'Choose a session for notes',
                 backgroundColor: AppColors.purple,
                 height: 48,
                 onPressed: widget.onOpenSessionNotes,

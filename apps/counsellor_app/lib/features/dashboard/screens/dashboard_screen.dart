@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:mindcare_core/mindcare_core.dart';
 
 import '../../../app/theme.dart';
-import '../../../shared/mock_data.dart';
+import '../../../shared/session_format.dart';
 import '../../../shared/widgets/notice_banner.dart';
 import '../../../shared/widgets/page_header.dart';
 import '../../../shared/widgets/responsive_page.dart';
@@ -12,6 +13,12 @@ class DashboardScreen extends StatelessWidget {
     required this.displayName,
     required this.unreadChatsCount,
     required this.pendingAlertsCount,
+    required this.requestsCount,
+    required this.scheduledCount,
+    required this.nextSession,
+    required this.sessionsLoading,
+    required this.sessionsError,
+    required this.onRetrySessions,
     required this.onOpenAlerts,
     required this.onOpenRequests,
     required this.onOpenSchedule,
@@ -23,6 +30,12 @@ class DashboardScreen extends StatelessWidget {
   final String displayName;
   final int? unreadChatsCount;
   final int? pendingAlertsCount;
+  final int? requestsCount;
+  final int? scheduledCount;
+  final SessionBooking? nextSession;
+  final bool sessionsLoading;
+  final String? sessionsError;
+  final VoidCallback onRetrySessions;
   final VoidCallback onOpenAlerts;
   final VoidCallback onOpenRequests;
   final VoidCallback onOpenSchedule;
@@ -55,19 +68,26 @@ class DashboardScreen extends StatelessWidget {
           ),
           const SizedBox(height: 24),
           const NoticeBanner(
-            title: 'Session preview',
+            title: 'Session notes',
             subtitle:
-                'Requests, calendar, availability and notes still use sample data.',
+                'Notes are currently unavailable. Choose a session from the calendar.',
           ),
           const SizedBox(height: 16),
           const Text(
-            "Today's overview",
+            'Your overview',
             style: TextStyle(
               color: AppColors.textDark,
               fontSize: 17,
               fontWeight: FontWeight.bold,
             ),
           ),
+          if (sessionsError != null) ...[
+            const SizedBox(height: 12),
+            Text(sessionsError!),
+            TextButton(
+                onPressed: onRetrySessions,
+                child: const Text('Retry sessions')),
+          ],
           const SizedBox(height: 14),
           // Keep all three overview cards the same height if labels wrap.
           IntrinsicHeight(
@@ -76,7 +96,9 @@ class DashboardScreen extends StatelessWidget {
               children: [
                 Expanded(
                   child: _OverviewStatCard(
-                    count: _twoDigits(MockCounsellorData.newRequestsCount),
+                    count: requestsCount == null
+                        ? '--'
+                        : _twoDigits(requestsCount!),
                     label: 'New requests',
                     backgroundColor: AppColors.pink,
                     textColor: AppColors.textDark,
@@ -87,8 +109,9 @@ class DashboardScreen extends StatelessWidget {
                 SizedBox(width: statGap),
                 Expanded(
                   child: _OverviewStatCard(
-                    count:
-                        _twoDigits(MockCounsellorData.scheduledSessionsCount),
+                    count: scheduledCount == null
+                        ? '--'
+                        : _twoDigits(scheduledCount!),
                     label: 'Sessions',
                     backgroundColor: AppColors.primaryBlue,
                     textColor: AppColors.surface,
@@ -130,6 +153,9 @@ class DashboardScreen extends StatelessWidget {
           const SizedBox(height: 18),
           _NextSessionCard(
             isSmallPhone: isSmallPhone,
+            booking: nextSession,
+            isLoading: sessionsLoading,
+            hasError: sessionsError != null,
             onViewSchedule: onOpenSchedule,
           ),
           const SizedBox(height: 24),
@@ -170,7 +196,7 @@ class DashboardScreen extends StatelessWidget {
       ),
       _QuickActionCard(
         title: 'Session notes',
-        subtitle: 'Continue a draft',
+        subtitle: 'Choose a session',
         icon: Icons.edit_outlined,
         iconColor: AppColors.purple,
         backgroundColor: AppColors.purple,
@@ -297,16 +323,31 @@ class _OverviewStatCard extends StatelessWidget {
 class _NextSessionCard extends StatelessWidget {
   const _NextSessionCard({
     required this.isSmallPhone,
+    required this.booking,
+    required this.isLoading,
+    required this.hasError,
     required this.onViewSchedule,
   });
 
   final bool isSmallPhone;
+  final SessionBooking? booking;
+  final bool isLoading;
+  final bool hasError;
   final VoidCallback onViewSchedule;
 
   @override
   Widget build(BuildContext context) {
-    final iconCircleSize = isSmallPhone ? 42.0 : 48.0;
-
+    String title = 'No upcoming sessions.';
+    String details = 'View the calendar to check your schedule.';
+    if (isLoading) {
+      title = 'Loading your next session...';
+    } else if (hasError) {
+      title = 'Next session unavailable';
+    } else if (booking != null) {
+      title = booking!.studentAlias;
+      details =
+          '${formatSessionStart(booking!.start)}\n30 minutes · Sri Lanka time';
+    }
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(isSmallPhone ? 16 : 20),
@@ -317,77 +358,27 @@ class _NextSessionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'NEXT SESSION',
-                      style: TextStyle(
-                        color: AppColors.surface,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                    SizedBox(height: 16),
-                    Text(
-                      'Student A12',
-                      style: TextStyle(
-                        color: AppColors.surface,
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Container(
-                width: iconCircleSize,
-                height: iconCircleSize,
-                decoration: const BoxDecoration(
+          const Text('NEXT SESSION',
+              style: TextStyle(
                   color: AppColors.surface,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.calendar_today_outlined,
-                  color: AppColors.primaryBlue,
-                  size: 22,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Today · 10:30 AM  •  Online',
-            style: TextStyle(
-              color: AppColors.surface,
-              fontSize: 14,
-            ),
-          ),
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12)),
+          const SizedBox(height: 16),
+          Text(title,
+              style: const TextStyle(
+                  color: AppColors.surface,
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold)),
+          const SizedBox(height: 10),
+          Text(details,
+              style: const TextStyle(color: AppColors.surface, fontSize: 14)),
           const SizedBox(height: 18),
-          SizedBox(
-            height: 44,
-            child: ElevatedButton(
-              onPressed: onViewSchedule,
-              style: ElevatedButton.styleFrom(
+          ElevatedButton(
+            onPressed: onViewSchedule,
+            style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.surface,
-                foregroundColor: AppColors.primaryBlue,
-                elevation: 0,
-                padding: EdgeInsets.symmetric(
-                  horizontal: isSmallPhone ? 24 : 34,
-                ),
-                shape: const StadiumBorder(),
-              ),
-              child: const Text(
-                'View schedule',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-              ),
-            ),
+                foregroundColor: AppColors.primaryBlue),
+            child: const Text('View schedule'),
           ),
         ],
       ),

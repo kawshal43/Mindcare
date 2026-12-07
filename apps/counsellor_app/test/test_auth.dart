@@ -8,14 +8,21 @@ UserProfile counsellorProfile({
   String uid = 'counsellor-1',
   String role = 'counsellor',
   String status = 'active',
+  bool isOnDuty = false,
+  int workingStartMinutes = 540,
+  int workingEndMinutes = 1020,
+  String displayName = 'Test Counsellor',
 }) {
   return UserProfile(
     uid: uid,
-    displayName: 'Test Counsellor',
+    displayName: displayName,
     role: role,
     status: status,
     anonymousChat: true,
     notificationsEnabled: true,
+    isOnDuty: isOnDuty,
+    workingStartMinutes: workingStartMinutes,
+    workingEndMinutes: workingEndMinutes,
   );
 }
 
@@ -29,6 +36,13 @@ class TestMindCareAuth extends Fake implements MindCareAuth {
   Object? signInError;
   Object? signOutError;
   Future<void>? pendingSignIn;
+  Future<void>? pendingAvailability;
+  Object? availabilityError;
+  bool autoEmitAvailability = true;
+  int availabilityCalls = 0;
+  bool? submittedIsOnDuty;
+  int? submittedStartMinutes;
+  int? submittedEndMinutes;
   int signInCalls = 0;
   int signOutCalls = 0;
   String? submittedEmail;
@@ -85,6 +99,35 @@ class TestMindCareAuth extends Fake implements MindCareAuth {
     }
     currentUid = null;
     _userIds.add(null);
+  }
+
+  @override
+  Future<void> updateAvailability(
+      {required bool isOnDuty,
+      required int workingStartMinutes,
+      required int workingEndMinutes}) async {
+    availabilityCalls++;
+    submittedIsOnDuty = isOnDuty;
+    submittedStartMinutes = workingStartMinutes;
+    submittedEndMinutes = workingEndMinutes;
+    final previous = profile;
+    if (pendingAvailability != null) await pendingAvailability;
+    if (availabilityError != null) throw availabilityError!;
+    if (autoEmitAvailability &&
+        previous != null &&
+        currentUid == previous.uid) {
+      updateProfile(UserProfile(
+        uid: previous.uid,
+        displayName: previous.displayName,
+        role: previous.role,
+        status: previous.status,
+        anonymousChat: previous.anonymousChat,
+        notificationsEnabled: previous.notificationsEnabled,
+        isOnDuty: isOnDuty,
+        workingStartMinutes: workingStartMinutes,
+        workingEndMinutes: workingEndMinutes,
+      ));
+    }
   }
 
   void updateProfile(UserProfile? value) {

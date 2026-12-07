@@ -30,12 +30,14 @@ class CounsellorShell extends StatefulWidget {
     super.key,
     required this.profile,
     required this.onSignOut,
+    this.auth,
     this.messaging,
   });
 
   final UserProfile profile;
   final Future<void> Function() onSignOut;
   final MindCareMessaging? messaging;
+  final MindCareAuth? auth;
 
   @override
   State<CounsellorShell> createState() => _CounsellorShellState();
@@ -47,17 +49,18 @@ class _CounsellorShellState extends State<CounsellorShell> {
   String? _activeAlertId;
   Conversation? _linkedConversation;
   CounsellorView _chatBackView = CounsellorView.messages;
-  String _activeStudentCode = 'A12';
-  bool _isOnDuty = true;
+  String? _activeSessionId;
+  DateTime? _calendarCampusDate;
   Stream<List<Conversation>>? _conversationsStream;
   Stream<List<RiskAlert>>? _alertsStream;
-  final Map<String, String> _noteDrafts = {};
+  Stream<List<SessionBooking>>? _sessionsStream;
 
   @override
   void initState() {
     super.initState();
     _watchConversations();
     _watchAlerts();
+    _watchSessions();
   }
 
   @override
@@ -68,10 +71,12 @@ class _CounsellorShellState extends State<CounsellorShell> {
       _activeConversationId = null;
       _activeAlertId = null;
       _linkedConversation = null;
-      _noteDrafts.clear();
+      _activeSessionId = null;
+      _calendarCampusDate = null;
       _currentView = CounsellorView.dashboard;
       _watchConversations();
       _watchAlerts();
+      _watchSessions();
     }
   }
 
@@ -92,6 +97,15 @@ class _CounsellorShellState extends State<CounsellorShell> {
 
   void _retryAlerts() {
     setState(_watchAlerts);
+  }
+
+  void _watchSessions() {
+    _sessionsStream =
+        widget.messaging?.watchSessions(widget.profile.uid, role: 'counsellor');
+  }
+
+  void _retrySessions() {
+    setState(_watchSessions);
   }
 
   void _openAlert(String alertId) {
@@ -144,37 +158,17 @@ class _CounsellorShellState extends State<CounsellorShell> {
     });
   }
 
-  void _openSessionNotes(String studentCode) {
+  void _openSessionNotes(SessionBooking booking) {
     setState(() {
-      _activeStudentCode = studentCode;
+      _activeSessionId = booking.id;
       _currentView = CounsellorView.sessionNotes;
     });
   }
 
-  String _studentCode(String alias) {
-    if (alias.startsWith('Student ')) {
-      return alias.substring(8);
-    }
-    return alias;
-  }
-
-  void _openConversationFromNotes(List<Conversation> conversations) {
-    for (final conversation in conversations) {
-      if (_studentCode(conversation.studentAlias) == _activeStudentCode) {
-        _openChat(conversation.id);
-        return;
-      }
-    }
-    _openView(CounsellorView.messages);
-  }
-
-  void _saveNoteDraft(String summary) {
-    _noteDrafts[_activeStudentCode] = summary;
-  }
-
-  void _toggleDuty() {
+  void _openCalendar([DateTime? instant]) {
     setState(() {
-      _isOnDuty = !_isOnDuty;
+      _calendarCampusDate = instant == null ? null : toCampusTime(instant);
+      _currentView = CounsellorView.sessionCalendar;
     });
   }
 
@@ -220,7 +214,7 @@ class _CounsellorShellState extends State<CounsellorShell> {
     if (index == 0) {
       _openView(CounsellorView.dashboard);
     } else if (index == 1) {
-      _openView(CounsellorView.sessionCalendar);
+      _openCalendar();
     } else if (index == 2) {
       _openView(CounsellorView.messages);
     } else if (index == 3) {
@@ -230,14 +224,31 @@ class _CounsellorShellState extends State<CounsellorShell> {
 
   Widget _buildActiveScreen(
     List<Conversation> conversations,
-    List<RiskAlert> alerts, {
+    List<RiskAlert> alerts,
+    List<SessionBooking> sessions, {
     required bool isLoading,
     required String? errorMessage,
     required bool alertsLoading,
     required String? alertsError,
+    required bool sessionsLoading,
+    required String? sessionsError,
   }) {
     switch (_currentView) {
       case CounsellorView.dashboard:
+        int requestsCount = 0;
+        int scheduledCount = 0;
+        SessionBooking? nextSession;
+        final now = DateTime.now().toUtc();
+        for (final session in sessions) {
+          if (session.status == 'requested') requestsCount++;
+          if (session.status == 'scheduled' && !session.start.isBefore(now)) {
+            scheduledCount++;
+            if (nextSession == null ||
+                session.start.isBefore(nextSession.start)) {
+              nextSession = session;
+            }
+          }
+        }
         return DashboardScreen(
           displayName: widget.profile.displayName,
           unreadChatsCount: isLoading || errorMessage != null
@@ -246,29 +257,55 @@ class _CounsellorShellState extends State<CounsellorShell> {
           pendingAlertsCount: alertsLoading || alertsError != null
               ? null
               : _getPendingAlertCount(alerts),
+          requestsCount:
+              sessionsLoading || sessionsError != null ? null : requestsCount,
+          scheduledCount:
+              sessionsLoading || sessionsError != null ? null : scheduledCount,
+          nextSession: nextSession,
+          sessionsLoading: sessionsLoading,
+          sessionsError: sessionsError,
+          onRetrySessions: _retrySessions,
           onOpenAlerts: () => _openView(CounsellorView.riskAlerts),
           onOpenRequests: () => _openView(CounsellorView.sessionRequests),
-          onOpenSchedule: () => _openView(CounsellorView.sessionCalendar),
+          onOpenSchedule: () => _openCalendar(nextSession?.start),
           onOpenMessages: () => _openView(CounsellorView.messages),
-          onOpenNotes: () => _openSessionNotes(_activeStudentCode),
+          onOpenNotes: _openCalendar,
           onOpenAvailability: () => _openView(CounsellorView.availability),
         );
       case CounsellorView.sessionRequests:
         return SessionRequestsScreen(
-          onViewSchedule: () => _openView(CounsellorView.sessionCalendar),
+          bookings: sessions,
+          profile: widget.profile,
+          messaging: widget.messaging,
+          isLoading: sessionsLoading,
+          errorMessage: sessionsError,
+          onRetry: _retrySessions,
+          onViewCalendar: (booking) => _openCalendar(booking.start),
+          onOpenNotes: _openSessionNotes,
         );
       case CounsellorView.sessionCalendar:
         return SessionCalendarScreen(
+          bookings: sessions,
+          profile: widget.profile,
+          messaging: widget.messaging,
+          isLoading: sessionsLoading,
+          errorMessage: sessionsError,
+          onRetry: _retrySessions,
+          selectedCampusDate: _calendarCampusDate,
           onManageAvailability: () => _openView(CounsellorView.availability),
           onOpenSessionNotes: _openSessionNotes,
         );
       case CounsellorView.sessionNotes:
+        SessionBooking? selectedSession;
+        for (final session in sessions) {
+          if (session.id == _activeSessionId) {
+            selectedSession = session;
+            break;
+          }
+        }
         return SessionNotesScreen(
-          studentCode: _activeStudentCode,
-          initialSummary: _noteDrafts[_activeStudentCode] ?? '',
-          onSummaryChanged: _saveNoteDraft,
-          onOpenConversation: () => _openConversationFromNotes(conversations),
-          onViewSchedule: () => _openView(CounsellorView.sessionCalendar),
+          booking: selectedSession,
+          onViewCalendar: () => _openCalendar(selectedSession?.start),
         );
       case CounsellorView.messages:
         return StudentMessagesScreen(
@@ -322,14 +359,13 @@ class _CounsellorShellState extends State<CounsellorShell> {
           counsellorId: widget.profile.uid,
           messaging: widget.messaging!,
           onBack: () => _openView(_chatBackView),
-          onOpenSessionNotes: () =>
-              _openSessionNotes(_studentCode(conversation.studentAlias)),
+          onOpenSessionNotes: _openCalendar,
         );
       case CounsellorView.availability:
         return AvailabilityScreen(
-          isOnDuty: _isOnDuty,
-          onToggleDuty: _toggleDuty,
-          onManageSchedule: () => _openView(CounsellorView.sessionCalendar),
+          profile: widget.profile,
+          auth: widget.auth,
+          onManageSchedule: _openCalendar,
           onSignOut: widget.onSignOut,
         );
       case CounsellorView.riskAlerts:
@@ -426,13 +462,40 @@ class _CounsellorShellState extends State<CounsellorShell> {
                 }
               }
             }
-            return _buildActiveScreen(
-              conversations,
-              alerts,
-              isLoading: isLoading,
-              errorMessage: errorMessage,
-              alertsLoading: alertsLoading,
-              alertsError: alertsError,
+            return StreamBuilder<List<SessionBooking>>(
+              stream: _sessionsStream,
+              builder: (context, sessionsSnapshot) {
+                String? sessionsError;
+                if (widget.messaging == null) {
+                  sessionsError =
+                      'Sessions are unavailable. Please try again later.';
+                } else if (sessionsSnapshot.hasError) {
+                  sessionsError =
+                      'Could not load your sessions. Check your connection and retry.';
+                }
+                final sessionsLoading = widget.messaging != null &&
+                    sessionsSnapshot.connectionState == ConnectionState.waiting;
+                final sessions = <SessionBooking>[];
+                if (!sessionsLoading && sessionsError == null) {
+                  for (final session
+                      in sessionsSnapshot.data ?? <SessionBooking>[]) {
+                    if (session.counsellorId == widget.profile.uid) {
+                      sessions.add(session);
+                    }
+                  }
+                }
+                return _buildActiveScreen(
+                  conversations,
+                  alerts,
+                  sessions,
+                  isLoading: isLoading,
+                  errorMessage: errorMessage,
+                  alertsLoading: alertsLoading,
+                  alertsError: alertsError,
+                  sessionsLoading: sessionsLoading,
+                  sessionsError: sessionsError,
+                );
+              },
             );
           },
         );

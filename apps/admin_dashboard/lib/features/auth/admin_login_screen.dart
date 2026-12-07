@@ -202,45 +202,52 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 64, vertical: 72),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Image.asset(
-              'assets/images/mindcare_logo.png',
-              width: 280,
-              fit: BoxFit.contain,
-            ),
-            const SizedBox(height: 32),
-            const Text(
-              'A simpler way to\nmanage care.',
-              style: TextStyle(
-                fontSize: 38,
-                height: 1.2,
-                fontWeight: FontWeight.w800,
-                color: AdminTheme.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 24),
-            const Text(
-              'Admin access, counsellor accounts and\nusers — all in one place.',
-              style: TextStyle(
-                fontSize: 15,
-                height: 1.6,
-                color: AdminTheme.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 72),
-            Row(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                _buildAccentPill(AdminTheme.accentGreen),
-                const SizedBox(width: 10),
-                _buildAccentPill(AdminTheme.accentPurple),
-                const SizedBox(width: 10),
-                _buildAccentPill(AdminTheme.accentOrange),
+                Image.asset(
+                  'assets/images/mindcare_logo.png',
+                  width: 280,
+                  fit: BoxFit.contain,
+                ),
+                const SizedBox(height: 32),
+                const Text(
+                  'A simpler way to\nmanage care.',
+                  style: TextStyle(
+                    fontSize: 38,
+                    height: 1.2,
+                    fontWeight: FontWeight.w800,
+                    color: AdminTheme.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                const Text(
+                  'Admin access, counsellor accounts and\nusers — all in one place.',
+                  style: TextStyle(
+                    fontSize: 15,
+                    height: 1.6,
+                    color: AdminTheme.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 72),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildAccentPill(AdminTheme.accentGreen),
+                    const SizedBox(width: 10),
+                    _buildAccentPill(AdminTheme.accentPurple),
+                    const SizedBox(width: 10),
+                    _buildAccentPill(AdminTheme.accentOrange),
+                  ],
+                ),
               ],
             ),
-          ],
+          ),
         ),
       ),
     );

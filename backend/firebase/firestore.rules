@@ -4,6 +4,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function isActiveUser() {
       return request.auth != null
+        && request.auth.token.get('admin', false) != true
         && get(/databases/$(database)/documents/userProfiles/$(request.auth.uid)).data.status == 'active'
         && get(/databases/$(database)/documents/userProfiles/$(request.auth.uid)).data.role in ['student', 'counsellor'];
     }
@@ -106,7 +107,8 @@ service cloud.firestore {
     }
 
     match /userProfiles/{uid} {
-      allow get: if request.auth != null && request.auth.uid == uid;
+      allow get: if request.auth != null && request.auth.uid == uid
+        && request.auth.token.get('admin', false) != true;
       allow update: if request.auth != null
         && request.auth.uid == uid
         && isActiveUser()
@@ -166,6 +168,27 @@ service cloud.firestore {
         && request.resource.data.isRead == true;
     }
 
+    function isAdminOwner(uid) {
+      return request.auth != null && request.auth.uid == uid
+        && request.auth.token.get('admin', false) == true;
+    }
+
+    match /adminNotifications/{uid}/items/{notificationId} {
+      allow read: if isAdminOwner(uid);
+      allow update: if isAdminOwner(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead'])
+        && request.resource.data.isRead == true;
+    }
+
+    match /adminPreferences/{uid} {
+      allow get: if isAdminOwner(uid);
+      allow create, update: if isAdminOwner(uid)
+        && request.resource.data.keys().hasAll(['notificationsEnabled', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['notificationsEnabled', 'updatedAt'])
+        && request.resource.data.notificationsEnabled is bool
+        && request.resource.data.updatedAt == request.time;
+    }
+
     match /deviceRegistrations/{deviceId} {
       allow read, write: if false;
     }
@@ -196,13 +219,14 @@ service cloud.firestore {
 
       function validNote(note) {
         return note.keys().hasAll(['sessionId', 'counsellorId', 'summary', 'updatedAt'])
-          && note.keys().hasOnly(['sessionId', 'counsellorId', 'summary', 'updatedAt'])
+          && note.keys().hasOnly(['sessionId', 'counsellorId', 'summary', 'followUpPlan', 'updatedAt'])
           && note.sessionId == sessionId
           && note.counsellorId == request.auth.uid
           && note.summary is string
           && note.summary.size() > 0
           && note.summary.size() <= 10000
           && note.summary.matches('[\\s\\S]*\\S[\\s\\S]*')
+          && (!('followUpPlan' in note) || (note.followUpPlan is string && note.followUpPlan.size() <= 10000))
           && note.updatedAt is timestamp;
       }
 

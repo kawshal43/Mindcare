@@ -13,6 +13,22 @@ function sessionIdFor(studentId, requestId) {
   return createHash('sha256').update(JSON.stringify([studentId, requestId])).digest('hex');
 }
 
+function readSessionMode(value) {
+  if (value === undefined) return 'unspecified';
+  if (!['online', 'campus', 'unspecified'].includes(value)) {
+    throw new HttpsError('invalid-argument', 'Choose an online or campus session.');
+  }
+  return value;
+}
+
+function readMeetingDetails(value) {
+  if (value === undefined) return '';
+  if (typeof value !== 'string' || value.length > 500) {
+    throw new HttpsError('invalid-argument', 'Keep meeting details within 500 characters.');
+  }
+  return value.trim();
+}
+
 function checkFields(data, allowedFields) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
     throw new HttpsError('invalid-argument', 'Provide the session details.');
@@ -96,13 +112,14 @@ function createSessionNotification(transaction, recipientId, sessionId, conversa
 
 async function requestSession(request) {
   const user = await requireActiveUser(request, 'student');
-  checkFields(request.data, ['conversationId', 'requestId', 'requestedStart', 'topic']);
+  checkFields(request.data, ['conversationId', 'requestId', 'requestedStart', 'topic', 'sessionMode']);
   const conversationId = readDocumentId(request.data, 'conversationId');
   const requestId = request.data.requestId;
   if (typeof requestId !== 'string' || !/^[A-Za-z0-9]{20}$/.test(requestId)) {
     throw new HttpsError('invalid-argument', 'Provide a new 20-character request ID.');
   }
   const requestedStart = parseUtcStart(request.data.requestedStart);
+  const requestedMode = readSessionMode(request.data.sessionMode);
   let topic = request.data.topic;
   if (topic === undefined) {
     topic = '';
@@ -126,7 +143,8 @@ async function requestSession(request) {
       if (existing.studentId !== user.uid || existing.conversationId !== conversationId
         || existing.counsellorId !== conversation.counsellorId
         || !(existing.requestedStart instanceof Timestamp)
-        || !existing.requestedStart.isEqual(requestedStart) || existing.topic !== topic) {
+        || !existing.requestedStart.isEqual(requestedStart) || existing.topic !== topic
+        || (existing.requestedMode || 'unspecified') !== requestedMode) {
         throw new HttpsError('invalid-argument', 'This request ID was already used with different session details.');
       }
       return { sessionId };
@@ -156,6 +174,9 @@ async function requestSession(request) {
       scheduledStart: null,
       durationMinutes: sessionDurationMinutes,
       topic,
+      requestedMode,
+      sessionMode: requestedMode,
+      meetingDetails: '',
       createdAt: FieldValue.serverTimestamp(),
       revision: 0,
     });
@@ -191,12 +212,18 @@ function reservationsWithout(snapshot, sessionId) {
 
 async function respondToSession(request) {
   const user = await requireActiveUser(request);
-  checkFields(request.data, ['sessionId', 'status', 'scheduledStart']);
+  checkFields(request.data, ['sessionId', 'status', 'scheduledStart', 'sessionMode', 'meetingDetails']);
   const sessionId = readDocumentId(request.data, 'sessionId');
   const status = request.data.status;
   if (!['scheduled', 'declined', 'cancelled'].includes(status)) {
     throw new HttpsError('invalid-argument', 'Choose scheduled, declined or cancelled.');
   }
+  if (status !== 'scheduled' && (request.data.sessionMode !== undefined
+    || request.data.meetingDetails !== undefined)) {
+    throw new HttpsError('invalid-argument', 'Meeting details can change only when scheduling.');
+  }
+  if (request.data.sessionMode !== undefined) readSessionMode(request.data.sessionMode);
+  if (request.data.meetingDetails !== undefined) readMeetingDetails(request.data.meetingDetails);
   let suppliedStart;
   if (request.data.scheduledStart !== undefined) {
     if (status !== 'scheduled') {
@@ -233,11 +260,15 @@ async function respondToSession(request) {
     }
 
     let scheduledStart = suppliedStart;
+    const sessionMode = readSessionMode(request.data.sessionMode ?? session.sessionMode);
+    const meetingDetails = readMeetingDetails(request.data.meetingDetails ?? session.meetingDetails);
     if (status === 'scheduled' && !scheduledStart) {
       scheduledStart = session.scheduledStart || session.requestedStart;
     }
     if (session.status === status && (status !== 'scheduled'
-      || (session.scheduledStart instanceof Timestamp && session.scheduledStart.isEqual(scheduledStart)))) {
+      || (session.scheduledStart instanceof Timestamp && session.scheduledStart.isEqual(scheduledStart)
+        && sessionMode === (session.sessionMode || 'unspecified')
+        && meetingDetails === (session.meetingDetails || '')))) {
       return {};
     }
     if (!['requested', 'scheduled'].includes(session.status)
@@ -303,6 +334,8 @@ async function respondToSession(request) {
     const changes = { status, revision, updatedAt: FieldValue.serverTimestamp(), updatedBy: user.uid };
     if (slot) {
       changes.scheduledStart = slot.start;
+      changes.sessionMode = sessionMode;
+      changes.meetingDetails = meetingDetails;
     }
     transaction.update(reference, changes);
     let recipientId = session.studentId;
@@ -315,6 +348,8 @@ async function respondToSession(request) {
 }
 
 module.exports = {
+  readSessionMode,
+  readMeetingDetails,
   sessionIdFor,
   parseUtcStart,
   campusDateFor,

@@ -30,3 +30,9 @@ String sessionStatusLabel(String status) {
   if (status == 'cancelled') return 'Cancelled';
   return 'Unknown status';
 }
+
+String sessionModeLabel(String mode) {
+  if (mode == 'online') return 'Online';
+  if (mode == 'campus') return 'Campus';
+  return 'Not specified';
+}

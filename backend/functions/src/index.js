@@ -8,7 +8,8 @@ const { onDocumentCreated, onDocumentWritten } = require('firebase-functions/v2/
 const { saveDailyMood } = require('./save_daily_mood');
 const { completeStudentProfile } = require('./complete_student_profile');
 const { reviewAlert } = require('./risk_alerts');
-const { registerDevice, unregisterDevice, deliverNotification } = require('./push_notifications');
+const { registerDevice, registerAdminDevice, unregisterDevice, deliverNotification, deliverAdminNotification } = require('./push_notifications');
+const { processAdminAccountEvent, processAdminResourceEvent } = require('./admin_notifications');
 const { requestSession, respondToSession } = require('./sessions');
 const {
   openConversation,
@@ -32,6 +33,7 @@ exports.openConversation = onCall({ region: 'us-central1' }, openConversation);
 exports.markConversationRead = onCall({ region: 'us-central1' }, markConversationRead);
 exports.reviewAlert = onCall({ region: 'us-central1' }, reviewAlert);
 exports.registerDevice = onCall({ region: 'us-central1' }, registerDevice);
+exports.registerAdminDevice = onCall({ region: 'us-central1' }, registerAdminDevice);
 exports.unregisterDevice = onCall({ region: 'us-central1' }, unregisterDevice);
 exports.requestSession = onCall({ region: 'us-central1' }, requestSession);
 exports.respondToSession = onCall({ region: 'us-central1' }, respondToSession);
@@ -40,6 +42,25 @@ exports.onNotificationCreated = onDocumentCreated(
   { document: 'userNotifications/{uid}/items/{notificationId}', region: 'us-central1', retry: true },
   async (event) => {
     await deliverNotification(event.params.uid, event.params.notificationId);
+  },
+);
+
+exports.onAdminNotificationCreated = onDocumentCreated(
+  { document: 'adminNotifications/{uid}/items/{notificationId}', region: 'us-central1', retry: true },
+  async (event) => {
+    await deliverAdminNotification(event.params.uid, event.params.notificationId);
+  },
+);
+
+exports.onAdminAccountActivityCreated = onDocumentCreated(
+  { document: 'accountActivity/{activityId}', region: 'us-central1', retry: true },
+  async (event) => { await processAdminAccountEvent(event.params.activityId); },
+);
+
+exports.onAdminResourceWritten = onDocumentWritten(
+  { document: 'supportResources/{resourceId}', region: 'us-central1', retry: true },
+  async (event) => {
+    if (event.data) await processAdminResourceEvent(event.params.resourceId, event.id);
   },
 );
 

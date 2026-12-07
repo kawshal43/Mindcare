@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'student_support_contacts.dart';
 
 class StudentEmergencySupportScreen extends StatelessWidget {
   const StudentEmergencySupportScreen({
@@ -15,7 +14,7 @@ class StudentEmergencySupportScreen extends StatelessWidget {
   static const _blue = Color(0xFF1469FF);
 
   Future<void> _showEmergencyGuidance(BuildContext context) async {
-    final contactUrl = await showDialog<Uri>(
+    final contact = await showDialog<({String url, String fallback})>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: Colors.white,
@@ -55,74 +54,53 @@ class StudentEmergencySupportScreen extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF5F6F8),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: const Row(
-                children: [
-                  Icon(Icons.phone_outlined,
-                      color: Color(0xFF7C8798), size: 20),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Text('0714001710',
-                        style: TextStyle(
-                            color: Color(0xFF14223B),
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1)),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 18),
-            Material(
-              color: const Color(0xFF1469FF),
-              borderRadius: BorderRadius.circular(18),
-              clipBehavior: Clip.antiAlias,
-              child: ListTile(
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                onTap: () => Navigator.of(dialogContext)
-                    .pop(Uri(scheme: 'tel', path: '0714001710')),
-                leading: const Icon(Icons.call_rounded,
-                    color: Colors.white, size: 28),
-                title: const Text('Direct call',
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700)),
-                subtitle: const Text('Open your phone dialler',
-                    style: TextStyle(color: Color(0xFFDCE8FF), fontSize: 12)),
-                trailing: const Icon(Icons.arrow_forward_rounded,
-                    color: Colors.white, size: 20),
-              ),
-            ),
+            const Text(nationalHelplineName,
+                style: TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            const Text('24/7 support by phone and SMS in Sri Lanka.'),
+            _contactChoice(dialogContext, 'Call 1926', Icons.call_outlined,
+                nationalHelplineCallUrl, nationalHelplineNumber),
+            _contactChoice(dialogContext, 'Text 1926', Icons.sms_outlined,
+                nationalHelplineSmsUrl, nationalHelplineNumber),
+            _contactChoice(
+                dialogContext,
+                'Helpline official source',
+                Icons.open_in_new,
+                nationalHelplineWebsite,
+                nationalHelplineWebsite,
+                detail: 'nimh.health.gov.lk'),
+            const Divider(height: 32),
+            const Text(campusCounsellingName,
+                style: TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            const Text('$campusCounsellingLocation\n$campusCounsellingHours\n'
+                'Campus support is not a 24/7 emergency service.'),
+            _contactChoice(dialogContext, 'Call OUSL', Icons.phone_outlined,
+                campusCounsellingCallUrl, campusCounsellingPhone,
+                detail: campusCounsellingPhone),
+            _contactChoice(
+                dialogContext,
+                'Call OUSL mobile',
+                Icons.phone_android,
+                campusCounsellingMobileUrl,
+                campusCounsellingMobile,
+                detail: campusCounsellingMobile),
+            _contactChoice(dialogContext, 'OUSL WhatsApp', Icons.chat_outlined,
+                campusCounsellingWhatsAppUrl, campusCounsellingMobile,
+                detail: campusCounsellingMobile),
+            _contactChoice(dialogContext, 'Email OUSL', Icons.mail_outline,
+                campusCounsellingEmailUrl, campusCounsellingEmail,
+                detail: campusCounsellingEmail),
+            _contactChoice(
+                dialogContext,
+                'OUSL official source',
+                Icons.open_in_new,
+                campusCounsellingWebsite,
+                campusCounsellingWebsite,
+                detail: 'ou.ac.lk/counselling-unit/'),
             const SizedBox(height: 12),
-            Material(
-              color: const Color(0xFFE8F7F0),
-              borderRadius: BorderRadius.circular(18),
-              clipBehavior: Clip.antiAlias,
-              child: ListTile(
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                onTap: () => Navigator.of(dialogContext)
-                    .pop(Uri.https('wa.me', '/94714001710')),
-                leading: const Icon(Icons.chat_outlined,
-                    color: Color(0xFF128C7E), size: 28),
-                title: const Text('WhatsApp call',
-                    style: TextStyle(
-                        color: Color(0xFF116C51),
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700)),
-                subtitle: const Text('Continue in WhatsApp',
-                    style: TextStyle(color: Color(0xFF467463), fontSize: 12)),
-                trailing: const Icon(Icons.arrow_forward_rounded,
-                    color: Color(0xFF128C7E), size: 20),
-              ),
-            ),
+            const Text('Last checked: $supportContactsLastChecked',
+                style: TextStyle(fontSize: 12, color: Color(0xFF7C8798))),
           ],
         ),
         actions: [
@@ -137,26 +115,28 @@ class StudentEmergencySupportScreen extends StatelessWidget {
       ),
     );
 
-    if (contactUrl == null || !context.mounted) return;
+    if (contact == null || !context.mounted) return;
+    await openStudentContact(context, contact.url, contact.fallback);
+  }
 
-    try {
-      final opened =
-          await launchUrl(contactUrl, mode: LaunchMode.externalApplication);
-      if (opened) return;
-    } catch (_) {
-      // A phone dialler or WhatsApp may be unavailable on this device.
-    }
-
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: const Text('Could not open the app. You can copy 0714001710.'),
-      action: SnackBarAction(
-        label: 'Copy number',
-        onPressed: () async {
-          await Clipboard.setData(const ClipboardData(text: '0714001710'));
-        },
+  Widget _contactChoice(BuildContext context, String label, IconData icon,
+      String url, String fallback,
+      {String? detail}) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Material(
+        color: const Color(0xFFEAF1FF),
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          leading: Icon(icon, color: _blue),
+          title: Text(label),
+          subtitle: detail == null ? null : Text(detail),
+          onTap: () =>
+              Navigator.of(context).pop((url: url, fallback: fallback)),
+        ),
       ),
-    ));
+    );
   }
 
   @override
@@ -210,9 +190,10 @@ class StudentEmergencySupportScreen extends StatelessWidget {
                               fontWeight: FontWeight.w700)),
                       const SizedBox(height: 8),
                       const Text(
-                        'If you are in immediate danger, contact local emergency '
-                        'services or go to the nearest emergency department. '
-                        'Stay with someone you trust.',
+                        'If you are in immediate danger, seek help from a nearby '
+                        'trusted person and local emergency care or the nearest '
+                        'emergency department. MindCare does not guarantee an '
+                        'instant response.',
                         style: TextStyle(
                             color: Color(0xFF14223B),
                             fontSize: 14,
@@ -228,7 +209,7 @@ class StudentEmergencySupportScreen extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 16, vertical: 16),
                         ),
-                        child: const Text('Get Call',
+                        child: const Text('Contact support',
                             textAlign: TextAlign.center,
                             style: TextStyle(color: Colors.white)),
                       ),

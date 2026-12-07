@@ -289,7 +289,10 @@ class _StudentJournalScreenState extends State<StudentJournalScreen> {
                           }));
                     }),
                   const SizedBox(height: 22),
-                  const Text('Just for you · Saved for this app session',
+                  Text(
+                      widget.wellbeing == null || widget.uid == null
+                          ? 'Preview only · Notes clear when the app restarts.'
+                          : 'Your journal is saved privately to your student account.',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                           fontSize: 11, color: Color(0xFF7C8798))),

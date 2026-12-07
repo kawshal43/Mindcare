@@ -64,6 +64,7 @@ function requestData(conversationId, start) {
     requestId: String(nonceCounter).padStart(20, 'R'),
     requestedStart: start,
     topic: 'Synthetic browser demo session request.',
+    sessionMode: 'online',
   };
 }
 
@@ -120,9 +121,19 @@ test('HTTP requests persist one nonce-safe record and only the assigned counsell
     }));
     assert.equal(blocked.status, 403);
   }
-  await callFunction('respondToSession', counsellorToken, { sessionId, status: 'scheduled' });
+  await callFunction('respondToSession', counsellorToken, {
+    sessionId, status: 'scheduled', sessionMode: 'campus', meetingDetails: 'Synthetic campus room 2.',
+  });
   const scheduled = (await reference.get()).data();
   assert.equal(scheduled.status, 'scheduled');
+  assert.equal(scheduled.sessionMode, 'campus');
+  assert.equal(scheduled.requestedMode, 'online');
+  assert.equal(scheduled.meetingDetails, 'Synthetic campus room 2.');
+  const studentRead = await fetch(`${firestoreUrl}/documents/sessionRequests/${sessionId}`, {
+    headers: { Authorization: `Bearer ${studentToken}` },
+  });
+  assert.equal(studentRead.status, 200);
+  assert.equal((await studentRead.json()).fields.meetingDetails.stringValue, 'Synthetic campus room 2.');
   assert.equal(scheduled.scheduledStart.toDate().toISOString(), data.requestedStart);
   await callFunction('respondToSession', counsellorToken, { sessionId, status: 'scheduled' });
   assert.equal((await reference.get()).data().revision, scheduled.revision);

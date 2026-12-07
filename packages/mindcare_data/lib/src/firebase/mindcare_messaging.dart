@@ -292,12 +292,15 @@ class MindCareMessaging {
       _firestore.collection('sessionRequests').doc().id;
 
   Future<String> requestSession(String conversationId, DateTime start,
-      {required String requestId, String topic = ''}) async {
+      {required String requestId,
+      String topic = '',
+      String sessionMode = 'unspecified'}) async {
     final result = await _call('requestSession', {
       'conversationId': conversationId,
       'requestId': requestId,
       'requestedStart': start.toUtc().toIso8601String(),
-      'topic': topic.trim()
+      'topic': topic.trim(),
+      'sessionMode': sessionMode,
     });
     return result['sessionId'] as String;
   }
@@ -326,19 +329,25 @@ class MindCareMessaging {
             requestedStart: _date(data['requestedStart'])!,
             scheduledStart: _date(data['scheduledStart']),
             durationMinutes: data['durationMinutes'] as int? ?? 30,
-            topic: data['topic'] as String? ?? ''));
+            topic: data['topic'] as String? ?? '',
+            sessionMode: data['sessionMode'] as String? ?? 'unspecified',
+            meetingDetails: data['meetingDetails'] as String? ?? ''));
       }
       return sessions;
     });
   }
 
   Future<void> respondToSession(String sessionId, String status,
-      {DateTime? scheduledStart}) async {
+      {DateTime? scheduledStart,
+      String? sessionMode,
+      String? meetingDetails}) async {
     await _call('respondToSession', {
       'sessionId': sessionId,
       'status': status,
       if (scheduledStart != null)
-        'scheduledStart': scheduledStart.toUtc().toIso8601String()
+        'scheduledStart': scheduledStart.toUtc().toIso8601String(),
+      if (sessionMode != null) 'sessionMode': sessionMode,
+      if (meetingDetails != null) 'meetingDetails': meetingDetails,
     });
   }
 
@@ -355,21 +364,27 @@ class MindCareMessaging {
           sessionId: snapshot.id,
           counsellorId: data['counsellorId'] as String,
           summary: data['summary'] as String,
+          followUpPlan: data['followUpPlan'] as String? ?? '',
           updatedAt: _date(data['updatedAt']));
     });
   }
 
-  Future<void> saveSessionNote(String sessionId, String summary) async {
+  Future<void> saveSessionNote(String sessionId, String summary,
+      {String? followUpPlan}) async {
     if (summary.trim().isEmpty || summary.length > 10000) {
       throw StateError('Enter a note between 1 and 10000 characters.');
+    }
+    if (followUpPlan != null && followUpPlan.length > 10000) {
+      throw StateError('Keep the follow-up plan within 10000 characters.');
     }
     try {
       await _firestore.collection('sessionNotes').doc(sessionId).set({
         'sessionId': sessionId,
         'counsellorId': _uid,
         'summary': summary.trim(),
+        if (followUpPlan != null) 'followUpPlan': followUpPlan.trim(),
         'updatedAt': FieldValue.serverTimestamp()
-      });
+      }, SetOptions(merge: true));
     } catch (_) {
       throw StateError(
           'Unable to save the note. Your draft is still here; please retry.');

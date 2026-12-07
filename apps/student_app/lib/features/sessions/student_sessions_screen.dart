@@ -32,6 +32,8 @@ class _StudentSessionsScreenState extends State<StudentSessionsScreen> {
   late Stream<List<SessionBooking>> _sessions;
   late DateTime _selectedDate;
   TimeOfDay _selectedTime = const TimeOfDay(hour: 9, minute: 0);
+  String _sessionMode = 'online';
+  int _scopeVersion = 0;
   bool _submitting = false;
   String? _cancellingSessionId;
   String? _error;
@@ -40,6 +42,7 @@ class _StudentSessionsScreenState extends State<StudentSessionsScreen> {
   String? _submittedConversationId;
   DateTime? _submittedStart;
   String? _submittedTopic;
+  String? _submittedMode;
 
   DateTime _now() => widget.currentTime?.call() ?? DateTime.now();
 
@@ -50,6 +53,7 @@ class _StudentSessionsScreenState extends State<StudentSessionsScreen> {
   }
 
   void _connect() {
+    _scopeVersion++;
     _sessions =
         widget.messaging.watchSessions(widget.studentId, role: 'student');
     final campusToday = toCampusTime(_now());
@@ -65,6 +69,7 @@ class _StudentSessionsScreenState extends State<StudentSessionsScreen> {
         oldWidget.conversationId != widget.conversationId) {
       _topic.clear();
       _selectedTime = const TimeOfDay(hour: 9, minute: 0);
+      _sessionMode = 'online';
       _submitting = false;
       _cancellingSessionId = null;
       _error = null;
@@ -79,6 +84,14 @@ class _StudentSessionsScreenState extends State<StudentSessionsScreen> {
     _submittedConversationId = null;
     _submittedStart = null;
     _submittedTopic = null;
+    _submittedMode = null;
+  }
+
+  bool _isCurrentScope(String studentId, String? conversationId, int version) {
+    return mounted &&
+        widget.studentId == studentId &&
+        widget.conversationId == conversationId &&
+        _scopeVersion == version;
   }
 
   @override
@@ -88,6 +101,7 @@ class _StudentSessionsScreenState extends State<StudentSessionsScreen> {
   }
 
   Future<void> _chooseDate() async {
+    final version = _scopeVersion;
     final campusNow = toCampusTime(_now());
     final today = DateTime(campusNow.year, campusNow.month, campusNow.day);
     final date = await showDatePicker(
@@ -98,7 +112,7 @@ class _StudentSessionsScreenState extends State<StudentSessionsScreen> {
       lastDate: DateTime(today.year + 1, today.month, today.day),
       helpText: 'Choose a date in Sri Lanka',
     );
-    if (date != null && mounted) {
+    if (date != null && mounted && version == _scopeVersion) {
       setState(() {
         _selectedDate = date;
         _error = null;
@@ -108,6 +122,7 @@ class _StudentSessionsScreenState extends State<StudentSessionsScreen> {
   }
 
   Future<void> _chooseTime() async {
+    final version = _scopeVersion;
     final time = await showTimePicker(
       context: context,
       useRootNavigator: false,
@@ -115,7 +130,7 @@ class _StudentSessionsScreenState extends State<StudentSessionsScreen> {
       initialEntryMode: TimePickerEntryMode.input,
       helpText: 'Choose a time in Sri Lanka',
     );
-    if (time != null && mounted) {
+    if (time != null && mounted && version == _scopeVersion) {
       setState(() {
         _selectedTime = time;
         _error = null;
@@ -157,7 +172,9 @@ class _StudentSessionsScreenState extends State<StudentSessionsScreen> {
     }
     final studentId = widget.studentId;
     final conversationId = widget.conversationId!;
+    final version = _scopeVersion;
     final topic = _topic.text.trim();
+    final sessionMode = _sessionMode;
     setState(() {
       _submitting = true;
       _error = null;
@@ -168,17 +185,17 @@ class _StudentSessionsScreenState extends State<StudentSessionsScreen> {
       if (_requestId == null ||
           _submittedConversationId != conversationId ||
           _submittedStart != start ||
-          _submittedTopic != topic) {
+          _submittedTopic != topic ||
+          _submittedMode != sessionMode) {
         _requestId = widget.messaging.createSessionRequestId();
         _submittedConversationId = conversationId;
         _submittedStart = start;
         _submittedTopic = topic;
+        _submittedMode = sessionMode;
       }
       await widget.messaging.requestSession(conversationId, start,
-          requestId: _requestId!, topic: topic);
-      if (mounted &&
-          widget.studentId == studentId &&
-          widget.conversationId == conversationId) {
+          requestId: _requestId!, topic: topic, sessionMode: sessionMode);
+      if (_isCurrentScope(studentId, conversationId, version)) {
         setState(() {
           _topic.clear();
           _clearRequestAttempt();
@@ -187,17 +204,13 @@ class _StudentSessionsScreenState extends State<StudentSessionsScreen> {
         });
       }
     } catch (error) {
-      if (mounted &&
-          widget.studentId == studentId &&
-          widget.conversationId == conversationId) {
+      if (_isCurrentScope(studentId, conversationId, version)) {
         setState(() => _error = error is StateError
             ? error.message.toString()
             : 'Unable to request the session. Your choices are still here; please retry.');
       }
     } finally {
-      if (mounted &&
-          widget.studentId == studentId &&
-          widget.conversationId == conversationId) {
+      if (_isCurrentScope(studentId, conversationId, version)) {
         setState(() => _submitting = false);
       }
     }
@@ -208,6 +221,8 @@ class _StudentSessionsScreenState extends State<StudentSessionsScreen> {
       return;
     }
     final studentId = widget.studentId;
+    final conversationId = widget.conversationId;
+    final version = _scopeVersion;
     setState(() {
       _cancellingSessionId = session.id;
       _error = null;
@@ -215,17 +230,17 @@ class _StudentSessionsScreenState extends State<StudentSessionsScreen> {
     });
     try {
       await widget.messaging.respondToSession(session.id, 'cancelled');
-      if (mounted && widget.studentId == studentId) {
+      if (_isCurrentScope(studentId, conversationId, version)) {
         setState(() => _confirmation = 'Session cancelled.');
       }
     } catch (error) {
-      if (mounted && widget.studentId == studentId) {
+      if (_isCurrentScope(studentId, conversationId, version)) {
         setState(() => _error = error is StateError
             ? error.message.toString()
             : 'Unable to cancel the session. Please retry.');
       }
     } finally {
-      if (mounted && widget.studentId == studentId) {
+      if (_isCurrentScope(studentId, conversationId, version)) {
         setState(() => _cancellingSessionId = null);
       }
     }
@@ -262,6 +277,12 @@ class _StudentSessionsScreenState extends State<StudentSessionsScreen> {
     return 'Status unavailable';
   }
 
+  String _modeLabel(String mode) {
+    if (mode == 'online') return 'Online';
+    if (mode == 'campus') return 'Campus';
+    return 'Not specified';
+  }
+
   Widget _requestForm() {
     String workingHours =
         'Monday–Friday, during the counsellor\'s listed working hours.';
@@ -291,6 +312,27 @@ class _StudentSessionsScreenState extends State<StudentSessionsScreen> {
             const SizedBox(height: 8),
             const Text(
                 'Each session lasts 30 minutes. Requests need counsellor confirmation and depend on availability.'),
+            const SizedBox(height: 16),
+            const Text('Session mode',
+                style: TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final mode in ['online', 'campus'])
+                ChoiceChip(
+                  key: ValueKey('student-session-mode-$mode'),
+                  label: Text(_modeLabel(mode)),
+                  selected: _sessionMode == mode,
+                  onSelected: _submitting
+                      ? null
+                      : (_) => setState(() {
+                            _sessionMode = mode;
+                            _error = null;
+                            _confirmation = null;
+                          }),
+                ),
+            ]),
+            const SizedBox(height: 8),
+            const Text('The counsellor confirms the mode and meeting details.'),
             const SizedBox(height: 16),
             OutlinedButton.icon(
               key: const ValueKey('student-session-date'),
@@ -356,6 +398,14 @@ class _StudentSessionsScreenState extends State<StudentSessionsScreen> {
           const SizedBox(height: 6),
           Text(
               '${session.durationMinutes} minutes · ${_statusLabel(session.status)}'),
+          const SizedBox(height: 6),
+          Text('Mode: ${_modeLabel(session.sessionMode)}'),
+          if (session.meetingDetails.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            const Text('Meeting details',
+                style: TextStyle(fontWeight: FontWeight.w600)),
+            SelectableText(session.meetingDetails),
+          ],
           if (session.topic.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(session.topic),
@@ -385,6 +435,7 @@ class _StudentSessionsScreenState extends State<StudentSessionsScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
             child: StreamBuilder<List<SessionBooking>>(
+              key: ValueKey('${widget.studentId}/${widget.conversationId}'),
               stream: _sessions,
               builder: (context, snapshot) {
                 final sessions = <SessionBooking>[];

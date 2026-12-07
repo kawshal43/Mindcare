@@ -54,7 +54,7 @@ function loadWorker(app, { windows = [], query = '' } = {}) {
   };
 }
 
-for (const app of ['student_app', 'counsellor_app']) {
+for (const app of ['student_app', 'counsellor_app', 'admin_dashboard']) {
   test(`${app}: an existing app receives only the ID without reload or draft loss`, async () => {
     const worker = loadWorker(app, { windows: ['https://mindcare.example/app/#/chat'] });
     const result = await worker.click({ FCM_MSG: { data: { notificationId: 'notice_123-abc' } } });

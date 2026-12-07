@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:mindcare_data/mindcare_data.dart';
+import '../support/student_support_contacts.dart';
 
 class StudentResourcesScreen extends StatefulWidget {
   const StudentResourcesScreen(
@@ -35,25 +34,6 @@ class _StudentResourcesScreenState extends State<StudentResourcesScreen> {
     super.dispose();
   }
 
-  static const _website = 'https://ou.ac.lk/counselling-unit/';
-
-  Future<void> _open(BuildContext context, String url, String fallback) async {
-    try {
-      if (await launchUrl(Uri.parse(url))) return;
-    } catch (_) {
-      // Devices without a matching app can still copy the contact information.
-    }
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: const Text('Could not open an app. You can copy the details.'),
-      action: SnackBarAction(
-          label: 'Copy',
-          onPressed: () async {
-            await Clipboard.setData(ClipboardData(text: fallback));
-          }),
-    ));
-  }
-
   Widget _section(String title, Widget child) => Container(
         margin: const EdgeInsets.only(bottom: 16),
         padding: const EdgeInsets.all(20),
@@ -81,7 +61,7 @@ class _StudentResourcesScreenState extends State<StudentResourcesScreen> {
             borderRadius: BorderRadius.circular(17),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
-              onTap: () => _open(context, url, detail),
+              onTap: () => openStudentContact(context, url, detail),
               child: Padding(
                   padding: const EdgeInsets.all(14),
                   child: Row(children: [
@@ -157,14 +137,14 @@ class _StudentResourcesScreenState extends State<StudentResourcesScreen> {
                                   fontSize: 27,
                                   fontWeight: FontWeight.w700)),
                           SizedBox(height: 10),
-                          Text('OUSL Counselling Unit',
+                          Text(campusCounsellingName,
                               style: TextStyle(
                                   color: Colors.white,
                                   fontSize: 15,
                                   fontWeight: FontWeight.w600)),
                           SizedBox(height: 12),
                           Text(
-                              'Professional support for enrolled students and staff, through the Department of Psychology & Counselling.',
+                              'Contact the OUSL Counselling Unit at the Healthcare Centre, Nawala.',
                               style: TextStyle(
                                   color: Colors.white,
                                   fontSize: 13,
@@ -178,7 +158,7 @@ class _StudentResourcesScreenState extends State<StudentResourcesScreen> {
                               child: Padding(
                                   padding: EdgeInsets.symmetric(
                                       horizontal: 14, vertical: 9),
-                                  child: Text('Free & confidential',
+                                  child: Text('Campus counselling service',
                                       style: TextStyle(
                                           color: Color(0xFF14223B),
                                           fontSize: 12,
@@ -255,8 +235,8 @@ class _StudentResourcesScreenState extends State<StudentResourcesScreen> {
                                                   uri.scheme == 'https' &&
                                                   uri.host.isNotEmpty &&
                                                   uri.userInfo.isEmpty) {
-                                                _open(context, item.link,
-                                                    item.link);
+                                                openStudentContact(context,
+                                                    item.link, item.link);
                                               } else {
                                                 ScaffoldMessenger.of(context)
                                                     .showSnackBar(
@@ -354,21 +334,20 @@ class _StudentResourcesScreenState extends State<StudentResourcesScreen> {
                     const Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Monday–Friday · 8:30 am–4:00 pm',
+                          Text(campusCounsellingHours,
                               style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
                                   color: Color(0xFF1469FF))),
                           SizedBox(height: 12),
-                          Text(
-                              'Counselling Unit, Healthcare Centre\nOUSL, Nawala, Nugegoda',
+                          Text(campusCounsellingLocation,
                               style: TextStyle(
                                   fontSize: 13,
                                   height: 1.7,
                                   color: Color(0xFF14223B))),
                           SizedBox(height: 12),
                           Text(
-                              'Drop in during consultation hours or arrange an appointment. Walk-ins are first come, first served.',
+                              'Contact the unit during the listed hours to ask about an appointment. Campus support is not a 24/7 emergency service.',
                               style: TextStyle(
                                   fontSize: 12,
                                   height: 1.7,
@@ -380,21 +359,31 @@ class _StudentResourcesScreenState extends State<StudentResourcesScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _contact(context, Icons.phone_outlined, 'Telephone',
-                              '011 2881361', 'tel:+94112881361',
-                              note:
-                                  'Extension 6702 · Call during consultation hours'),
-                          _contact(context, Icons.phone_android, 'Mobile',
-                              '070 251 0820', 'tel:+94702510820',
-                              note: 'WhatsApp calls also available'),
+                              campusCounsellingPhone, campusCounsellingCallUrl,
+                              note: 'Call during campus consultation hours'),
+                          _contact(
+                              context,
+                              Icons.phone_android,
+                              'Mobile',
+                              campusCounsellingMobile,
+                              campusCounsellingMobileUrl),
+                          _contact(
+                              context,
+                              Icons.chat_outlined,
+                              'WhatsApp',
+                              campusCounsellingMobile,
+                              campusCounsellingWhatsAppUrl,
+                              note: 'Opens WhatsApp; campus hours apply'),
                           _contact(
                               context,
                               Icons.mail_outline,
                               'Email',
-                              'counsellor@ou.ac.lk',
-                              'mailto:counsellor@ou.ac.lk'),
+                              campusCounsellingEmail,
+                              campusCounsellingEmailUrl),
                         ])),
                 FilledButton.icon(
-                    onPressed: () => _open(context, _website, _website),
+                    onPressed: () => openStudentContact(context,
+                        campusCounsellingWebsite, campusCounsellingWebsite),
                     icon: const Icon(Icons.open_in_new, size: 19),
                     label: const Text('Visit OUSL counselling page',
                         textAlign: TextAlign.center),
@@ -404,7 +393,10 @@ class _StudentResourcesScreenState extends State<StudentResourcesScreen> {
                         padding: const EdgeInsets.all(16))),
                 const SizedBox(height: 14),
                 const Text(
-                    'Source: OUSL Counselling Unit\nCheck the official page for updated hours and contact details.',
+                    'Source: OUSL Counselling Unit\n'
+                    'ou.ac.lk/counselling-unit/\n'
+                    'Last checked: $supportContactsLastChecked\n'
+                    'Check the official page for updated hours and contact details.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                         color: Color(0xFF7C8798), fontSize: 11, height: 1.6)),

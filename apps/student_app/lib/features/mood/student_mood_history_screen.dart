@@ -366,9 +366,13 @@ class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
                         style: TextStyle(
                             fontSize: 15, fontWeight: FontWeight.w600))),
                 const SizedBox(height: 10),
-                const Text('Entries clear when the app restarts.',
+                Text(
+                    widget.wellbeing != null && widget.uid != null
+                        ? 'Your mood history and journals are saved privately to your student account.'
+                        : 'Preview only · Entries clear when the app restarts.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 10, color: Color(0xFF7C8798))),
+                    style: const TextStyle(
+                        fontSize: 10, color: Color(0xFF7C8798))),
               ],
             ),
           ),

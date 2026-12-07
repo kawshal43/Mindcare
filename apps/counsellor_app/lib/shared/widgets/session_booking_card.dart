@@ -33,39 +33,102 @@ class SessionBookingCard extends StatefulWidget {
 
 class _SessionBookingCardState extends State<SessionBookingCard> {
   late DateTime _selectedStart;
+  late String _selectedMode;
+  final _meetingDetailsController = TextEditingController();
   bool _isUpdating = false;
   String? _expectedStatus;
   DateTime? _expectedStart;
+  String? _expectedMode;
+  String? _expectedMeetingDetails;
   String? _errorMessage;
+  int _bookingVersion = 0;
 
   @override
   void initState() {
     super.initState();
     _selectedStart = widget.booking.start.toUtc();
+    _selectedMode = _supportedMode(widget.booking.sessionMode);
+    _meetingDetailsController.text = widget.booking.meetingDetails;
   }
 
   bool _matchesExpected() {
     if (_expectedStatus == null || widget.booking.status != _expectedStatus) {
       return false;
     }
-    return _expectedStart == null ||
+    final matchesStart = _expectedStart == null ||
         widget.booking.scheduledStart?.isAtSameMomentAs(_expectedStart!) ==
             true;
+    final matchesMode =
+        _expectedMode == null || widget.booking.sessionMode == _expectedMode;
+    final matchesDetails = _expectedMeetingDetails == null ||
+        widget.booking.meetingDetails == _expectedMeetingDetails;
+    return matchesStart && matchesMode && matchesDetails;
+  }
+
+  String _supportedMode(String mode) {
+    if (mode == 'online' || mode == 'campus') return mode;
+    return 'unspecified';
+  }
+
+  void _clearExpected() {
+    _expectedStatus = null;
+    _expectedStart = null;
+    _expectedMode = null;
+    _expectedMeetingDetails = null;
+  }
+
+  bool _sameBooking(String uid, String bookingId, int version) {
+    return mounted &&
+        widget.profile.uid == uid &&
+        widget.profile.isActive &&
+        widget.profile.role == 'counsellor' &&
+        widget.booking.id == bookingId &&
+        widget.booking.counsellorId == uid &&
+        version == _bookingVersion;
   }
 
   @override
   void didUpdateWidget(covariant SessionBookingCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_matchesExpected()) {
-      _expectedStatus = null;
-      _expectedStart = null;
+    if (oldWidget.profile.uid != widget.profile.uid ||
+        oldWidget.booking.id != widget.booking.id ||
+        oldWidget.booking.counsellorId != widget.booking.counsellorId ||
+        oldWidget.messaging != widget.messaging) {
+      _bookingVersion++;
+      _clearExpected();
+      _isUpdating = false;
+      _errorMessage = null;
       _selectedStart = widget.booking.start.toUtc();
+      _selectedMode = _supportedMode(widget.booking.sessionMode);
+      _meetingDetailsController.text = widget.booking.meetingDetails;
+      return;
+    }
+    if (_matchesExpected()) {
+      _clearExpected();
+      _selectedStart = widget.booking.start.toUtc();
+      _selectedMode = _supportedMode(widget.booking.sessionMode);
+      _meetingDetailsController.text = widget.booking.meetingDetails;
     } else if (_selectedStart.isAtSameMomentAs(oldWidget.booking.start)) {
       _selectedStart = widget.booking.start.toUtc();
     }
+    if (_selectedMode == oldWidget.booking.sessionMode &&
+        _meetingDetailsController.text == oldWidget.booking.meetingDetails) {
+      _selectedMode = _supportedMode(widget.booking.sessionMode);
+      _meetingDetailsController.text = widget.booking.meetingDetails;
+    }
+  }
+
+  @override
+  void dispose() {
+    _bookingVersion++;
+    _meetingDetailsController.dispose();
+    super.dispose();
   }
 
   Future<void> _chooseDate() async {
+    final uid = widget.profile.uid;
+    final bookingId = widget.booking.id;
+    final version = _bookingVersion;
     final campusStart = toCampusTime(_selectedStart);
     final campusNow = toCampusTime((widget.clock ?? DateTime.now)());
     final firstDate = DateTime(campusNow.year, campusNow.month, campusNow.day);
@@ -81,7 +144,7 @@ class _SessionBookingCardState extends State<SessionBookingCard> {
       lastDate: lastDate,
       helpText: 'Session date in Sri Lanka',
     );
-    if (mounted && date != null) {
+    if (_sameBooking(uid, bookingId, version) && date != null) {
       setState(() {
         _selectedStart = campusTimeToUtc(date,
             hour: campusStart.hour, minute: campusStart.minute);
@@ -91,6 +154,9 @@ class _SessionBookingCardState extends State<SessionBookingCard> {
   }
 
   Future<void> _chooseTime() async {
+    final uid = widget.profile.uid;
+    final bookingId = widget.booking.id;
+    final version = _bookingVersion;
     final campusStart = toCampusTime(_selectedStart);
     final time = await showTimePicker(
       context: context,
@@ -103,7 +169,7 @@ class _SessionBookingCardState extends State<SessionBookingCard> {
         child: child!,
       ),
     );
-    if (mounted && time != null) {
+    if (_sameBooking(uid, bookingId, version) && time != null) {
       setState(() {
         _selectedStart =
             campusTimeToUtc(campusStart, hour: time.hour, minute: time.minute);
@@ -150,6 +216,16 @@ class _SessionBookingCardState extends State<SessionBookingCard> {
       return;
     }
     final utcStart = start?.toUtc();
+    final uid = widget.profile.uid;
+    final bookingId = widget.booking.id;
+    final version = _bookingVersion;
+    if (!_sameBooking(uid, bookingId, version)) return;
+    final meetingDetails = _meetingDetailsController.text.trim();
+    if (status == 'scheduled' && meetingDetails.length > 500) {
+      setState(() =>
+          _errorMessage = 'Keep meeting instructions within 500 characters.');
+      return;
+    }
     final validationError = utcStart == null ? null : _validateStart(utcStart);
     if (validationError != null) {
       setState(() => _errorMessage = validationError);
@@ -159,29 +235,31 @@ class _SessionBookingCardState extends State<SessionBookingCard> {
       _isUpdating = true;
       _expectedStatus = status;
       _expectedStart = utcStart;
+      _expectedMode = status == 'scheduled' ? _selectedMode : null;
+      _expectedMeetingDetails = status == 'scheduled' ? meetingDetails : null;
       _errorMessage = null;
     });
     try {
-      await widget.messaging!.respondToSession(widget.booking.id, status,
-          scheduledStart: utcStart);
-      if (mounted && _matchesExpected()) {
-        setState(() {
-          _expectedStatus = null;
-          _expectedStart = null;
-        });
+      await widget.messaging!.respondToSession(bookingId, status,
+          scheduledStart: utcStart,
+          sessionMode: status == 'scheduled' ? _selectedMode : null,
+          meetingDetails: status == 'scheduled' ? meetingDetails : null);
+      if (_sameBooking(uid, bookingId, version) && _matchesExpected()) {
+        setState(_clearExpected);
       }
     } catch (error) {
-      if (mounted) {
+      if (_sameBooking(uid, bookingId, version)) {
         setState(() {
-          _expectedStatus = null;
-          _expectedStart = null;
+          _clearExpected();
           _errorMessage = error is StateError
               ? error.message.toString()
               : 'Could not update this session. Please retry.';
         });
       }
     } finally {
-      if (mounted) setState(() => _isUpdating = false);
+      if (_sameBooking(uid, bookingId, version)) {
+        setState(() => _isUpdating = false);
+      }
     }
   }
 
@@ -219,6 +297,12 @@ class _SessionBookingCardState extends State<SessionBookingCard> {
             Text(
                 'Scheduled: ${formatSessionStart(widget.booking.scheduledStart!)}'),
           const SizedBox(height: 6),
+          Text('Mode: ${sessionModeLabel(widget.booking.sessionMode)}'),
+          if (widget.booking.meetingDetails.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text('Meeting instructions: ${widget.booking.meetingDetails}'),
+          ],
+          const SizedBox(height: 6),
           const Text('30 minutes · Sri Lanka time (UTC+05:30)',
               style: TextStyle(color: AppColors.textMuted)),
           if (isRequested || isScheduled) ...[
@@ -241,6 +325,45 @@ class _SessionBookingCardState extends State<SessionBookingCard> {
                 ),
               ],
             ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              key: ValueKey('session-mode-${widget.booking.id}-$_selectedMode'),
+              initialValue: _selectedMode,
+              isExpanded: true,
+              decoration:
+                  const InputDecoration(labelText: 'Session mode (optional)'),
+              items: const [
+                DropdownMenuItem(
+                    value: 'unspecified', child: Text('Not specified')),
+                DropdownMenuItem(value: 'online', child: Text('Online')),
+                DropdownMenuItem(value: 'campus', child: Text('Campus')),
+              ],
+              onChanged: !canRespond
+                  ? null
+                  : (value) {
+                      if (value == null) return;
+                      setState(() {
+                        _selectedMode = value;
+                        _errorMessage = null;
+                      });
+                    },
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              key: ValueKey('meeting-details-${widget.booking.id}'),
+              controller: _meetingDetailsController,
+              enabled: canRespond,
+              minLines: 2,
+              maxLines: 4,
+              maxLength: 500,
+              decoration: const InputDecoration(
+                labelText: 'Meeting instructions (optional)',
+                hintText: 'Meeting arrangements or campus room.',
+              ),
+            ),
+            const Text(
+                'These instructions are visible to the student. Keep confidential notes in Session notes.',
+                style: TextStyle(color: AppColors.textMuted)),
             if (_errorMessage != null) ...[
               const SizedBox(height: 12),
               Text(_errorMessage!,

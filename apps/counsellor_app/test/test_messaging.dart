@@ -63,6 +63,8 @@ SessionBooking testSession({
   String counsellorId = 'counsellor-1',
   DateTime? requestedStart,
   DateTime? scheduledStart,
+  String sessionMode = 'unspecified',
+  String meetingDetails = '',
 }) {
   final start = requestedStart ?? futureSessionStart();
   return SessionBooking(
@@ -75,6 +77,8 @@ SessionBooking testSession({
     requestedStart: start,
     scheduledStart: scheduledStart ?? (status == 'scheduled' ? start : null),
     topic: 'Synthetic session request',
+    sessionMode: sessionMode,
+    meetingDetails: meetingDetails,
   );
 }
 
@@ -112,6 +116,7 @@ class TestMindCareMessaging extends Fake implements MindCareMessaging {
   final watchedNoteIds = <String>[];
   final savedNoteIds = <String>[];
   final savedSummaries = <String>[];
+  final savedFollowUpPlans = <String?>[];
   final _sessionChanges = StreamController<List<SessionBooking>>.broadcast();
   final _alertChanges = StreamController<List<RiskAlert>>.broadcast();
   final Map<String, Conversation> conversationRecords = {};
@@ -140,6 +145,8 @@ class TestMindCareMessaging extends Fake implements MindCareMessaging {
   final responseStatuses = <String>[];
   final responseIds = <String>[];
   final responseStarts = <DateTime?>[];
+  final responseModes = <String?>[];
+  final responseMeetingDetails = <String?>[];
   bool autoEmitReviews = true;
   ChatMessage? sourceMessage;
   int sourceLoads = 0;
@@ -359,10 +366,14 @@ class TestMindCareMessaging extends Fake implements MindCareMessaging {
 
   @override
   Future<void> respondToSession(String sessionId, String status,
-      {DateTime? scheduledStart}) async {
+      {DateTime? scheduledStart,
+      String? sessionMode,
+      String? meetingDetails}) async {
     responseIds.add(sessionId);
     responseStatuses.add(status);
     responseStarts.add(scheduledStart);
+    responseModes.add(sessionMode);
+    responseMeetingDetails.add(meetingDetails);
     if (pendingResponse != null) await pendingResponse;
     if (responseError != null) throw responseError!;
     if (autoEmitResponses) {
@@ -380,6 +391,8 @@ class TestMindCareMessaging extends Fake implements MindCareMessaging {
             scheduledStart: scheduledStart ?? booking.scheduledStart,
             durationMinutes: booking.durationMinutes,
             topic: booking.topic,
+            sessionMode: sessionMode ?? booking.sessionMode,
+            meetingDetails: meetingDetails ?? booking.meetingDetails,
           ));
         } else {
           updated.add(booking);
@@ -409,10 +422,12 @@ class TestMindCareMessaging extends Fake implements MindCareMessaging {
   }
 
   @override
-  Future<void> saveSessionNote(String sessionId, String summary) async {
+  Future<void> saveSessionNote(String sessionId, String summary,
+      {String? followUpPlan}) async {
     final ownerId = noteOwnerId;
     savedNoteIds.add(sessionId);
     savedSummaries.add(summary);
+    savedFollowUpPlans.add(followUpPlan);
     if (pendingNoteSave != null) await pendingNoteSave;
     if (noteSaveError != null) throw noteSaveError!;
     if (autoEmitNotes) {
@@ -422,6 +437,8 @@ class TestMindCareMessaging extends Fake implements MindCareMessaging {
             sessionId: sessionId,
             counsellorId: ownerId,
             summary: summary.trim(),
+            followUpPlan:
+                followUpPlan?.trim() ?? notes[sessionId]?.followUpPlan ?? '',
             updatedAt: DateTime.now().toUtc(),
           ));
     }

@@ -10,7 +10,7 @@ Use synthetic data with the local emulators. The combined implementation is prep
 | --- | --- |
 | `apps/student_app` | Student sign-in, counselling conversations and session requests |
 | `apps/counsellor_app` | Assigned inbox, alert review, scheduling, availability and notes |
-| `apps/admin_dashboard` | Existing team admin application |
+| `apps/admin_dashboard` | Accounts, resource publishing, account controls and administrative updates |
 | `packages/mindcare_core` | Shared models and Sri Lanka time conversion |
 | `packages/mindcare_data` | Firebase authentication, data access and device registration |
 | `packages/mindcare_ui` | Shared UI assets and widgets |
@@ -60,7 +60,7 @@ Use `student@mindcare.test`, `counsellor@mindcare.test` and `admin@mindcare.test
 
 The emulator UI is at <http://127.0.0.1:4000>. Auth uses port 9099, Firestore 8080 and Functions 5001. Restarting without an export discards local data. Seeding resets fixture account settings; rules tests clear demo Firestore data, so reseed after running them.
 
-Student/counsellor builds use emulators by default. Android emulator connections use `10.0.2.2`; web and iOS simulators use `127.0.0.1`. A physical-device demo needs separately reviewed emulator host bindings and firewall settings, plus `--dart-define=FIREBASE_EMULATOR_HOST=<computer-LAN-address>`; the current loopback bindings cannot be reached from another device. The explicit emulator flag connects the admin web app to the same demo project as the other apps.
+All three apps use emulators by default. Android emulator connections use `10.0.2.2`; web and iOS simulators use `127.0.0.1`. A physical-device demo needs separately reviewed emulator host bindings and firewall settings, plus `--dart-define=FIREBASE_EMULATOR_HOST=<computer-LAN-address>`; the current loopback bindings cannot be reached from another device. A browser on another PC needs its own local setup or an agreed HTTPS test site; it cannot reach this PC through `127.0.0.1`.
 
 ## Test and build
 
@@ -73,7 +73,7 @@ npm.cmd --prefix backend/firebase test
 
 Stop the running demo before the second command: it starts its own temporary Auth/Firestore emulators on the same ports. With an Auth/Firestore-only session already running, use `npm.cmd --prefix backend/firebase run test:rules` instead. Avoid running helper/rules fixtures while a browser demo or automatic Functions triggers are using the same data.
 
-The [backend guide](backend/firebase/README.md) explains isolated helper tests, actual HTTP/trigger tests, schema and access permissions. The [Member 3 verification record](docs/reports/member3-verification.md) records what was actually run and the remaining limitations.
+The [backend guide](backend/firebase/README.md) explains isolated helper tests, actual HTTP/trigger tests, schema and access permissions. See the [remaining-fixes verification](docs/reports/remaining-fixes-verification.md) for current results. The [Member 3 record](docs/reports/member3-verification.md) and [combined local record](docs/reports/combined-local-verification.md) preserve earlier checks.
 
 ### Combined demonstration
 
@@ -81,8 +81,12 @@ The [backend guide](backend/firebase/README.md) explains isolated helper tests, 
 2. Sign in as the new counsellor on the separate origin. Update availability and check the student counsellor picker.
 3. In the student app, save a mood twice on the same campus day. Reopen history and confirm the new score replaced the first entry. Create and edit a private journal entry and reopen it.
 4. As admin, create a draft resource, then publish it. Check that the existing resource screen on the student app updates only after publication.
-5. Send the synthetic messages above, review the flag, schedule a session and save a confidential note as its assigned counsellor.
+5. Send the synthetic messages above, review the flag, request an online/campus session, confirm its meeting arrangements and save separate confidential summary/follow-up fields as its assigned counsellor.
 6. Disable a synthetic account as admin, verify protected access closes, then enable it and sign in again.
+7. Check counsellor/admin name and password controls. Admin email changes remain pending until Firebase verification; use only synthetic emulator action codes locally.
+8. Create or update a resource and open the admin notification inbox. System Settings saves that admin's device preference. The newest 100 in-app updates are shown even when device notifications are off.
+
+Report corrections and updated diagrams are in the [report supplement](docs/reports/final-report-corrections.md). The [live web handoff](docs/reports/live-web-verification.md) describes the remaining real-email, browser-push and separate-PC checks for the confirmed development project. Gemini integration remains deferred.
 
 ## Privacy and prototype boundaries
 

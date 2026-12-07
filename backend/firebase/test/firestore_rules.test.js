@@ -24,6 +24,124 @@ const {
 
 let testEnvironment;
 
+test('admin inbox is owner-only, server-created and can only be marked read', async () => {
+  const path = 'adminNotifications/admin-demo/items/synthetic-admin-item';
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), path), {
+      title: 'MindCare update', body: 'Open MindCare to view an administrative update.',
+      type: 'account', targetId: 'synthetic-account', createdAt: Timestamp.now(), isRead: false, pushStatus: 'pending',
+    });
+  });
+  const owner = userDatabase('admin-demo', { admin: true });
+  const reference = doc(owner, path);
+  await assertSucceeds(getDoc(reference));
+  await assertSucceeds(getDocs(query(collection(owner, 'adminNotifications/admin-demo/items'), orderBy('createdAt', 'desc'))));
+  await assertSucceeds(updateDoc(reference, { isRead: true }));
+  await assertSucceeds(updateDoc(reference, { isRead: true }));
+  for (const change of [{ isRead: false }, { title: 'Changed' }, { type: 'alert' },
+    { targetId: 'other' }, { pushStatus: 'accepted' }, { createdAt: serverTimestamp() }, { extra: true }]) {
+    await assertFails(updateDoc(reference, change));
+  }
+  await assertFails(deleteDoc(reference));
+  await assertFails(setDoc(doc(owner, 'adminNotifications/admin-demo/items/forged'), { isRead: false }));
+  for (const db of [userDatabase('other-admin', { admin: true }), userDatabase('admin-demo'),
+    userDatabase('student-demo'), userDatabase('counsellor-demo'), testEnvironment.unauthenticatedContext().firestore()]) {
+    await assertFails(getDoc(doc(db, path)));
+    await assertFails(updateDoc(doc(db, path), { isRead: true }));
+    await assertFails(getDocs(collection(db, 'adminNotifications/admin-demo/items')));
+  }
+});
+
+test('admin preferences require owner claim, exact fields and fresh timestamps', async () => {
+  const owner = userDatabase('admin-demo', { admin: true });
+  const reference = doc(owner, 'adminPreferences/admin-demo');
+  assert.equal((await assertSucceeds(getDoc(reference))).exists(), false);
+  await assertSucceeds(setDoc(reference, { notificationsEnabled: true, updatedAt: serverTimestamp() }));
+  await assertSucceeds(setDoc(reference, { notificationsEnabled: false, updatedAt: serverTimestamp() }));
+  for (const data of [{ notificationsEnabled: true }, { notificationsEnabled: 'yes', updatedAt: serverTimestamp() },
+    { notificationsEnabled: true, updatedAt: Timestamp.fromMillis(0) },
+    { notificationsEnabled: true, updatedAt: serverTimestamp(), admin: true }]) {
+    await assertFails(setDoc(reference, data));
+  }
+  await assertFails(deleteDoc(reference));
+  await assertFails(getDocs(collection(owner, 'adminPreferences')));
+  for (const db of [userDatabase('other-admin', { admin: true }), userDatabase('admin-demo'), userDatabase('student-demo')]) {
+    await assertFails(getDoc(doc(db, 'adminPreferences/admin-demo')));
+    await assertFails(setDoc(doc(db, 'adminPreferences/admin-demo'), { notificationsEnabled: true, updatedAt: serverTimestamp() }));
+  }
+});
+
+test('admin notification access does not grant device, receipt or clinical record access', async () => {
+  const admin = userDatabase('admin-demo', { admin: true });
+  for (const path of ['deviceRegistrations/synthetic', 'pushDeliveries/synthetic',
+    'conversations/conversation-demo', 'conversations/conversation-demo/messages/original-demo', 'riskAlerts/alert-demo',
+    'userNotifications/student-demo/items/notification-demo']) {
+    await assertFails(getDoc(doc(admin, path)));
+    await assertFails(setDoc(doc(admin, path), { isRead: true }));
+  }
+});
+
+for (const [uid, role] of [['student-demo', 'student'], ['counsellor-demo', 'counsellor']]) {
+  test(`an admin claim cannot use a matching ${role} profile to enter clinical records`, async () => {
+    const moodPath = `userProfiles/${uid}/dailyMoods/2026-12-07`;
+    const journalPath = `userProfiles/${uid}/journals/hybrid-demo`;
+    await seedSessionForNotes('hybrid-note-demo', 'scheduled');
+    await testEnvironment.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), moodPath), { score: 3, updatedAt: Timestamp.now() });
+      await setDoc(doc(context.firestore(), journalPath), {
+        title: 'Synthetic journal', body: 'Synthetic private fixture', mood: 3,
+        createdAt: Timestamp.now(), updatedAt: Timestamp.now(),
+      });
+    });
+    const normal = userDatabase(uid);
+    for (const path of [`userProfiles/${uid}`, 'conversations/conversation-demo',
+      'conversations/conversation-demo/messages/original-demo', 'sessionRequests/session-demo',
+      `userNotifications/${uid}/items/notification-demo`]) {
+      await assertSucceeds(getDoc(doc(normal, path)));
+    }
+    if (role === 'student') {
+      await assertSucceeds(getDoc(doc(normal, moodPath)));
+      await assertSucceeds(getDoc(doc(normal, journalPath)));
+    } else {
+      await assertSucceeds(getDoc(doc(normal, 'riskAlerts/alert-demo')));
+      await assertSucceeds(getDoc(doc(normal, 'sessionNotes/hybrid-note-demo')));
+    }
+    await assertSucceeds(setDoc(doc(normal, 'conversations/conversation-demo/messages/normal-control'), {
+      senderId: uid, text: 'Synthetic normal participant message.', sentAt: serverTimestamp(),
+    }));
+
+    const hybrid = userDatabase(uid, { admin: true });
+    for (const path of [`userProfiles/${uid}`, moodPath, journalPath,
+      'conversations/conversation-demo', 'conversations/conversation-demo/messages/original-demo',
+      'riskAlerts/alert-demo', 'sessionRequests/session-demo', 'sessionNotes/hybrid-note-demo',
+      `userNotifications/${uid}/items/notification-demo`, 'counsellorDirectory/counsellor-demo']) {
+      await assertFails(getDoc(doc(hybrid, path)));
+    }
+    await assertFails(updateDoc(doc(hybrid, `userProfiles/${uid}`), { displayName: 'Rejected hybrid name' }));
+    await assertFails(setDoc(doc(hybrid, moodPath), { score: 4, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(hybrid, journalPath), { body: 'Rejected journal edit', updatedAt: serverTimestamp() }));
+    await assertFails(setDoc(doc(hybrid, `userProfiles/${uid}/journals/new-hybrid`), {
+      title: 'Rejected entry', body: '', mood: -1, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    }));
+    await assertFails(setDoc(doc(hybrid, 'conversations/conversation-demo/messages/hybrid-message'), {
+      senderId: uid, text: 'Rejected hybrid message.', sentAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(doc(hybrid, 'riskAlerts/alert-demo'), { status: 'reviewed' }));
+    await assertFails(updateDoc(doc(hybrid, 'sessionRequests/session-demo'), { status: 'scheduled' }));
+    await assertFails(setDoc(doc(hybrid, 'sessionNotes/hybrid-note-demo'), {
+      sessionId: 'hybrid-note-demo', counsellorId: uid, summary: 'Rejected hybrid note.', updatedAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(doc(hybrid, `userNotifications/${uid}/items/notification-demo`), { isRead: true }));
+    for (const path of [`userProfiles/${uid}/dailyMoods`, `userProfiles/${uid}/journals`,
+      'conversations/conversation-demo/messages', `userNotifications/${uid}/items`]) {
+      await assertFails(getDocs(collection(hybrid, path)));
+    }
+    await assertFails(getDocs(query(collection(hybrid, 'sessionRequests'),
+      where(`${role}Id`, '==', uid), orderBy('requestedStart'))));
+    await assertFails(getDocs(query(collection(hybrid, 'riskAlerts'), where('counsellorId', '==', uid))));
+  });
+}
+
 test('keeps daily moods private and denies client writes', async () => {
   const path = 'userProfiles/student-demo/dailyMoods/2026-12-07';
   await testEnvironment.withSecurityRulesDisabled(async (context) => {
@@ -138,6 +256,19 @@ async function seedSessionForNotes(sessionId, status, withNote = true) {
     }
   });
 }
+
+test('follow-up plans stay private and accept bounded text on legacy notes', async () => {
+  await seedSessionForNotes('follow-up-demo', 'scheduled');
+  const note = doc(userDatabase('counsellor-demo'), 'sessionNotes/follow-up-demo');
+  await assertSucceeds(updateDoc(note, { followUpPlan: 'Synthetic agreed follow-up', updatedAt: serverTimestamp() }));
+  await assertSucceeds(getDoc(note));
+  await assertFails(updateDoc(note, { followUpPlan: 'x'.repeat(10001), updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(note, { followUpPlan: 7, updatedAt: serverTimestamp() }));
+  for (const db of [userDatabase('student-demo'), userDatabase('other-counsellor-demo'), userDatabase('admin-demo', { admin: true })]) {
+    await assertFails(getDoc(doc(db, 'sessionNotes/follow-up-demo')));
+  }
+  await assertSucceeds(updateDoc(note, { followUpPlan: '', updatedAt: serverTimestamp() }));
+});
 
 before(async () => {
   const projectId = process.env.GCLOUD_PROJECT || 'demo-mindcare';

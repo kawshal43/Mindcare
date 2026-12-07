@@ -12,7 +12,16 @@ void main() {
   });
 
   test('rejects scores outside 1 through 5', () {
+    expect(() => MoodScore.fromScore(-1), throwsRangeError);
     expect(() => MoodScore.fromScore(0), throwsRangeError);
     expect(() => MoodScore.fromScore(6), throwsRangeError);
+  });
+
+  test('converts the lowest and highest scores back to the picker endpoints',
+      () {
+    expect(MoodScore.fromScore(1).index, 0);
+    expect(MoodScore.fromScore(5).index, 4);
+    expect(MoodScore.values[0].score, 1);
+    expect(MoodScore.values[4].score, 5);
   });
 }

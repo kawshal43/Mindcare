@@ -52,6 +52,14 @@ Both backend dependency sets installed successfully from the packaged lockfiles 
 
 The launcher was checked for prerequisite parsing and port-conflict rejection; the full foreground `Start-Demo.ps1` was not used against the occupied default ports on the development PC. The isolated backend rehearsal therefore does not establish that every Windows installation will launch without local setup.
 
+## GitHub checkout launcher follow-up
+
+The source workflow now uses `scripts/demo/Start-Demo.ps1` directly from a clone, as described in the [GitHub checkout guide](../windows-source-demo.md). It detects the repository, checks Flutter/Dart as well as Node/Java, builds all three web apps and serves only their build directories. Keys/settings stay in the ignored local files, and source-demo logs/exports stay under ignored `build/demo-runtime`.
+
+Executed follow-up checks: read-only `-CheckOnly` passed while preserving local key/settings hashes; actual `-BuildOnly` completed `flutter pub get` and all three emulator debug builds; the normal launcher rejected occupied demo ports before starting work; 21 source-mode HTTP/access checks and 15 packaged-mode regression checks passed. JavaScript syntax, PowerShell parsing and whitespace checks also passed. Tests used Flutter 3.50.1 with Dart 3.14.0. The checked-in dependency lockfile requires Flutter 3.44+ and Dart 3.13+.
+
+Dependency-install markers now hold the Node lockfile hash, so a later pull that changes dependencies triggers installation. First-run settings enable Gemini only when a key is supplied. Existing settings are not rewritten; an enabled configuration with an empty key reports a setup error. No Dart feature or backend business logic was changed in this follow-up, and no receiving-laptop rehearsal or full foreground launch on the occupied default ports is claimed.
+
 ## Limits and rehearsal
 
 The application is prepared for a synthetic university demonstration. A rehearsal on the receiving laptop is still required to check its installed tools, internet, browser and available ports. It is not a live student service or clinical deployment approval. Real email delivery, real device push, HTTPS hosting and production data access are not established by these emulator tests.

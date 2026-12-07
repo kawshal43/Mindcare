@@ -4,6 +4,8 @@ const path = require('node:path');
 
 const webRoot = path.resolve(process.argv[2] || path.join(__dirname, '../../web'));
 const firstPort = Number(process.argv[3] || 8301);
+const sourceCheckout = fs.existsSync(path.join(webRoot, 'apps/student_app/pubspec.yaml'));
+const appFolders = { student: 'student_app', counsellor: 'counsellor_app', admin: 'admin_dashboard' };
 const contentTypes = {
   '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json',
   '.wasm': 'application/wasm', '.png': 'image/png', '.svg': 'image/svg+xml',
@@ -12,9 +14,12 @@ const contentTypes = {
 };
 
 for (const [index, appName] of ['student', 'counsellor', 'admin'].entries()) {
-  const appRoot = path.join(webRoot, appName);
+  let appRoot = path.join(webRoot, appName);
+  if (sourceCheckout) {
+    appRoot = path.join(webRoot, 'apps', appFolders[appName], 'build/web');
+  }
   if (!fs.existsSync(path.join(appRoot, 'index.html'))) {
-    console.error('The packaged web builds are missing. Rebuild the demo package.');
+    console.error('The required web builds are missing. Build the three demo apps first.');
     process.exit(1);
   }
   const server = http.createServer((request, response) => {

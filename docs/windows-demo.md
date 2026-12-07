@@ -20,6 +20,8 @@ Enter the Gemini key when prompted; the input is hidden. It is saved only in `ba
 
 Leaving the key empty starts the keyword demonstration with Gemini off. To enable Gemini later, enter the key in `.secret.local`, set `GEMINI_ENABLED=true` in `.env.local`, and restart. Only the seeded `student-demo` account is allowlisted for external analysis; newly registered test accounts can use the other features but do not automatically send messages to Gemini.
 
+With the current repository launcher, existing settings are preserved. If they enable Gemini while the key file is empty, set `GEMINI_ENABLED=false` for a keyword-only demo or enter a key before restarting.
+
 Wait until `logs/preparation.log` says **Demo ready**. The script waits for the actual callable exports and creates synthetic accounts on the first start. It preserves existing demo data on subsequent starts.
 
 ## Open the apps

@@ -57,6 +57,8 @@ linux/
 .env
 .env.*
 !.env.example
+.secret.*
+!.secret.local.example
 *.jks
 *.keystore
 *service-account*.json

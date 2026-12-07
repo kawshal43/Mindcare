@@ -81,9 +81,16 @@ class _StudentJournalScreenState extends State<StudentJournalScreen> {
           return Scaffold(
             appBar: AppBar(title: const Text('My journal')),
             body: Center(
-                child: Text(snapshot.hasError
-                    ? 'Could not load your journal.'
-                    : 'Loading your journal…')),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Text(
+                  snapshot.hasError
+                      ? 'Could not load your journal. Check your connection, then go back and reopen it.'
+                      : 'Loading your journal…',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
           );
         }
         return _buildJournal(context, snapshot.data ?? widget.journals);
@@ -107,7 +114,7 @@ class _StudentJournalScreenState extends State<StudentJournalScreen> {
           title: const Text('My journal',
               style: TextStyle(color: Color(0xFF14223B), fontSize: 17)),
           leading: IconButton(
-              tooltip: 'Back to mood history',
+              tooltip: 'Back from journal',
               onPressed: () => Navigator.pop(context),
               icon: const Icon(Icons.arrow_back))),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
@@ -352,7 +359,8 @@ class _JournalEditorState extends State<_JournalEditor> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Could not save your journal entry. Please try again.'),
+          content: Text(
+              'Could not save your journal entry. Your text is still here. Check your connection and tap Save again.'),
         ));
       }
     } finally {
@@ -406,7 +414,7 @@ class _JournalEditorState extends State<_JournalEditor> {
                                 color: Color(0xFF14223B)),
                             maxLines: null,
                             decoration: const InputDecoration(
-                                hintText: 'Give it a title...',
+                                labelText: 'Title (optional)',
                                 errorMaxLines: 2,
                                 border: InputBorder.none)),
                         const Divider(color: Color(0xFFC4DAD8)),
@@ -432,6 +440,7 @@ class _JournalEditorState extends State<_JournalEditor> {
                                 height: 1.8,
                                 color: Color(0xFF14223B)),
                             decoration: const InputDecoration(
+                                labelText: 'Journal note',
                                 hintText:
                                     'What’s on your mind?\n\nA thought, a feeling, a little moment…',
                                 errorMaxLines: 2,

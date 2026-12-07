@@ -60,6 +60,31 @@ Executed follow-up checks: read-only `-CheckOnly` passed while preserving local 
 
 Dependency-install markers now hold the Node lockfile hash, so a later pull that changes dependencies triggers installation. First-run settings enable Gemini only when a key is supplied. Existing settings are not rewritten; an enabled configuration with an empty key reports a setup error. No Dart feature or backend business logic was changed in this follow-up, and no receiving-laptop rehearsal or full foreground launch on the occupied default ports is claimed.
 
+## Full two-app launcher and browser rehearsal
+
+On 8 December 2026 the actual source launcher was run with `-AppCount 2`. The existing synthetic demo was exported before restarting, and its nine Auth accounts and eight profiles were imported. An ID inventory matched before browser tests. The launcher built student/counsellor, installed the locked backend dependencies and started those web apps on ports 8301 and 8302; port 8303 remained closed. Firebase used its normal separate backend ports.
+
+The first full run exposed a slow worker start: the 45-second discovery setting also applied to the chat worker's socket readiness, and the emulator left that request hanging after the worker wait failed. The launcher now allows 300 seconds and preparation waits sequentially for signed-out 401 responses from account setup, chat, mood-save and review callables. This warms their workers without creating records. Short three-second repeated probes were replaced with a wait long enough for one worker, avoiding overlapping cold starts. The restarted launcher reached all four readiness checks before browser testing.
+
+The following checks passed in Chrome against the running two-port source demo:
+
+- Seeded student and counsellor sign-in, persisted-login reload and local-only Auth destinations.
+- Student opening the assigned conversation, sending a confirmed message, counsellor receiving/replying and student receiving the reply.
+- Actual Gemini review of a new synthetic distress message without the keyword marker, the linked original message, counsellor acknowledgement and completed review.
+- Mood 3/5 saved, replaced by 5/5 on the same campus day, then confirmed in history after a reload.
+- A synthetic journal entry saved and reopened after a reload.
+- A new synthetic student registered, signed out and signed back in through the browser.
+
+Stored-record assertions separately confirmed exactly three conversation messages with the expected senders, completed Gemini decisions for ordinary/no-review and distress/review, one assigned reviewed alert with its original-message ID and review note, today's replacement mood score, one journal entry, the new Auth account/profile and retention of every original account. Browser screenshots and local execution logs are kept under ignored `build/delivery-checks`; they contain only synthetic test records.
+
+The first dependency installation was slow on this machine (Firebase CLI setup/audit took seven minutes). Its completed install marker means subsequent launches reuse the same lockfile installation. No backend business rules or Flutter feature code were changed during this rehearsal.
+
+## Dependency audit findings
+
+The Functions runtime installation reported zero audit findings. The separate `backend/firebase` CLI/emulator/rules-test tooling reported 20 vulnerable package records: 6 high and 14 moderate. The highest paths included the rules-test Firebase SDK's gRPC 1.9.16 and Firebase CLI's tar 7.5.24 archive handling. An `--omit=dev` audit of that tooling package returned zero because all its dependencies are development tools; this does not eliminate their exposure or establish a clean overall security audit.
+
+These findings remain open. Forced audit fixes suggested major downgrades of Firebase tooling/SDKs and were not applied. Dependency changes need separate review under the project instructions. The two-port loopback synthetic rehearsal passed, but its success is not a production-security approval.
+
 ## Limits and rehearsal
 
 The application is prepared for a synthetic university demonstration. A rehearsal on the receiving laptop is still required to check its installed tools, internet, browser and available ports. It is not a live student service or clinical deployment approval. Real email delivery, real device push, HTTPS hosting and production data access are not established by these emulator tests.

@@ -26,6 +26,14 @@ The launcher performs these steps:
 
 The first start can take several minutes. Leave the PowerShell window open. The execution-policy option applies only to this process; it does not alter the computer's saved execution policy.
 
+To run only the student and counsellor apps on web ports 8301 and 8302, use:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\demo\Start-Demo.ps1 -AppCount 2
+```
+
+This builds and serves those two apps and leaves the admin web port off. Firebase still uses its own local backend ports. The default `-AppCount 3` starts all three apps.
+
 Your key is stored locally in `backend/functions/.secret.local`. The launcher creates `backend/functions/.env.local` on first use, selecting the tested `gemini-3.5-flash-lite` model and enabling Gemini when a key was entered. Existing local configuration is preserved. Both files are ignored by Git, so each laptop needs its own local setup. If you previously left the key empty, add it locally, set `GEMINI_ENABLED=true` in `.env.local` and restart.
 
 If existing settings enable Gemini while the key file is empty, startup reports that mismatch. Add the key or set `GEMINI_ENABLED=false` yourself; the launcher does not rewrite existing settings.
@@ -33,6 +41,8 @@ If existing settings enable Gemini while the key file is empty, startup reports 
 Only the seeded `student-demo` account is allowlisted for Gemini. New synthetic accounts can use the other features without automatically sending text to the external service. Provider/model availability may change; a failure flag means human review is needed, not that Gemini succeeded.
 
 Wait until `build/demo-runtime/logs/preparation.log` says **Demo ready**, then open:
+
+The launcher allows up to five minutes for a cold Functions worker on slower Windows machines. Preparation waits for the account, chat, mood-save and alert-review callables before showing ready. Backend dependency downloads can add time on the first run; subsequent starts reuse the installed lockfile versions.
 
 | App | Local address | Synthetic account |
 | --- | --- | --- |

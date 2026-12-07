@@ -1,4 +1,4 @@
-param([switch]$CheckOnly, [switch]$BuildOnly)
+param([switch]$CheckOnly, [switch]$BuildOnly, [ValidateRange(2, 3)][int]$AppCount = 3)
 
 $ErrorActionPreference = 'Stop'
 $demoRoot = $PSScriptRoot
@@ -41,7 +41,8 @@ if ($sourceCheckout) {
         throw 'The checked-in dependency lockfile requires Flutter 3.44 or later.'
     }
 } else {
-    $requiredFiles += @('web/student/index.html', 'web/counsellor/index.html', 'web/admin/index.html')
+    $requiredFiles += @('web/student/index.html', 'web/counsellor/index.html')
+    if ($AppCount -eq 3) { $requiredFiles += 'web/admin/index.html' }
 }
 foreach ($requiredFile in $requiredFiles) {
     if (!(Test-Path -LiteralPath (Join-Path $demoRoot $requiredFile))) {
@@ -52,7 +53,8 @@ if ($CheckOnly) {
     Write-Output 'The required tools and project files are available.'
     exit 0
 }
-$demoPorts = @(4000, 4400, 4500, 5001, 8080, 9099, 9150, 8301, 8302, 8303)
+$demoPorts = @(4000, 4400, 4500, 5001, 8080, 9099, 9150, 8301, 8302)
+if ($AppCount -eq 3) { $demoPorts += 8303 }
 $occupiedPorts = Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
     Where-Object { $_.LocalPort -in $demoPorts }
 if ($occupiedPorts -and !$BuildOnly) {
@@ -61,7 +63,9 @@ if ($occupiedPorts -and !$BuildOnly) {
 if ($sourceCheckout) {
     & flutter.bat pub get
     if ($LASTEXITCODE -ne 0) { throw 'Flutter dependency setup failed. Check the SDK and internet connection.' }
-    foreach ($appFolder in @('student_app', 'counsellor_app', 'admin_dashboard')) {
+    $appFolders = @('student_app', 'counsellor_app')
+    if ($AppCount -eq 3) { $appFolders += 'admin_dashboard' }
+    foreach ($appFolder in $appFolders) {
         Push-Location -LiteralPath (Join-Path $demoRoot "apps/$appFolder")
         try {
             & flutter.bat build web --debug --no-pub --dart-define=USE_FIREBASE_EMULATORS=true
@@ -72,7 +76,7 @@ if ($sourceCheckout) {
     }
 }
 if ($BuildOnly) {
-    Write-Output 'The three web builds are ready. Run the launcher without -BuildOnly to start the demo.'
+    Write-Output "The $AppCount web builds are ready. Run the launcher without -BuildOnly to start the demo."
     exit 0
 }
 $runtimeRoot = $demoRoot
@@ -121,12 +125,12 @@ $env:FUNCTIONS_EMULATOR = 'true'
 $env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
 $env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080'
 $env:FUNCTIONS_EMULATOR_HOST = '127.0.0.1:5001'
-$env:FUNCTIONS_DISCOVERY_TIMEOUT = '45'
+$env:FUNCTIONS_DISCOVERY_TIMEOUT = '300'
 
 $nodePath = (Get-Command node.exe).Source
 $webRoot = Join-Path $demoRoot 'web'
 if ($sourceCheckout) { $webRoot = $demoRoot }
-$webArguments = '"{0}" "{1}"' -f (Join-Path $demoRoot 'scripts/demo/serve_apps.js'), $webRoot
+$webArguments = '"{0}" "{1}" 8301 {2}' -f (Join-Path $demoRoot 'scripts/demo/serve_apps.js'), $webRoot, $AppCount
 $prepareArguments = '"{0}" "{1}"' -f (Join-Path $demoRoot 'scripts/demo/prepare_demo.js'), $demoRoot
 $webProcess = $null
 $prepareProcess = $null
@@ -136,7 +140,8 @@ try {
     $prepareProcess = Start-Process -FilePath $nodePath -ArgumentList $prepareArguments -WindowStyle Hidden -PassThru `
         -RedirectStandardOutput (Join-Path $logDirectory 'preparation.log') -RedirectStandardError (Join-Path $logDirectory 'preparation-error.log')
     Write-Output ('Wait until ' + (Join-Path $logDirectory 'preparation.log') + ' says Demo ready before signing in.')
-    Write-Output 'Student: http://127.0.0.1:8301   Counsellor: http://127.0.0.1:8302   Admin: http://127.0.0.1:8303'
+    Write-Output 'Student: http://127.0.0.1:8301   Counsellor: http://127.0.0.1:8302'
+    if ($AppCount -eq 3) { Write-Output 'Admin: http://127.0.0.1:8303' }
     Write-Output 'Leave this window open. Press Ctrl+C to stop and export local demo data.'
     $firebaseArguments = @('emulators:start', '--project', 'demo-mindcare', '--only', 'auth,firestore,functions',
         '--config', 'backend/firebase/firebase.json', '--export-on-exit', $dataDirectory)

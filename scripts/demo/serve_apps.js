@@ -4,6 +4,11 @@ const path = require('node:path');
 
 const webRoot = path.resolve(process.argv[2] || path.join(__dirname, '../../web'));
 const firstPort = Number(process.argv[3] || 8301);
+const appCount = Number(process.argv[4] || 3);
+if (![2, 3].includes(appCount)) {
+  console.error('Choose two or three demo apps.');
+  process.exit(1);
+}
 const sourceCheckout = fs.existsSync(path.join(webRoot, 'apps/student_app/pubspec.yaml'));
 const appFolders = { student: 'student_app', counsellor: 'counsellor_app', admin: 'admin_dashboard' };
 const contentTypes = {
@@ -13,13 +18,14 @@ const contentTypes = {
   '.otf': 'font/otf', '.woff2': 'font/woff2', '.ico': 'image/x-icon',
 };
 
-for (const [index, appName] of ['student', 'counsellor', 'admin'].entries()) {
+const appNames = ['student', 'counsellor', 'admin'].slice(0, appCount);
+for (const [index, appName] of appNames.entries()) {
   let appRoot = path.join(webRoot, appName);
   if (sourceCheckout) {
     appRoot = path.join(webRoot, 'apps', appFolders[appName], 'build/web');
   }
   if (!fs.existsSync(path.join(appRoot, 'index.html'))) {
-    console.error('The required web builds are missing. Build the three demo apps first.');
+    console.error('The required web builds are missing. Build the selected demo apps first.');
     process.exit(1);
   }
   const server = http.createServer((request, response) => {

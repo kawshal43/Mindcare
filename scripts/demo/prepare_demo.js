@@ -15,20 +15,24 @@ async function main() {
   if (!/^127\.0\.0\.1:\d+$/.test(functionsHost)) {
     throw new Error('Demo preparation requires local Functions.');
   }
-  let ready = false;
-  for (let attempt = 0; attempt < 180; attempt += 1) {
-    try {
-      const response = await fetch(`http://${functionsHost}/${projectId}/us-central1/completeStudentProfile`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ data: {} }), signal: AbortSignal.timeout(3000),
-      });
-      if (response.status === 401) { ready = true; break; }
-    } catch (_) {
-      // Auth and Firestore can start before the callable exports are ready.
+  for (const name of ['completeStudentProfile', 'openConversation', 'saveDailyMood', 'reviewAlert']) {
+    let ready = false;
+    const deadline = Date.now() + 360000;
+    while (Date.now() < deadline) {
+      try {
+        const response = await fetch(`http://${functionsHost}/${projectId}/us-central1/${name}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ data: {} }), signal: AbortSignal.timeout(305000),
+        });
+        if (response.status === 401) { ready = true; break; }
+      } catch (_) {
+        // Wait for one cold worker before retrying; short probes can start duplicate workers.
+      }
+      await wait(1000);
     }
-    await wait(1000);
+    if (!ready) throw new Error('A required local callable did not become ready.');
+    console.log(`Backend ready: ${name}`);
   }
-  if (!ready) throw new Error('The local Firebase functions did not become ready.');
   const requireBackend = createRequire(path.join(demoRoot, 'backend/functions/package.json'));
   const { initializeApp, deleteApp } = requireBackend('firebase-admin/app');
   const { getAuth } = requireBackend('firebase-admin/auth');
@@ -55,7 +59,7 @@ async function main() {
     });
     if (result.status !== 0) throw new Error('Synthetic demo setup did not finish.');
   }
-  console.log('Demo ready. Open http://127.0.0.1:8301, :8302 and :8303 in separate tabs.');
+  console.log('Demo ready. Open the app addresses printed by the launcher in separate tabs.');
 }
 
 main().catch(() => {

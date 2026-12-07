@@ -29,11 +29,11 @@ From the repository root:
 flutter pub get
 npm.cmd --prefix backend/firebase ci
 npm.cmd --prefix backend/functions ci
-$env:FUNCTIONS_DISCOVERY_TIMEOUT = '45'
+$env:FUNCTIONS_DISCOVERY_TIMEOUT = '300'
 npm.cmd --prefix backend/firebase run emulators
 ```
 
-The discovery setting gives Windows cold starts more time to load the Functions exports. Wait for the individual callable initialization messages before using the apps; an emulator-ready banner alone does not prove the callables loaded. Keep that terminal running. In another terminal at the repository root, create the synthetic accounts:
+The discovery setting gives Windows cold starts more time to load Functions exports and request workers. An emulator-ready banner alone does not establish request-worker readiness. The checkout launcher also warms account setup, chat, mood-save and alert-review callables before reporting ready. Keep the emulator terminal running. In another terminal at the repository root, create the synthetic accounts:
 
 ```powershell
 $env:GCLOUD_PROJECT = 'demo-mindcare'

@@ -208,3 +208,22 @@ node --test backend/functions/integration/sessions_runtime.js
 ```
 
 The runtime check leaves a future scheduled session and a new request for the synthetic student account so the team can inspect the connected calendar and request screens. It does not deploy anything or use live student data.
+
+## Confidential session notes
+
+`sessionNotes/{sessionId}` is read with a document get/watch, not a collection list. Only the assigned active counsellor can access it. Rules check the existing session, its parent conversation's student/counsellor binding and the current counsellor profile. Student accounts, other counsellors and admin-claim accounts cannot read notes.
+
+The exact note fields are `sessionId`, `counsellorId`, `summary` and `updatedAt`. A save must use the actual session/path and authenticated counsellor ID, contain 1–10000 non-blank characters, and set `updatedAt` with a server timestamp. Extra fields, stale timestamps and changed ownership are rejected. Existing note ownership must also match before it can be edited. The assigned counsellor can get a missing scheduled note as an empty result so the editor can create its first note.
+
+Creation and editing are allowed only while the session is `scheduled`. An already saved note remains readable after cancellation, but cannot be edited; a cancelled session cannot receive a new note. Requested and declined sessions do not expose notes. No client can list or delete notes. No automatic retention, expiry or deletion process is implemented; the team must approve that policy separately.
+
+After seeding and running the sessions runtime suite with all three local emulators, verify actual client writes, fresh reads, denied cross-role/list/delete access, field spoofing, non-blank validation and the cancellation boundary:
+
+```powershell
+$env:GCLOUD_PROJECT = 'demo-mindcare'
+$env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
+$env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080'
+node --test backend/functions/integration/notes_runtime.js
+```
+
+This leaves a synthetic note on the scheduled demo session and a read-only synthetic note on a cancelled session for browser verification. Note summaries are not copied into notifications or logs.

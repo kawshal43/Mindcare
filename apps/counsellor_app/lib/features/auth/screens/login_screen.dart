@@ -171,7 +171,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 title: _showPasswordReset ? 'Reset password' : 'Welcome back',
                 subtitle: _showPasswordReset
                     ? 'Request reset instructions for your account email.'
-                    : 'A safe space for those who make\nspace for others.',
+                    : '',
               ),
               const SizedBox(height: 24),
               const _WelcomeBannerCard(),

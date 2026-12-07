@@ -69,7 +69,7 @@ class PageHeader extends StatelessWidget {
             ],
           ],
         ),
-        if (!compact) ...[
+        if (!compact && subtitle.isNotEmpty) ...[
           const SizedBox(height: 10),
           Text(
             subtitle,

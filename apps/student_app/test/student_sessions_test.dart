@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mindcare_core/mindcare_core.dart';
 import 'package:mindcare_data/mindcare_data.dart';
@@ -11,12 +12,15 @@ void main() {
   final fixedNow = DateTime.utc(2026, 12, 6, 20);
 
   Widget sessions(TestSessions messaging,
-      {bool withConversation = true, DateTime? now}) {
+      {bool withConversation = true,
+      DateTime? now,
+      String studentId = 'student-a',
+      String conversationId = 'thread-a'}) {
     return MaterialApp(
         home: StudentSessionsScreen(
             messaging: messaging,
-            studentId: 'student-a',
-            conversationId: withConversation ? 'thread-a' : null,
+            studentId: studentId,
+            conversationId: withConversation ? conversationId : null,
             counsellorName: withConversation ? 'Dr Synthetic' : null,
             workingStartMinutes: 540,
             workingEndMinutes: 1020,
@@ -46,9 +50,13 @@ void main() {
     expect(messaging.requestedConversation, 'thread-a');
     expect(messaging.requestedStart, DateTime.utc(2026, 12, 8, 3, 30));
     expect(messaging.requestedTopic, 'Exam stress');
+    expect(messaging.requestedMode, 'online');
     expect(find.text('Requesting...'), findsOneWidget);
     expect(tester.widget<TextFormField>(find.byType(TextFormField)).enabled,
         isFalse);
+    for (final chip in tester.widgetList<ChoiceChip>(find.byType(ChoiceChip))) {
+      expect(chip.onSelected, isNull);
+    }
 
     messaging.requestWait!.complete();
     await tester.pumpAndSettle();
@@ -165,6 +173,204 @@ void main() {
     expect(find.text('Choose a time within the counsellor\'s working hours.'),
         findsOneWidget);
     expect(messaging.requestCount, 0);
+  });
+
+  testWidgets('failed mode retries reuse the ID and changed mode gets a new ID',
+      (tester) async {
+    final messaging = TestSessions()..requestFailure = true;
+    addTearDown(messaging.close);
+    await tester.pumpWidget(sessions(messaging));
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widget<ChoiceChip>(
+                find.byKey(const ValueKey('student-session-mode-online')))
+            .selected,
+        isTrue);
+    await tester.enterText(find.byType(TextFormField), 'Preserve this topic');
+    await tap(
+        tester, find.byKey(const ValueKey('student-session-mode-campus')));
+    await tap(tester, find.text('Request 30-minute session'));
+    await tap(tester, find.text('Request 30-minute session'));
+    expect(messaging.requestIds, ['request-1', 'request-1']);
+    expect(messaging.requestedMode, 'campus');
+    expect(
+        tester
+            .widget<ChoiceChip>(
+                find.byKey(const ValueKey('student-session-mode-campus')))
+            .selected,
+        isTrue);
+    expect(
+        tester
+            .widget<TextFormField>(find.byType(TextFormField))
+            .controller!
+            .text,
+        'Preserve this topic');
+
+    await tap(
+        tester, find.byKey(const ValueKey('student-session-mode-online')));
+    await tap(tester, find.text('Request 30-minute session'));
+    expect(messaging.requestIds.last, 'request-2');
+    messaging.requestFailure = false;
+    await tap(tester, find.text('Request 30-minute session'));
+    expect(messaging.requestIds.last, 'request-2');
+    expect(messaging.requestedMode, 'online');
+    expect(messaging.requestedTopic, 'Preserve this topic');
+  });
+
+  testWidgets('saved meeting details and legacy modes stay student-owned',
+      (tester) async {
+    final messaging = TestSessions()
+      ..sessions = [
+        booking('scheduled',
+            id: 'online',
+            sessionMode: 'online',
+            meetingDetails: 'Join details: https://example.test/room'),
+        booking('scheduled',
+            id: 'campus',
+            sessionMode: 'campus',
+            meetingDetails: 'Healthcare Centre room A'),
+        booking('declined', id: 'legacy'),
+        booking('scheduled',
+            id: 'other',
+            studentId: 'student-b',
+            sessionMode: 'campus',
+            meetingDetails: 'Other student private room'),
+      ];
+    addTearDown(messaging.close);
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(sessions(messaging, withConversation: false));
+    await tester.pumpAndSettle();
+    expect(find.text('Mode: Online'), findsOneWidget);
+    expect(find.text('Mode: Campus'), findsOneWidget);
+    expect(find.text('Mode: Not specified'), findsOneWidget);
+    expect(
+        find.text('Join details: https://example.test/room'), findsOneWidget);
+    expect(find.text('Healthcare Centre room A'), findsOneWidget);
+    expect(find.text('Other student private room'), findsNothing);
+    expect(messaging.noteReads, 0);
+    expect(find.text('Confidential follow-up plan'), findsNothing);
+  });
+
+  testWidgets('conversation and account changes clear mode, draft and retry ID',
+      (tester) async {
+    final messaging = TestSessions()..requestFailure = true;
+    addTearDown(messaging.close);
+    await tester.pumpWidget(sessions(messaging));
+    await tester.pumpAndSettle();
+    await tap(
+        tester, find.byKey(const ValueKey('student-session-mode-campus')));
+    await tester.enterText(
+        find.byType(TextFormField), 'Old conversation topic');
+    await tap(tester, find.text('Request 30-minute session'));
+    await tester.pumpWidget(sessions(messaging, conversationId: 'thread-b'));
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widget<TextFormField>(find.byType(TextFormField))
+            .controller!
+            .text,
+        '');
+    expect(
+        tester
+            .widget<ChoiceChip>(
+                find.byKey(const ValueKey('student-session-mode-online')))
+            .selected,
+        isTrue);
+    await tap(tester, find.text('Request 30-minute session'));
+    expect(messaging.requestIds, ['request-1', 'request-2']);
+    expect(messaging.requestedConversation, 'thread-b');
+    await tap(
+        tester, find.byKey(const ValueKey('student-session-mode-campus')));
+    await tester.pumpWidget(sessions(messaging,
+        studentId: 'student-b', conversationId: 'thread-c'));
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widget<ChoiceChip>(
+                find.byKey(const ValueKey('student-session-mode-online')))
+            .selected,
+        isTrue);
+    expect(find.text('The requested time is unavailable. Please retry.'),
+        findsNothing);
+    await tap(tester, find.text('Request 30-minute session'));
+    expect(messaging.requestIds.last, 'request-3');
+    expect(messaging.watchedStudent, 'student-b');
+  });
+
+  testWidgets('late request completion cannot clear a returned account draft',
+      (tester) async {
+    final messaging = TestSessions()..requestWait = Completer<void>();
+    addTearDown(messaging.close);
+    await tester.pumpWidget(sessions(messaging));
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Request 30-minute session'));
+    await tester.pumpWidget(sessions(messaging, studentId: 'student-b'));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(sessions(messaging));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byType(TextFormField), 'New account session draft');
+    await tap(
+        tester, find.byKey(const ValueKey('student-session-mode-campus')));
+    messaging.requestWait!.complete();
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widget<TextFormField>(find.byType(TextFormField))
+            .controller!
+            .text,
+        'New account session draft');
+    expect(find.textContaining('Session requested. Wait'), findsNothing);
+    expect(
+        tester
+            .widget<ChoiceChip>(
+                find.byKey(const ValueKey('student-session-mode-campus')))
+            .selected,
+        isTrue);
+    await tap(tester, find.text('Request 30-minute session'));
+    expect(messaging.requestIds, ['request-1', 'request-2']);
+  });
+
+  testWidgets(
+      'narrow cards keep meeting details as text without launching links',
+      (tester) async {
+    final messaging = TestSessions()
+      ..sessions = [
+        booking('scheduled',
+            sessionMode: 'online',
+            meetingDetails:
+                'https://example.test/meeting-details-for-this-session')
+      ];
+    addTearDown(messaging.close);
+    var launches = 0;
+    const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(launcher,
+        (_) async {
+      launches++;
+      return true;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(launcher, null));
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+        builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(2)),
+            child: child!),
+        home: StudentSessionsScreen(
+            messaging: messaging, studentId: 'student-a')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byType(SelectableText), 200,
+        scrollable: find.byType(Scrollable).first);
+    await tap(tester,
+        find.text('https://example.test/meeting-details-for-this-session'));
+    expect(launches, 0);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(
@@ -324,7 +530,11 @@ void main() {
 }
 
 SessionBooking booking(String status,
-    {String? id, String studentId = 'student-a', String topic = ''}) {
+    {String? id,
+    String studentId = 'student-a',
+    String topic = '',
+    String sessionMode = 'unspecified',
+    String meetingDetails = ''}) {
   return SessionBooking(
       id: id ?? status,
       conversationId: 'thread-a',
@@ -333,7 +543,9 @@ SessionBooking booking(String status,
       studentAlias: 'Student 123',
       status: status,
       requestedStart: DateTime.utc(2026, 12, 8, 3, 30),
-      topic: topic);
+      topic: topic,
+      sessionMode: sessionMode,
+      meetingDetails: meetingDetails);
 }
 
 class TestSessions extends Fake implements MindCareMessaging {
@@ -349,6 +561,8 @@ class TestSessions extends Fake implements MindCareMessaging {
   String? requestedConversation;
   DateTime? requestedStart;
   String? requestedTopic;
+  String? requestedMode;
+  int noteReads = 0;
   int requestCount = 0;
   int createdRequestIds = 0;
   final requestIds = <String>[];
@@ -378,6 +592,7 @@ class TestSessions extends Fake implements MindCareMessaging {
     requestedConversation = conversationId;
     requestedStart = start;
     requestedTopic = topic;
+    requestedMode = sessionMode;
     if (requestFailure) {
       throw StateError('The requested time is unavailable. Please retry.');
     }
@@ -403,6 +618,16 @@ class TestSessions extends Fake implements MindCareMessaging {
   @override
   Stream<List<ChatMessage>> watchMessages(String conversationId) =>
       Stream.value([]);
+
+  @override
+  Stream<SessionNote?> watchSessionNote(String sessionId) {
+    noteReads++;
+    return Stream.value(SessionNote(
+        sessionId: sessionId,
+        counsellorId: 'counsellor-a',
+        summary: 'Confidential summary',
+        followUpPlan: 'Confidential follow-up plan'));
+  }
 
   Future<void> close() => _sessions.close();
 }

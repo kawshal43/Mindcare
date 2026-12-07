@@ -15,11 +15,13 @@ class MindCareApp extends StatelessWidget {
       this.auth,
       this.messaging,
       this.push,
+      this.wellbeing,
       this.onRetryConnection});
 
   final MindCareAuth? auth;
   final MindCareMessaging? messaging;
   final MindCarePush? push;
+  final StudentWellbeing? wellbeing;
   final VoidCallback? onRetryConnection;
 
   @override
@@ -44,6 +46,7 @@ class MindCareApp extends StatelessWidget {
           auth: auth,
           messaging: messaging,
           push: push,
+          wellbeing: wellbeing,
           onRetryConnection: onRetryConnection),
     );
   }
@@ -60,11 +63,13 @@ class _StudentStartupState extends State<_StudentStartup> {
   late Future<MindCareAuth> _connection = _connect();
   MindCareMessaging? _messaging;
   MindCarePush? _push;
+  StudentWellbeing? _wellbeing;
 
   Future<MindCareAuth> _connect() async {
     await FirebaseConnection.initialize();
     _messaging = MindCareMessaging();
     _push = MindCarePush();
+    _wellbeing = StudentWellbeing();
     return MindCareAuth();
   }
 
@@ -86,6 +91,7 @@ class _StudentStartupState extends State<_StudentStartup> {
           auth: snapshot.data,
           messaging: snapshot.hasData ? _messaging : null,
           push: snapshot.hasData ? _push : null,
+          wellbeing: snapshot.hasData ? _wellbeing : null,
           onRetryConnection: _retry,
         );
       },

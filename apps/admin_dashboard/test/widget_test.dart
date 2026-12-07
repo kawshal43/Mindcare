@@ -13,6 +13,7 @@ void main() {
   Future<_TestFirebaseAuth> pumpAdminApp(
     WidgetTester tester, {
     User? restoredUser,
+    Future<bool> Function(String, String, String)? createCounsellor,
     Future<List<AdminUser>> Function()? loadUsers,
     Future<void> Function(String uid, AccountStatus status)? setAccountStatus,
   }) async {
@@ -26,7 +27,9 @@ void main() {
     await tester.pumpWidget(MindCareAdminApp(
       auth: AdminAuth(firebaseAuth),
       loadUsers: loadUsers ?? () async => AdminMockData.initialUsers(),
+      watchActivity: () => Stream.value(const []),
       setAccountStatus: setAccountStatus ?? (_, __) async {},
+      createCounsellor: createCounsellor ?? (_, __, ___) async => true,
     ));
     await tester.pumpAndSettle();
     return firebaseAuth;
@@ -53,6 +56,42 @@ void main() {
     await pumpAdminApp(tester);
     await submitLogin(tester, _testAdminEmail, _testPassword);
   }
+
+  testWidgets('submits the counsellor form and refreshes the directory',
+      (tester) async {
+    final pending = Completer<bool>();
+    var loadCount = 0;
+    await pumpAdminApp(
+      tester,
+      loadUsers: () async {
+        loadCount++;
+        return [];
+      },
+      createCounsellor: (fullName, email, password) {
+        expect(fullName, 'Demo Counsellor');
+        expect(email, 'demo@example.test');
+        expect(password, 'synthetic-password');
+        return pending.future;
+      },
+    );
+    await submitLogin(tester, _testAdminEmail, _testPassword);
+    await tester.tap(find.text('Create Counsellor Account'));
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'Demo Counsellor');
+    await tester.enterText(fields.at(1), 'demo@example.test');
+    await tester.enterText(fields.at(2), 'synthetic-password');
+    await tester.ensureVisible(find.text('Create Account'));
+    await tester.tap(find.text('Create Account'));
+    await tester.pump();
+    expect(find.text('Counsellor account setup completed.'), findsNothing);
+    expect(loadCount, 1);
+
+    pending.complete(true);
+    await tester.pumpAndSettle();
+    expect(find.text('Counsellor account setup completed.'), findsOneWidget);
+    expect(loadCount, 2);
+  });
 
   testWidgets('shows Admin Login screen and validates empty fields',
       (tester) async {
@@ -279,7 +318,7 @@ void main() {
       'Peer Support Guide',
     );
     await tester.enterText(
-      find.byType(TextFormField).at(1),
+      find.byType(TextFormField).at(2),
       'How to connect with trained student peer listeners on campus.',
     );
 

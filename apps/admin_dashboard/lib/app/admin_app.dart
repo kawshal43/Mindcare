@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../features/auth/admin_auth.dart';
 import '../features/auth/admin_login_screen.dart';
+import '../features/counsellors/add_counsellor_screen.dart';
 import '../features/dashboard/admin_dashboard_screen.dart';
 import '../features/dashboard/recent_activity_panel.dart';
 import '../features/resources/support_resources_screen.dart';
@@ -18,12 +19,23 @@ class MindCareAdminApp extends StatelessWidget {
     required this.auth,
     required this.loadUsers,
     required this.setAccountStatus,
+    required this.createCounsellor,
+    required this.watchActivity,
+    this.watchResources,
+    this.saveResource,
+    this.deleteResource,
   });
 
   final AdminAuth auth;
   final Future<List<AdminUser>> Function() loadUsers;
   final Future<void> Function(String uid, AccountStatus status)
       setAccountStatus;
+  final Future<bool> Function(String fullName, String email, String password)
+      createCounsellor;
+  final Stream<List<ActivityItem>> Function() watchActivity;
+  final Stream<List<SupportResource>> Function()? watchResources;
+  final Future<void> Function(SupportResource)? saveResource;
+  final Future<void> Function(SupportResource)? deleteResource;
 
   @override
   Widget build(BuildContext context) {
@@ -48,6 +60,11 @@ class MindCareAdminApp extends StatelessWidget {
               signOut: auth.signOut,
               loadUsers: loadUsers,
               setAccountStatus: setAccountStatus,
+              createCounsellor: createCounsellor,
+              watchActivity: watchActivity,
+              watchResources: watchResources,
+              saveResource: saveResource,
+              deleteResource: deleteResource,
             );
           }
 
@@ -71,6 +88,11 @@ class _AdminRootFlow extends StatefulWidget {
     required this.signOut,
     required this.loadUsers,
     required this.setAccountStatus,
+    required this.createCounsellor,
+    required this.watchActivity,
+    this.watchResources,
+    this.saveResource,
+    this.deleteResource,
   });
 
   final String email;
@@ -78,6 +100,12 @@ class _AdminRootFlow extends StatefulWidget {
   final Future<List<AdminUser>> Function() loadUsers;
   final Future<void> Function(String uid, AccountStatus status)
       setAccountStatus;
+  final Future<bool> Function(String fullName, String email, String password)
+      createCounsellor;
+  final Stream<List<ActivityItem>> Function() watchActivity;
+  final Stream<List<SupportResource>> Function()? watchResources;
+  final Future<void> Function(SupportResource)? saveResource;
+  final Future<void> Function(SupportResource)? deleteResource;
 
   @override
   State<_AdminRootFlow> createState() => _AdminRootFlowState();
@@ -93,7 +121,9 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
 
   late Future<List<AdminUser>> _users;
   late List<SupportResource> _resources;
-  late List<ActivityItem> _activities;
+  Stream<List<SupportResource>>? _savedResources;
+  bool _savingResource = false;
+  late final Stream<List<ActivityItem>> _accountActivity;
   int _nextResourceNumber = 106;
 
   @override
@@ -101,29 +131,23 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
     super.initState();
     _adminEmail = widget.email;
     _users = widget.loadUsers();
-    _resources = List<SupportResource>.from(AdminMockData.initialResources());
-    _activities = List<ActivityItem>.from(AdminMockData.initialActivities());
+    _savedResources = widget.watchResources?.call();
+    _resources =
+        _savedResources == null ? AdminMockData.initialResources() : [];
+    _accountActivity = widget.watchActivity();
   }
 
   void _handleUpdateProfile({
     required String fullName,
     required String email,
   }) {
-    final newActivity = ActivityItem(
-      title: 'Admin profile updated',
-      description: 'Profile updated for $fullName ($email).',
-      timeAndActor: 'Just now • $fullName',
-      type: ActivityType.statusChanged,
-    );
-
     setState(() {
       _adminName = fullName;
       _adminEmail = email;
-      _activities = [newActivity, ..._activities];
     });
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Profile updated.')),
+      const SnackBar(content: Text('Profile updated for this session.')),
     );
   }
 
@@ -223,20 +247,10 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
 
   void _recordResourceChange({
     required List<SupportResource> nextResources,
-    required String activityTitle,
-    required String activityDescription,
     required String snackBarMessage,
   }) {
-    final newActivity = ActivityItem(
-      title: activityTitle,
-      description: activityDescription,
-      timeAndActor: 'Just now • $_adminName',
-      type: ActivityType.resourceUpdated,
-    );
-
     setState(() {
       _resources = nextResources;
-      _activities = [newActivity, ..._activities];
     });
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -244,29 +258,43 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
     );
   }
 
-  void _handleAddResource({
+  Future<void> _handleAddResource({
     required String title,
     required String category,
     required String description,
-  }) {
+    required bool published,
+    required String link,
+  }) async {
     final newResource = SupportResource(
-      id: 'r-$_nextResourceNumber',
+      id: widget.saveResource == null ? 'r-$_nextResourceNumber' : '',
       title: title,
       description: description,
       category: category,
+      published: published,
+      link: link,
       updatedDateLabel: formatAdminDate(DateTime.now()),
     );
+    final save = widget.saveResource;
+    if (save != null) {
+      await _persistResource(
+          () => save(newResource), 'Support resource added.');
+      return;
+    }
     _nextResourceNumber += 1;
 
     _recordResourceChange(
       nextResources: [newResource, ..._resources],
-      activityTitle: 'Support resource added',
-      activityDescription: '$title ($category) was added.',
       snackBarMessage: 'Support resource "$title" added.',
     );
   }
 
-  void _handleUpdateResource(SupportResource updatedResource) {
+  Future<void> _handleUpdateResource(SupportResource updatedResource) async {
+    final save = widget.saveResource;
+    if (save != null) {
+      await _persistResource(
+          () => save(updatedResource), 'Support resource updated.');
+      return;
+    }
     final nextResources = <SupportResource>[];
     for (final resource in _resources) {
       if (resource.id == updatedResource.id) {
@@ -282,13 +310,17 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
 
     _recordResourceChange(
       nextResources: nextResources,
-      activityTitle: 'Support resource updated',
-      activityDescription: '${updatedResource.title} was updated.',
       snackBarMessage: 'Support resource "${updatedResource.title}" updated.',
     );
   }
 
-  void _handleDeleteResource(SupportResource targetResource) {
+  Future<void> _handleDeleteResource(SupportResource targetResource) async {
+    final delete = widget.deleteResource;
+    if (delete != null) {
+      await _persistResource(
+          () => delete(targetResource), 'Support resource deleted.');
+      return;
+    }
     final nextResources = <SupportResource>[];
     for (final resource in _resources) {
       if (resource.id != targetResource.id) {
@@ -298,10 +330,26 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
 
     _recordResourceChange(
       nextResources: nextResources,
-      activityTitle: 'Support resource deleted',
-      activityDescription: '${targetResource.title} was removed.',
       snackBarMessage: 'Support resource "${targetResource.title}" deleted.',
     );
+  }
+
+  Future<void> _persistResource(
+      Future<void> Function() operation, String success) async {
+    if (_savingResource) return;
+    setState(() => _savingResource = true);
+    var message = success;
+    try {
+      await operation();
+    } catch (_) {
+      message = 'Could not confirm the resource change.';
+    } finally {
+      if (mounted) {
+        setState(() => _savingResource = false);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
+      }
+    }
   }
 
   String _breadcrumbForSection(AdminSection section) {
@@ -319,14 +367,35 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
     }
   }
 
-  Widget _buildSectionBody(List<AdminUser>? users, String? userListMessage) {
+  Widget _resourceSection(List<AdminUser>? users, String? userListMessage) {
+    if (_currentSection != AdminSection.dashboard &&
+        _currentSection != AdminSection.supportResources) {
+      return _buildSectionBody(users, userListMessage, const []);
+    }
+    return StreamBuilder<List<SupportResource>>(
+      stream: _savedResources,
+      builder: (context, snapshot) {
+        if (snapshot.hasError ||
+            snapshot.connectionState == ConnectionState.waiting) {
+          return Text(snapshot.hasError
+              ? 'Could not load support resources.'
+              : 'Loading support resources…');
+        }
+        return _buildSectionBody(
+            users, userListMessage, snapshot.data ?? _resources);
+      },
+    );
+  }
+
+  Widget _buildSectionBody(List<AdminUser>? users, String? userListMessage,
+      List<SupportResource> resources) {
     switch (_currentSection) {
       case AdminSection.dashboard:
         return AdminDashboardScreen(
           greetingName: _adminName,
           users: users,
           userListMessage: userListMessage,
-          resources: _resources,
+          resources: resources,
           onCreateCounsellor: () => _openSection(AdminSection.addCounsellor),
           onViewAllUsers: () => _openSection(AdminSection.viewUsers),
           onManageCounsellor: (counsellor) => _openSection(
@@ -345,14 +414,27 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
           onStatusChange: _changingAccountStatus ? null : _changeAccountStatus,
         );
       case AdminSection.addCounsellor:
-        return const _SectionPlaceholderCard(
-          title: 'Add Counsellor',
-          message: 'Counsellor account setup is pending.',
+        return AddCounsellorScreen(
+          onCancel: () => _openSection(AdminSection.dashboard),
+          onCreateCounsellor: (
+              {required fullName, required email, required password}) async {
+            final created =
+                await widget.createCounsellor(fullName, email, password);
+            if (mounted) {
+              _reloadUsers();
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text(created
+                    ? 'Counsellor account setup completed.'
+                    : 'This counsellor account is already set up.'),
+              ));
+            }
+          },
         );
       case AdminSection.supportResources:
         return SupportResourcesScreen(
-          resources: _resources,
+          resources: resources,
           onAddResource: _handleAddResource,
+          saving: _savingResource,
           onUpdateResource: _handleUpdateResource,
           onDeleteResource: _handleDeleteResource,
         );
@@ -378,18 +460,28 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
       onUpdateProfile: _handleUpdateProfile,
       onLogout: _handleLogout,
       rightPanel: showActivityPanel
-          ? RecentActivityPanel(activities: _activities)
+          ? StreamBuilder<List<ActivityItem>>(
+              stream: _accountActivity,
+              builder: (context, snapshot) => RecentActivityPanel(
+                activities: snapshot.data ?? const [],
+                message: snapshot.hasError
+                    ? 'Could not load account activity.'
+                    : snapshot.connectionState == ConnectionState.waiting
+                        ? 'Loading account activity…'
+                        : null,
+              ),
+            )
           : null,
       body: FutureBuilder<List<AdminUser>>(
         future: _users,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
-            return _buildSectionBody(null, 'Loading user accounts…');
+            return _resourceSection(null, 'Loading user accounts…');
           }
           if (snapshot.hasError) {
-            return _buildSectionBody(null, 'Could not load user accounts.');
+            return _resourceSection(null, 'Could not load user accounts.');
           }
-          return _buildSectionBody(snapshot.requireData, null);
+          return _resourceSection(snapshot.requireData, null);
         },
       ),
     );

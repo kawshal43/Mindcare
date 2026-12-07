@@ -245,6 +245,13 @@ async function syncCounsellorDirectory(uid) {
     // Read the current profile so an older trigger cannot restore stale availability.
     const profileSnapshot = await transaction.get(firestore.collection('userProfiles').doc(uid));
     const profile = profileSnapshot.data();
+    const adminDirectory = firestore.collection('accountDirectory').doc(uid);
+    const adminRecord = (await transaction.get(adminDirectory)).data();
+    if (adminRecord && profile && adminRecord.role === profile.role &&
+        typeof profile.displayName === 'string' && profile.displayName.trim() &&
+        adminRecord.fullName !== profile.displayName) {
+      transaction.update(adminDirectory, { fullName: profile.displayName });
+    }
     if (profile?.role !== 'counsellor'
       || !['active', 'disabled'].includes(profile.status)
       || typeof profile.displayName !== 'string'

@@ -128,7 +128,15 @@ class _StudentCounsellorChatScreenState
   }
 
   void _mergeMessages(List<ChatMessage> messages) {
-    bool changed = false;
+    final currentIds = <String>{};
+    for (final message in messages) {
+      currentIds.add(message.id);
+    }
+    final previousCount = _history.length;
+    // Rejected optimistic writes disappear from the live snapshot.
+    _history.removeWhere(
+        (id, message) => message.isPending && !currentIds.contains(id));
+    bool changed = previousCount != _history.length;
     for (final message in messages) {
       final previous = _history[message.id];
       if (previous == null ||

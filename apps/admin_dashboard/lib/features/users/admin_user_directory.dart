@@ -7,6 +7,77 @@ class AdminUserDirectory {
 
   final FirebaseFirestore firestore;
 
+  CollectionReference<Map<String, dynamic>> get _resources =>
+      firestore.collection('supportResources');
+
+  Stream<List<SupportResource>> watchResources() {
+    return _resources.orderBy('updatedAt', descending: true).snapshots().map(
+          (snapshot) => [
+            for (final doc in snapshot.docs)
+              if (doc.data()['updatedAt'] is Timestamp)
+                SupportResource(
+                  id: doc.id,
+                  title: doc.data()['title'] as String,
+                  description: doc.data()['description'] as String,
+                  category: doc.data()['category'] as String,
+                  link: doc.data()['link'] as String,
+                  published: doc.data()['published'] as bool,
+                  updatedDateLabel: formatAdminDate(
+                      (doc.data()['updatedAt'] as Timestamp).toDate()),
+                ),
+          ],
+        );
+  }
+
+  Future<void> saveResource(SupportResource resource) {
+    final doc =
+        resource.id.isEmpty ? _resources.doc() : _resources.doc(resource.id);
+    return doc.set({
+      'title': resource.title,
+      'description': resource.description,
+      'category': resource.category,
+      'link': resource.link,
+      'published': resource.published,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> deleteResource(SupportResource resource) =>
+      _resources.doc(resource.id).delete();
+
+  Stream<List<ActivityItem>> watchActivity() {
+    return firestore
+        .collection('accountActivity')
+        .orderBy('createdAt', descending: true)
+        .limit(15)
+        .snapshots()
+        .map((snapshot) => [
+              for (final document in snapshot.docs)
+                _readActivity(document.data()),
+            ]);
+  }
+
+  ActivityItem _readActivity(Map<String, dynamic> data) {
+    final (title, type) = switch (data['action']) {
+      'counsellorCreated' => (
+          'Counsellor account set up',
+          ActivityType.counsellorCreated
+        ),
+      'accountEnabled' => ('Account enabled', ActivityType.statusChanged),
+      'accountDisabled' => ('Account disabled', ActivityType.accountDisabled),
+      _ => throw const FormatException('Invalid account activity action.'),
+    };
+    final date = (data['createdAt'] as Timestamp).toDate();
+    final actor = data['actorUid'] as String;
+    final account = data['accountUid'] as String;
+    return ActivityItem(
+      title: title,
+      description: 'Account ID $account',
+      timeAndActor: '${formatAdminDate(date)} • Admin ID $actor',
+      type: type,
+    );
+  }
+
   Future<List<AdminUser>> loadUsers() async {
     final snapshot = await firestore
         .collection('accountDirectory')

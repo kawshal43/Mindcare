@@ -1,21 +1,20 @@
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/admin_theme.dart';
-import '../../shared/admin_models.dart';
 
 /// Counsellor account creation form matching "Add Counsellor • Simple".
 class AddCounsellorScreen extends StatefulWidget {
   const AddCounsellorScreen({
     super.key,
-    required this.existingUsers,
     required this.onCreateCounsellor,
     required this.onCancel,
   });
 
-  final List<AdminUser> existingUsers;
-  final void Function({
+  final Future<void> Function({
     required String fullName,
     required String email,
+    required String password,
   }) onCreateCounsellor;
   final VoidCallback onCancel;
 
@@ -45,8 +44,8 @@ class _AddCounsellorScreenState extends State<AddCounsellorScreen> {
     if (name.isEmpty) {
       return 'Please enter the counsellor\'s full name.';
     }
-    if (name.length < 2) {
-      return 'Full name must be at least 2 characters.';
+    if (name.length > 80) {
+      return 'Full name must be 80 characters or fewer.';
     }
     return null;
   }
@@ -56,13 +55,9 @@ class _AddCounsellorScreenState extends State<AddCounsellorScreen> {
     if (email.isEmpty) {
       return 'Please enter an email address.';
     }
-    if (!email.contains('@') || !email.contains('.')) {
+    if (email.length > 254 ||
+        !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
       return 'Please enter a valid email address.';
-    }
-    for (final user in widget.existingUsers) {
-      if (user.email.toLowerCase() == email) {
-        return 'An account with this email address already exists.';
-      }
     }
     return null;
   }
@@ -72,15 +67,15 @@ class _AddCounsellorScreenState extends State<AddCounsellorScreen> {
     if (password.isEmpty) {
       return 'Please enter an initial password.';
     }
-    if (password.length < 8) {
-      return 'Password must be at least 8 characters.';
+    if (password.length < 8 || password.length > 4096) {
+      return 'Password must be 8 to 4096 characters.';
     }
     return null;
   }
 
   Future<void> _handleCreateAccount() async {
     final form = _formKey.currentState;
-    if (form == null || !form.validate()) {
+    if (_isSubmitting || form == null || !form.validate()) {
       return;
     }
 
@@ -88,22 +83,45 @@ class _AddCounsellorScreenState extends State<AddCounsellorScreen> {
       _isSubmitting = true;
     });
 
-    await Future<void>.delayed(const Duration(milliseconds: 250));
-    if (!mounted) {
-      return;
-    }
-
-    final fullName = _fullNameController.text.trim();
-    final email = _emailController.text.trim();
-
-    // Clear the password immediately; raw passwords must never be stored.
+    final password = _passwordController.text;
     _passwordController.clear();
+    try {
+      await widget.onCreateCounsellor(
+        fullName: _fullNameController.text.trim(),
+        email: _emailController.text.trim(),
+        password: password,
+      );
+      if (mounted) {
+        _fullNameController.clear();
+        _emailController.clear();
+      }
+    } on FirebaseFunctionsException catch (error) {
+      final message = switch (error.code) {
+        'already-exists' => 'An account already uses this email address.',
+        'invalid-argument' =>
+          'Check the name, email and password and try again.',
+        'unauthenticated' => 'Sign in again to create a counsellor account.',
+        'permission-denied' => 'Administrator permission is required.',
+        'failed-precondition' => 'The existing account needs review.',
+        'aborted' => 'An account change is in progress. Please retry.',
+        _ => 'Could not confirm account setup. Retry with the same details.',
+      };
+      _showError(message);
+    } catch (_) {
+      _showError(
+          'Could not confirm account setup. Retry with the same details.');
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
+  }
 
-    setState(() {
-      _isSubmitting = false;
-    });
-
-    widget.onCreateCounsellor(fullName: fullName, email: email);
+  void _showError(String message) {
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   @override
@@ -197,6 +215,7 @@ class _AddCounsellorScreenState extends State<AddCounsellorScreen> {
             const SizedBox(height: 8),
             TextFormField(
               controller: _fullNameController,
+              enabled: !_isSubmitting,
               textInputAction: TextInputAction.next,
               validator: _validateFullName,
               decoration: const InputDecoration(
@@ -215,6 +234,7 @@ class _AddCounsellorScreenState extends State<AddCounsellorScreen> {
             const SizedBox(height: 8),
             TextFormField(
               controller: _emailController,
+              enabled: !_isSubmitting,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
               validator: _validateEmail,
@@ -234,6 +254,7 @@ class _AddCounsellorScreenState extends State<AddCounsellorScreen> {
             const SizedBox(height: 8),
             TextFormField(
               controller: _passwordController,
+              enabled: !_isSubmitting,
               obscureText: _hidePassword,
               textInputAction: TextInputAction.done,
               validator: _validatePassword,

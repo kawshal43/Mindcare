@@ -58,9 +58,9 @@ class AdminDashboardScreen extends StatelessWidget {
     final totalCounsellors = users == null ? null : counsellorRows;
     final activeAccounts =
         users == null ? null : activeStudentRows + activeCounsellorRows;
-    final totalResources = AdminMockData.extraResourceCount + resources.length;
+    final totalResources = resources.length;
     final publishedResources =
-        AdminMockData.extraPublishedResourceCount + resources.length;
+        resources.where((resource) => resource.published).length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

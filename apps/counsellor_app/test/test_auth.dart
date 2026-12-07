@@ -12,6 +12,7 @@ UserProfile counsellorProfile({
   int workingStartMinutes = 540,
   int workingEndMinutes = 1020,
   String displayName = 'Test Counsellor',
+  bool notificationsEnabled = true,
 }) {
   return UserProfile(
     uid: uid,
@@ -19,7 +20,7 @@ UserProfile counsellorProfile({
     role: role,
     status: status,
     anonymousChat: true,
-    notificationsEnabled: true,
+    notificationsEnabled: notificationsEnabled,
     isOnDuty: isOnDuty,
     workingStartMinutes: workingStartMinutes,
     workingEndMinutes: workingEndMinutes,
@@ -49,6 +50,31 @@ class TestMindCareAuth extends Fake implements MindCareAuth {
   String? submittedPassword;
   String? submittedRole;
   bool emitUserBeforeSignInCompletes = false;
+  Object? preferenceError;
+  Future<void>? pendingPreference;
+  final savedNotificationPreferences = <bool>[];
+
+  @override
+  Future<void> savePreferences(
+      {required bool anonymousChat, required bool notificationsEnabled}) async {
+    final previous = profile;
+    savedNotificationPreferences.add(notificationsEnabled);
+    if (pendingPreference != null) await pendingPreference;
+    if (preferenceError != null) throw preferenceError!;
+    if (previous != null && currentUid == previous.uid) {
+      updateProfile(UserProfile(
+        uid: previous.uid,
+        displayName: previous.displayName,
+        role: previous.role,
+        status: previous.status,
+        anonymousChat: anonymousChat,
+        notificationsEnabled: notificationsEnabled,
+        isOnDuty: previous.isOnDuty,
+        workingStartMinutes: previous.workingStartMinutes,
+        workingEndMinutes: previous.workingEndMinutes,
+      ));
+    }
+  }
 
   @override
   Stream<String?> get userIds async* {

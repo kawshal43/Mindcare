@@ -65,7 +65,9 @@ test('provisions counsellors through the local Firebase emulators', { timeout: 1
     assert.equal((await callCreate(fixture)).status, 401);
     assert.equal((await callCreate(fixture, ordinaryToken)).status, 403);
     assert.equal((await callCreate({ ...fixture, email: 'invalid' }, adminToken)).status, 400);
+    assert.equal((await callCreate({ ...fixture, fullName: 'a'.repeat(81) }, adminToken)).status, 400);
     assert.equal((await firestore.collection('accountDirectory').get()).size, 0);
+    assert.equal((await firestore.collection('userProfiles').get()).size, 0);
   });
 
   await t.test('concurrent and repeated requests create one Auth user and one directory entry', async () => {
@@ -89,12 +91,38 @@ test('provisions counsellors through the local Firebase emulators', { timeout: 1
     assert.equal(record.status, 'active');
     assert.equal(typeof record.createdAt.toDate, 'function');
 
+    const profile = firestore.collection('userProfiles').doc(user.uid);
+    assert.equal((await firestore.collection('userProfiles').get()).size, 1);
+    assert.deepEqual((await profile.get()).data(), {
+      displayName: fixture.fullName,
+      role: 'counsellor',
+      status: 'active',
+      anonymousChat: true,
+      notificationsEnabled: false,
+      isOnDuty: false,
+      workingStartMinutes: 540,
+      workingEndMinutes: 1020,
+    });
+    await signIn(fixture.email);
+
+    const studentPickerRecord = firestore.collection('counsellorDirectory').doc(user.uid);
+    for (let attempt = 0; attempt < 40; attempt++) {
+      if ((await studentPickerRecord.get()).exists) {
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    assert.equal((await studentPickerRecord.get()).data()?.status, 'active');
+
+    await profile.update({ notificationsEnabled: true, status: 'disabled' });
     await auth.updateUser(user.uid, { disabled: true });
     await directory.doc(user.uid).update({ status: 'disabled' });
     const retry = await callCreate({ ...fixture, password: 'DifferentPassword9!' }, adminToken);
     assert.deepEqual(retry.body.result, { uid: user.uid, created: false });
     assert.equal((await auth.getUser(user.uid)).disabled, true);
     assert.equal((await directory.doc(user.uid).get()).data().status, 'disabled');
+    assert.equal((await profile.get()).data().notificationsEnabled, true);
+    assert.equal((await profile.get()).data().status, 'disabled');
   });
 
   await t.test('completes the directory write after Auth succeeds on an earlier attempt', async () => {
@@ -103,9 +131,23 @@ test('provisions counsellors through the local Firebase emulators', { timeout: 1
     await auth.createUser({
       uid, email: account.email, password: account.password, displayName: account.fullName,
     });
-    const response = await callCreate(account, adminToken);
+    const response = await callCreate({ ...account, password: 'DifferentPassword9!' }, adminToken);
     assert.deepEqual(response.body.result, { uid, created: true });
-    assert.equal((await firestore.collection('accountDirectory').doc(uid).get()).data().role, 'counsellor');
+    const directory = firestore.collection('accountDirectory').doc(uid);
+    const profile = firestore.collection('userProfiles').doc(uid);
+    assert.equal((await directory.get()).data().role, 'counsellor');
+    assert.equal((await profile.get()).data().role, 'counsellor');
+    await signIn(account.email);
+
+    // Older provisioning wrote only the admin directory entry.
+    await profile.delete();
+    const repair = await callCreate(account, adminToken);
+    assert.deepEqual(repair.body.result, { uid, created: true });
+    assert.equal((await profile.get()).data().role, 'counsellor');
+
+    await profile.update({ role: 'student' });
+    assert.equal((await callCreate(account, adminToken)).status, 400);
+    assert.equal((await profile.get()).data().role, 'student');
   });
 
   await t.test('preserves an existing non-counsellor email and rejects a stale admin claim', async () => {

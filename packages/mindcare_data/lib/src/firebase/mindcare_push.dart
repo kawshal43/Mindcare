@@ -6,6 +6,8 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 
 import 'firebase_connection.dart';
+import 'push_open_stub.dart' if (dart.library.js_interop) 'push_open_web.dart'
+    as push_open;
 
 enum PushSetupStatus { enabled, permissionDenied, inAppOnly }
 
@@ -86,6 +88,8 @@ class MindCarePush {
   }
 
   Stream<String> get openedNotificationIds {
+    // The local web bridge works without FCM or a permission request in demos.
+    if (kIsWeb) return push_open.webOpenedNotificationIds;
     if (_useEmulators) return const Stream.empty();
     return FirebaseMessaging.onMessageOpenedApp
         .map((message) => _validNotificationId(message.data['notificationId']))
@@ -104,12 +108,12 @@ class MindCarePush {
   }
 
   Future<String?> initialNotificationId() async {
-    if (_useEmulators) return null;
     if (kIsWeb) {
       final id =
           _validNotificationId(Uri.base.queryParameters['notificationId']);
-      if (id.isNotEmpty) return id;
+      return id.isEmpty ? null : id;
     }
+    if (_useEmulators) return null;
     final message = await _messaging!.getInitialMessage();
     if (message == null) return null;
     final id = _validNotificationId(message.data['notificationId']);
@@ -128,7 +132,7 @@ class MindCarePush {
   }
 
   String _validNotificationId(Object? id) {
-    if (id is! String || id.isEmpty || id.length > 128 || id.contains('/')) {
+    if (id is! String || !RegExp(r'^[A-Za-z0-9_-]{1,128}$').hasMatch(id)) {
       return '';
     }
     return id;

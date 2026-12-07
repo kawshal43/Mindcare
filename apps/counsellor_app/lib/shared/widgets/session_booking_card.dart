@@ -69,7 +69,7 @@ class _SessionBookingCardState extends State<SessionBookingCard> {
     final campusStart = toCampusTime(_selectedStart);
     final campusNow = toCampusTime((widget.clock ?? DateTime.now)());
     final firstDate = DateTime(campusNow.year, campusNow.month, campusNow.day);
-    final lastDate = DateTime(campusNow.year + 5, 12, 31);
+    final lastDate = firstDate.add(const Duration(days: 365));
     var initialDate =
         DateTime(campusStart.year, campusStart.month, campusStart.day);
     if (initialDate.isBefore(firstDate)) initialDate = firstDate;
@@ -115,6 +115,9 @@ class _SessionBookingCardState extends State<SessionBookingCard> {
   String? _validateStart(DateTime start) {
     final now = (widget.clock ?? DateTime.now)().toUtc();
     if (!start.isAfter(now)) return 'Choose a future session time.';
+    if (start.isAfter(now.add(const Duration(days: 365)))) {
+      return 'Choose a session within the next 365 days.';
+    }
     final campusStart = toCampusTime(start);
     if (campusStart.weekday > DateTime.friday) {
       return 'Choose a date from Monday to Friday.';
@@ -286,7 +289,7 @@ class _SessionBookingCardState extends State<SessionBookingCard> {
                 TextButton(
                     onPressed: () => widget.onViewCalendar!(widget.booking),
                     child: const Text('View calendar')),
-              if (isScheduled)
+              if (isScheduled || widget.booking.status == 'cancelled')
                 TextButton(
                     onPressed: () => widget.onOpenNotes(widget.booking),
                     child: const Text('Session notes')),

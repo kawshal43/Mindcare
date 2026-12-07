@@ -58,6 +58,32 @@ The seed refuses non-demo project IDs and non-local emulator addresses. It reset
 | `admin-demo` | `admin@mindcare.test` | `admin: true` Auth claim |
 
 Emulator password: `MindCareDemo123!`
+## Run all three web apps locally
+
+From the repository root, use a separate PowerShell terminal for each app. The three ports give the apps separate browser sessions. All three apps use the same `demo-mindcare` Auth and Firestore emulators and the accounts above.
+
+```powershell
+# Student terminal
+cd apps/student_app
+flutter run -d chrome --web-port=8301 --dart-define=USE_FIREBASE_EMULATORS=true
+
+# Counsellor terminal
+cd apps/counsellor_app
+flutter run -d chrome --web-port=8302 --dart-define=USE_FIREBASE_EMULATORS=true
+
+# Admin terminal
+cd apps/admin_dashboard
+flutter run -d chrome --web-port=8303 --dart-define=USE_FIREBASE_EMULATORS=true
+```
+
+The clients use callable regions that match their server exports. Account administration uses `asia-south1`, and student and counsellor support operations use `us-central1`. Both regions use the local Functions emulator on port 5001.
+
+## Student wellbeing and support resources
+
+- An active student saves a daily mood through the `saveDailyMood` callable. The server assigns the Sri Lanka campus date and replaces the existing record for that day. The score is 1–5 and the optional reflection supports up to 2,000 characters.
+- Journal entries are private to the active student who owns them. The journal supports new entries and edits. The title limit is 120 characters and the body limit is 10,000 characters.
+- Admins manage `supportResources`. New resources start as drafts unless explicitly published. Students query published records. Links are optional and use HTTPS. Dashboard resource counts come from these stored records.
+- The admin activity feed reads trusted counsellor provisioning and account status changes from `accountActivity`. Each entry includes the actor ID, affected account ID, action and server time.
 
 ## Profiles and permissions
 
@@ -124,6 +150,8 @@ node --test backend/functions/integration/messaging_runtime.js
 This runtime check uses only local emulator addresses and synthetic messages. It verifies a student send, counsellor reply, read marker, unrelated-account denial, sender-spoof denial and directory synchronization. It leaves the synthetic conversation available for the app demonstration.
 
 ## Prototype flags and human review
+
+For a real pilot, the project team needs to name the reviewer and backup, agree the service hours and escalation procedure, and approve who maintains the detector configuration. The demo can show an assigned counsellor reviewing a synthetic flag. Real configuration and operating arrangements remain pending.
 
 The emulator seed writes private `riskSettings/prototype` configuration with `enabled: true`, `keywords: ['demo review']` and `detectorVersion: 'keywords-demo-v1'`. This phrase is a synthetic test marker, not a clinical rule. There is no built-in clinical lexicon and no external AI service. Live settings must be reviewed and configured separately; the emulator seed cannot write them.
 
@@ -208,3 +236,32 @@ node --test backend/functions/integration/sessions_runtime.js
 ```
 
 The runtime check leaves a future scheduled session and a new request for the synthetic student account so the team can inspect the connected calendar and request screens. It does not deploy anything or use live student data.
+
+## Confidential session notes
+
+`sessionNotes/{sessionId}` is read with a document get/watch, not a collection list. Only the assigned active counsellor can access it. Rules check the existing session, its parent conversation's student/counsellor binding and the current counsellor profile. Student accounts, other counsellors and admin-claim accounts cannot read notes.
+
+The exact note fields are `sessionId`, `counsellorId`, `summary` and `updatedAt`. A save must use the actual session/path and authenticated counsellor ID, contain 1–10000 non-blank characters, and set `updatedAt` with a server timestamp. Extra fields, stale timestamps and changed ownership are rejected. Existing note ownership must also match before it can be edited. The assigned counsellor can get a missing scheduled note as an empty result so the editor can create its first note.
+
+Creation and editing are allowed only while the session is `scheduled`. An already saved note remains readable after cancellation, but cannot be edited; a cancelled session cannot receive a new note. Requested and declined sessions do not expose notes. No client can list or delete notes. No automatic retention, expiry or deletion process is implemented; the team must approve that policy separately.
+
+After seeding and running the sessions runtime suite with all three local emulators, verify actual client writes, fresh reads, denied cross-role/list/delete access, field spoofing, non-blank validation and the cancellation boundary:
+
+```powershell
+$env:GCLOUD_PROJECT = 'demo-mindcare'
+$env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
+$env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080'
+node --test backend/functions/integration/notes_runtime.js
+```
+
+This leaves a synthetic note on the scheduled demo session and a read-only synthetic note on a cancelled session for browser verification. Note summaries are not copied into notifications or logs.
+
+## Failed-event retries and delivery limits
+
+The Firestore triggers `onMessageCreated`, `syncCounsellorDirectory` and `onNotificationCreated` explicitly enable `retry: true`. The installed Firebase Functions SDK otherwise declares failed-event retries as disabled. The metadata test checks the actual SDK-generated deployment endpoints, rather than only searching the source for an option. After an approved deployment, eligible failed asynchronous executions can be redelivered; no live deployment is performed by the local tests. See the [Firebase retry guidance](https://firebase.google.com/docs/functions/retries).
+
+Message processing uses stable IDs and a transaction to prevent duplicate alerts/notifications. Directory synchronization reads the latest profile so an older event cannot restore stale values. Push delivery claims one receipt before attempting an external send. A transient error before that receipt is established can be retried, while an existing claim prevents repeated sends with an ambiguous outcome. An in-app item remains available even when push delivery fails.
+
+Handled permanent outcomes, including malformed detector configuration, are recorded and returned normally; enabling retries does not automatically repair settings or rescan old messages. Likewise, no automatic push replay overrides a receipt or guesses whether a previous network send succeeded. The existing five-minute stale-claim check runs only if another invocation occurs; it is not a background recovery timer.
+
+Helper tests manually invoke duplicate handlers and verify the stable outcomes. Emulator HTTP tests verify normal callable/trigger wiring, but do not establish production Eventarc retry timing, exactly-once external delivery or immediate human support. Any later operational replay procedure needs to preserve original event/message identities and respect stored processing/delivery decisions.

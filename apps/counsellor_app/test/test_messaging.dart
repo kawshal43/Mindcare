@@ -83,6 +83,35 @@ class TestMindCareMessaging extends Fake implements MindCareMessaging {
   final Map<String, List<ChatMessage>> messages = {};
   List<RiskAlert> alerts = [];
   List<SessionBooking> sessions = [];
+  List<AppNotification> notifications = [];
+  final notificationRecords = <String, AppNotification>{};
+  final alertRecords = <String, RiskAlert>{};
+  final _notificationChanges =
+      StreamController<List<AppNotification>>.broadcast();
+  Object? notificationsError;
+  Object? notificationLoadError;
+  Object? notificationReadError;
+  Object? alertLoadError;
+  Future<void>? pendingNotifications;
+  Future<void>? pendingNotificationLoad;
+  Future<void>? pendingConversationLoad;
+  Future<void>? pendingAlertLoad;
+  Future<void>? pendingNotificationRead;
+  final watchedNotificationUids = <String>[];
+  final loadedNotificationIds = <String>[];
+  final readNotificationIds = <String>[];
+  final loadedAlertIds = <String>[];
+  final Map<String, SessionNote> notes = {};
+  final Map<String, StreamController<SessionNote?>> _noteChanges = {};
+  Object? noteLoadError;
+  Object? noteSaveError;
+  Future<void>? pendingNoteLoad;
+  Future<void>? pendingNoteSave;
+  bool autoEmitNotes = true;
+  String noteOwnerId = 'counsellor-1';
+  final watchedNoteIds = <String>[];
+  final savedNoteIds = <String>[];
+  final savedSummaries = <String>[];
   final _sessionChanges = StreamController<List<SessionBooking>>.broadcast();
   final _alertChanges = StreamController<List<RiskAlert>>.broadcast();
   final Map<String, Conversation> conversationRecords = {};
@@ -163,6 +192,7 @@ class TestMindCareMessaging extends Fake implements MindCareMessaging {
   @override
   Future<Conversation> loadConversation(String conversationId) async {
     loadedConversationIds.add(conversationId);
+    if (pendingConversationLoad != null) await pendingConversationLoad;
     if (conversationLoadError != null) {
       throw conversationLoadError!;
     }
@@ -176,6 +206,68 @@ class TestMindCareMessaging extends Fake implements MindCareMessaging {
       }
     }
     throw StateError('Conversation unavailable');
+  }
+
+  @override
+  Stream<List<AppNotification>> watchNotifications(String uid) async* {
+    watchedNotificationUids.add(uid);
+    if (pendingNotifications != null) await pendingNotifications;
+    if (notificationsError != null) throw notificationsError!;
+    yield List<AppNotification>.from(notifications);
+    yield* _notificationChanges.stream;
+  }
+
+  @override
+  Future<AppNotification> loadNotification(String id) async {
+    loadedNotificationIds.add(id);
+    final record = notificationRecords[id];
+    if (pendingNotificationLoad != null) await pendingNotificationLoad;
+    if (notificationLoadError != null) throw notificationLoadError!;
+    if (record != null) return record;
+    for (final notification in notifications) {
+      if (notification.id == id) return notification;
+    }
+    throw StateError('Private permission details');
+  }
+
+  @override
+  Future<void> markNotificationRead(String id) async {
+    if (pendingNotificationRead != null) await pendingNotificationRead;
+    if (notificationReadError != null) throw notificationReadError!;
+    readNotificationIds.add(id);
+    final updated = <AppNotification>[];
+    for (final item in notifications) {
+      updated.add(AppNotification(
+        id: item.id,
+        title: item.title,
+        body: item.body,
+        type: item.type,
+        conversationId: item.conversationId,
+        alertId: item.alertId,
+        createdAt: item.createdAt,
+        isRead: item.isRead || item.id == id,
+        pushStatus: item.pushStatus,
+      ));
+    }
+    emitNotifications(updated);
+  }
+
+  @override
+  Future<RiskAlert> loadAlert(String id) async {
+    loadedAlertIds.add(id);
+    final record = alertRecords[id];
+    if (pendingAlertLoad != null) await pendingAlertLoad;
+    if (alertLoadError != null) throw alertLoadError!;
+    if (record != null) return record;
+    for (final alert in alerts) {
+      if (alert.id == id) return alert;
+    }
+    throw StateError('Private permission details');
+  }
+
+  void emitNotifications(List<AppNotification> value) {
+    notifications = value;
+    _notificationChanges.add(value);
   }
 
   @override
@@ -302,6 +394,53 @@ class TestMindCareMessaging extends Fake implements MindCareMessaging {
     _sessionChanges.add(value);
   }
 
+  StreamController<SessionNote?> _noteController(String sessionId) {
+    return _noteChanges.putIfAbsent(
+        sessionId, () => StreamController<SessionNote?>.broadcast());
+  }
+
+  @override
+  Stream<SessionNote?> watchSessionNote(String sessionId) async* {
+    watchedNoteIds.add(sessionId);
+    if (pendingNoteLoad != null) await pendingNoteLoad;
+    if (noteLoadError != null) throw noteLoadError!;
+    yield notes[sessionId];
+    yield* _noteController(sessionId).stream;
+  }
+
+  @override
+  Future<void> saveSessionNote(String sessionId, String summary) async {
+    final ownerId = noteOwnerId;
+    savedNoteIds.add(sessionId);
+    savedSummaries.add(summary);
+    if (pendingNoteSave != null) await pendingNoteSave;
+    if (noteSaveError != null) throw noteSaveError!;
+    if (autoEmitNotes) {
+      emitNote(
+          sessionId,
+          SessionNote(
+            sessionId: sessionId,
+            counsellorId: ownerId,
+            summary: summary.trim(),
+            updatedAt: DateTime.now().toUtc(),
+          ));
+    }
+  }
+
+  void emitNote(String sessionId, SessionNote? note) {
+    if (note == null) {
+      notes.remove(sessionId);
+    } else {
+      notes[sessionId] = note;
+    }
+    _noteController(sessionId).add(note);
+  }
+
+  void emitNoteError(String sessionId) {
+    _noteController(sessionId)
+        .addError(StateError('Private note load details'));
+  }
+
   @override
   String createMessageId(String conversationId) => 'test-message-${_nextId++}';
 
@@ -372,10 +511,14 @@ class TestMindCareMessaging extends Fake implements MindCareMessaging {
   }
 
   Future<void> close() async {
+    await _notificationChanges.close();
     await _conversationChanges.close();
     await _alertChanges.close();
     await _sessionChanges.close();
     for (final controller in _messageChanges.values) {
+      await controller.close();
+    }
+    for (final controller in _noteChanges.values) {
       await controller.close();
     }
   }

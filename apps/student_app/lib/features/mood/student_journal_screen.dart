@@ -10,9 +10,15 @@ const _paper = [
 
 class StudentJournalScreen extends StatefulWidget {
   const StudentJournalScreen(
-      {super.key, required this.journals, required this.entries});
+      {super.key,
+      required this.journals,
+      required this.entries,
+      this.wellbeing,
+      this.uid});
   final List<JournalEntry> journals;
   final List<MoodEntry> entries;
+  final StudentWellbeing? wellbeing;
+  final String? uid;
 
   @override
   State<StudentJournalScreen> createState() => _StudentJournalScreenState();
@@ -21,31 +27,68 @@ class StudentJournalScreen extends StatefulWidget {
 class _StudentJournalScreenState extends State<StudentJournalScreen> {
   String _search = '';
   bool _newestFirst = true;
+  Stream<List<JournalEntry>>? _journals;
+
+  @override
+  void initState() {
+    super.initState();
+    final uid = widget.uid;
+    if (uid != null) _journals = widget.wellbeing?.watchJournals(uid);
+  }
 
   Future<void> _edit([JournalEntry? existing]) async {
-    final today = widget.entries
-        .where((entry) => DateUtils.isSameDay(entry.date, DateTime.now()));
+    final today = widget.entries.where(
+        (entry) => DateUtils.isSameDay(entry.date, campusDay(DateTime.now())));
+    final uid = widget.uid;
+    final wellbeing = widget.wellbeing;
     final result =
         await Navigator.of(context).push<JournalEntry>(MaterialPageRoute(
       builder: (context) => _JournalEditor(
-          entry: existing, mood: today.isEmpty ? -1 : today.first.mood),
+        entry: existing,
+        mood: today.isEmpty ? -1 : today.first.mood,
+        id: existing?.id ?? (uid == null ? null : wellbeing?.newJournalId(uid)),
+        save: uid == null || wellbeing == null
+            ? null
+            : (entry) => wellbeing.saveJournal(uid, entry),
+      ),
     ));
     if (!mounted || result == null) return;
-    setState(() {
-      if (existing != null) {
-        final index = widget.journals.indexOf(existing);
-        if (index >= 0) widget.journals[index] = result;
-      } else {
-        widget.journals.insert(0, result);
-      }
-    });
+    if (_journals == null) {
+      setState(() {
+        if (existing != null) {
+          final index = widget.journals.indexOf(existing);
+          if (index >= 0) widget.journals[index] = result;
+        } else {
+          widget.journals.insert(0, result);
+        }
+      });
+    }
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('Journal entry saved.')));
   }
 
   @override
   Widget build(BuildContext context) {
-    final notes = widget.journals
+    return StreamBuilder<List<JournalEntry>>(
+      stream: _journals,
+      builder: (context, snapshot) {
+        if (snapshot.hasError ||
+            snapshot.connectionState == ConnectionState.waiting) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('My journal')),
+            body: Center(
+                child: Text(snapshot.hasError
+                    ? 'Could not load your journal.'
+                    : 'Loading your journal…')),
+          );
+        }
+        return _buildJournal(context, snapshot.data ?? widget.journals);
+      },
+    );
+  }
+
+  Widget _buildJournal(BuildContext context, List<JournalEntry> journals) {
+    final notes = journals
         .where((note) =>
             '${note.title} ${note.body}'.toLowerCase().contains(_search))
         .toList()
@@ -248,7 +291,8 @@ class _StudentJournalScreenState extends State<StudentJournalScreen> {
                   const SizedBox(height: 22),
                   const Text('Just for you · Saved for this app session',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 11, color: Color(0xFF7C8798))),
+                      style: const TextStyle(
+                          fontSize: 11, color: Color(0xFF7C8798))),
                 ]),
           )),
         ),
@@ -258,9 +302,11 @@ class _StudentJournalScreenState extends State<StudentJournalScreen> {
 }
 
 class _JournalEditor extends StatefulWidget {
-  const _JournalEditor({this.entry, required this.mood});
+  const _JournalEditor({this.entry, required this.mood, this.id, this.save});
   final JournalEntry? entry;
   final int mood;
+  final String? id;
+  final Future<void> Function(JournalEntry)? save;
 
   @override
   State<_JournalEditor> createState() => _JournalEditorState();
@@ -269,6 +315,7 @@ class _JournalEditor extends StatefulWidget {
 class _JournalEditorState extends State<_JournalEditor> {
   late final _title = TextEditingController(text: widget.entry?.title);
   late final _body = TextEditingController(text: widget.entry?.body);
+  bool _saving = false;
 
   @override
   void dispose() {
@@ -277,14 +324,30 @@ class _JournalEditorState extends State<_JournalEditor> {
     super.dispose();
   }
 
-  void _save() {
-    Navigator.pop<JournalEntry>(context, (
+  Future<void> _save() async {
+    if (_saving) return;
+    final entry = (
+      id: widget.id,
       date: widget.entry?.date ?? DateTime.now(),
       title:
           _title.text.trim().isEmpty ? 'Untitled thought' : _title.text.trim(),
       body: _body.text.trim(),
       mood: widget.entry?.mood ?? widget.mood,
-    ));
+    );
+    setState(() => _saving = true);
+    try {
+      final save = widget.save;
+      if (save != null) await save(entry);
+      if (mounted) Navigator.pop<JournalEntry>(context, entry);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Could not save your journal entry. Please try again.'),
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
@@ -315,6 +378,8 @@ class _JournalEditorState extends State<_JournalEditor> {
                   child: Column(children: [
                     TextField(
                         controller: _title,
+                        maxLength: 120,
+                        enabled: !_saving,
                         textCapitalization: TextCapitalization.sentences,
                         style: const TextStyle(
                             fontSize: 24,
@@ -327,6 +392,8 @@ class _JournalEditorState extends State<_JournalEditor> {
                     const Divider(color: Color(0xFFC4DAD8)),
                     TextField(
                         controller: _body,
+                        maxLength: 10000,
+                        enabled: !_saving,
                         minLines: 10,
                         maxLines: null,
                         textCapitalization: TextCapitalization.sentences,
@@ -341,7 +408,7 @@ class _JournalEditorState extends State<_JournalEditor> {
                   ])),
               const SizedBox(height: 24),
               FilledButton.icon(
-                  onPressed: _save,
+                  onPressed: _saving ? null : _save,
                   icon: const Icon(Icons.check, size: 20),
                   label: const Text('Save journal entry'),
                   style: FilledButton.styleFrom(
@@ -349,9 +416,13 @@ class _JournalEditorState extends State<_JournalEditor> {
                       minimumSize: const Size.fromHeight(54),
                       padding: const EdgeInsets.all(16))),
               const SizedBox(height: 14),
-              const Text('Notes clear when the app restarts.',
+              Text(
+                  widget.save == null
+                      ? 'Notes clear when the app restarts.'
+                      : 'Only your student account can access this journal.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 11, color: Color(0xFF7C8798))),
+                  style:
+                      const TextStyle(fontSize: 11, color: Color(0xFF7C8798))),
             ]),
           ))),
     );

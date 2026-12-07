@@ -100,12 +100,35 @@ void main() {
   });
   test('initial notification routing accepts only bounded document IDs',
       () async {
+    for (final id in [
+      '../private/path',
+      'with space',
+      'a?b',
+      'a.b',
+      '',
+      'x' * 129,
+    ]) {
+      messaging.initialMessage = RemoteMessage(data: {'notificationId': id});
+      expect(await push.initialNotificationId(), isNull);
+    }
     messaging.initialMessage =
-        const RemoteMessage(data: {'notificationId': '../private/path'});
-    expect(await push.initialNotificationId(), isNull);
+        const RemoteMessage(data: {'notificationId': 'update_1-valid'});
+    expect(await push.initialNotificationId(), 'update_1-valid');
+  });
+
+  test('native demo opens stay empty without using Firebase Messaging',
+      () async {
+    final demo = MindCarePush(
+        auth: auth,
+        functions: functions,
+        messaging: messaging,
+        useEmulators: true);
     messaging.initialMessage =
         const RemoteMessage(data: {'notificationId': 'update-1'});
-    expect(await push.initialNotificationId(), 'update-1');
+    expect(await demo.initialNotificationId(), isNull);
+    expect(await demo.openedNotificationIds.toList(), isEmpty);
+    expect(messaging.permissionCalls, 0);
+    expect(messaging.registrationCalls, 0);
   });
 
   test(

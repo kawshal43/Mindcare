@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:mindcare_core/mindcare_core.dart';
 import 'package:mindcare_data/mindcare_data.dart';
 
@@ -11,10 +12,12 @@ class MindCareCounsellorApp extends StatefulWidget {
     super.key,
     this.auth,
     this.messaging,
+    this.push,
   });
 
   final MindCareAuth? auth;
   final MindCareMessaging? messaging;
+  final MindCarePush? push;
 
   @override
   State<MindCareCounsellorApp> createState() => _MindCareCounsellorAppState();
@@ -133,6 +136,14 @@ class _MindCareCounsellorAppState extends State<MindCareCounsellorApp> {
       title: 'MindCare Counsellor',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
+      builder: (context, child) {
+        final content = child ?? const SizedBox.shrink();
+        if (kIsWeb && FirebaseConnection.useEmulators) {
+          return Padding(
+              padding: const EdgeInsets.only(bottom: 64), child: content);
+        }
+        return content;
+      },
       home: StreamBuilder<String?>(
         stream: _userIds,
         builder: (context, userSnapshot) {
@@ -180,6 +191,7 @@ class _MindCareCounsellorAppState extends State<MindCareCounsellorApp> {
                 profile: profile,
                 auth: _auth,
                 messaging: widget.messaging,
+                push: widget.push,
                 onSignOut: _auth.signOut,
               );
             },

@@ -9,11 +9,15 @@ class StudentMoodHistoryScreen extends StatefulWidget {
     required this.entries,
     required this.journals,
     required this.onBack,
+    this.wellbeing,
+    this.uid,
   });
 
   final List<MoodEntry> entries;
   final List<JournalEntry> journals;
   final VoidCallback onBack;
+  final StudentWellbeing? wellbeing;
+  final String? uid;
 
   @override
   State<StudentMoodHistoryScreen> createState() =>
@@ -23,12 +27,27 @@ class StudentMoodHistoryScreen extends StatefulWidget {
 class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
   static const _labels = ['Very low', 'Low', 'Okay', 'Good', 'Great'];
   bool _viewAll = false;
+  Stream<List<MoodEntry>>? _moods;
+  Stream<List<JournalEntry>>? _journals;
 
-  List<JournalEntry> get _journalEntries => [
-        ...widget.journals,
-        for (final entry in widget.entries)
+  @override
+  void initState() {
+    super.initState();
+    final uid = widget.uid;
+    if (uid != null) {
+      _moods = widget.wellbeing?.watchMoods(uid);
+      _journals = widget.wellbeing?.watchJournals(uid);
+    }
+  }
+
+  List<JournalEntry> _journalEntries(
+          List<MoodEntry> moods, List<JournalEntry> journals) =>
+      [
+        ...journals,
+        for (final entry in moods)
           if (entry.reflection.isNotEmpty)
             (
+              id: null,
               date: entry.date,
               title: 'Daily reflection',
               body: entry.reflection,
@@ -36,11 +55,13 @@ class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
             ),
       ]..sort((a, b) => b.date.compareTo(a.date));
 
-  Future<void> _addJournal() async {
+  Future<void> _addJournal(List<MoodEntry> moods) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (context) => StudentJournalScreen(
         journals: widget.journals,
-        entries: widget.entries,
+        entries: moods,
+        wellbeing: widget.wellbeing,
+        uid: widget.uid,
       ),
     ));
     if (mounted) setState(() {});
@@ -55,11 +76,43 @@ class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final monday =
-        DateUtils.dateOnly(now).subtract(Duration(days: now.weekday - 1));
+    return StreamBuilder<List<MoodEntry>>(
+      stream: _moods,
+      builder: (context, moods) => StreamBuilder<List<JournalEntry>>(
+        stream: _journals,
+        builder: (context, journals) {
+          if (moods.hasError || journals.hasError) {
+            return _historyStatus('Could not load your history.');
+          }
+          if (moods.connectionState == ConnectionState.waiting ||
+              journals.connectionState == ConnectionState.waiting) {
+            return _historyStatus('Loading your history…');
+          }
+          return _buildHistory(context, moods.data ?? widget.entries,
+              journals.data ?? widget.journals);
+        },
+      ),
+    );
+  }
+
+  Widget _historyStatus(String message) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(message),
+          TextButton(onPressed: widget.onBack, child: const Text('Back')),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHistory(
+      BuildContext context, List<MoodEntry> moods, List<JournalEntry> entries) {
+    final now = campusDay(DateTime.now());
+    final monday = now.subtract(Duration(days: now.weekday - 1));
     final values = List<int?>.generate(7, (index) {
-      final matches = widget.entries.where((entry) =>
+      final matches = moods.where((entry) =>
           DateUtils.isSameDay(entry.date, monday.add(Duration(days: index))));
       return matches.isEmpty ? null : matches.first.mood + 1;
     });
@@ -68,9 +121,8 @@ class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
         ? '—'
         : (recorded.reduce((a, b) => a + b) / recorded.length)
             .toStringAsFixed(1);
-    final today =
-        widget.entries.where((entry) => DateUtils.isSameDay(entry.date, now));
-    final journals = _journalEntries;
+    final today = moods.where((entry) => DateUtils.isSameDay(entry.date, now));
+    final journals = _journalEntries(moods, entries);
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
@@ -304,7 +356,7 @@ class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
                                         color: Colors.white),
                                   ]))))),
                 FilledButton(
-                    onPressed: _addJournal,
+                    onPressed: () => _addJournal(moods),
                     style: FilledButton.styleFrom(
                         backgroundColor: const Color(0xFF1469FF),
                         minimumSize: const Size.fromHeight(54),

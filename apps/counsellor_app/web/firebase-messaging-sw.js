@@ -1,19 +1,22 @@
 self.addEventListener('notificationclick', (event) => {
+  event.stopImmediatePropagation();
+  event.notification.close();
   const notificationData = event.notification.data || {};
   const payloadData = notificationData.FCM_MSG?.data || {};
   const notificationId = notificationData.notificationId || payloadData.notificationId;
   if (typeof notificationId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(notificationId)) {
     return;
   }
-  event.stopImmediatePropagation();
-  event.notification.close();
   const destination = new URL(self.registration.scope);
   destination.searchParams.set('notificationId', notificationId);
   event.waitUntil((async () => {
     const windows = await clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const windowClient of windows) {
-      if (windowClient.url.startsWith(self.registration.scope)) {
-        await windowClient.navigate(destination.href);
+      const clientUrl = new URL(windowClient.url);
+      if (clientUrl.origin === destination.origin
+          && clientUrl.pathname.startsWith(destination.pathname)) {
+        // Let the running app check ownership and handle any unsaved draft.
+        windowClient.postMessage({ type: 'mindcare-notification-open', notificationId });
         return windowClient.focus();
       }
     }

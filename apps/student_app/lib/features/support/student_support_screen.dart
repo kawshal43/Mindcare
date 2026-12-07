@@ -11,11 +11,13 @@ class StudentSupportScreen extends StatefulWidget {
     super.key,
     this.messaging,
     this.profile,
+    this.wellbeing,
     this.active = true,
   });
 
   final MindCareMessaging? messaging;
   final UserProfile? profile;
+  final StudentWellbeing? wellbeing;
   final bool active;
 
   @override
@@ -355,8 +357,8 @@ class _StudentSupportScreenState extends State<StudentSupportScreen> {
                             TextStyle(color: Color(0xFF14223B), fontSize: 12)),
                     onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                            builder: (context) =>
-                                const StudentResourcesScreen())),
+                            builder: (context) => StudentResourcesScreen(
+                                wellbeing: widget.wellbeing))),
                   ),
                 ),
               ],

@@ -406,7 +406,7 @@ void main() {
   });
 
   testWidgets(
-      'carries the selected session ID to unavailable notes without a fake draft',
+      'carries the selected session ID to the confidential notes editor',
       (tester) async {
     final booking = testSession(id: 'actual-booking-id', status: 'scheduled');
     final messaging = TestMindCareMessaging()..sessions = [booking];
@@ -414,14 +414,26 @@ void main() {
     await tapText(tester, 'View schedule');
     await tapText(tester, 'Session notes');
 
-    expect(find.text('Notes unavailable'), findsOneWidget);
+    expect(find.text('Confidential session notes'), findsOneWidget);
     expect(
         tester
             .widget<SessionNotesScreen>(find.byType(SessionNotesScreen))
             .booking!
             .id,
         'actual-booking-id');
-    expect(find.byType(TextFormField), findsNothing);
+    expect(find.byType(TextFormField), findsOneWidget);
+    expect(
+        tester
+            .widget<TextFormField>(find.byType(TextFormField))
+            .controller!
+            .text,
+        isEmpty);
+  });
+
+  testWidgets('rejects a requested time beyond the 365-day server limit',
+      (tester) async {
+    await expectInvalidStart(tester, DateTime.utc(2028, 1, 3, 5),
+        'Choose a session within the next 365 days.');
   });
 
   for (final screenName in ['requests', 'calendar', 'availability']) {

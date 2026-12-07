@@ -4,29 +4,41 @@ const { initializeApp, deleteApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore } = require('firebase-admin/firestore');
 
-const project = 'demo-mindcare-mood';
+const project = process.env.GCLOUD_PROJECT ?? 'demo-mindcare-mood';
 const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
 const firestoreHost = process.env.FIRESTORE_EMULATOR_HOST;
 const functionsHost = process.env.FUNCTIONS_EMULATOR_HOST;
 const password = 'SyntheticPassword9!';
+const fixtureUid = `mood-runtime-${process.pid}-${Date.now()}`;
+const fixtureEmail = `${fixtureUid}@mindcare.test`;
 
 test('daily mood validates the student and replaces the same campus day', { timeout: 120000 }, async (t) => {
+  assert.match(project, /^demo-/);
   for (const host of [authHost, firestoreHost, functionsHost]) {
     assert.match(host ?? '', /^127\.0\.0\.1:\d+$/);
   }
   const app = initializeApp({ projectId: project });
-  t.after(() => deleteApp(app));
   const auth = getAuth(app);
   const firestore = getFirestore(app);
-  const { uid } = await auth.createUser({ email: 'mood@example.test', password });
-  const profile = firestore.collection('userProfiles').doc(uid);
+  const profile = firestore.collection('userProfiles').doc(fixtureUid);
+  t.after(async () => {
+    try {
+      await firestore.recursiveDelete(profile);
+      await auth.deleteUser(fixtureUid).catch((error) => {
+        if (error.code !== 'auth/user-not-found') throw error;
+      });
+    } finally {
+      await deleteApp(app);
+    }
+  });
+  await auth.createUser({ uid: fixtureUid, email: fixtureEmail, password });
   await profile.set({ role: 'student', status: 'active' });
   const session = await fetch(
     'http://' + authHost + '/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo',
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'mood@example.test', password, returnSecureToken: true }),
+      body: JSON.stringify({ email: fixtureEmail, password, returnSecureToken: true }),
     },
   );
   assert.equal(session.status, 200);

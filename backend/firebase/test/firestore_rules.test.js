@@ -81,6 +81,67 @@ test('admin notification access does not grant device, receipt or clinical recor
   }
 });
 
+for (const [uid, role] of [['student-demo', 'student'], ['counsellor-demo', 'counsellor']]) {
+  test(`an admin claim cannot use a matching ${role} profile to enter clinical records`, async () => {
+    const moodPath = `userProfiles/${uid}/dailyMoods/2026-12-07`;
+    const journalPath = `userProfiles/${uid}/journals/hybrid-demo`;
+    await seedSessionForNotes('hybrid-note-demo', 'scheduled');
+    await testEnvironment.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), moodPath), { score: 3, updatedAt: Timestamp.now() });
+      await setDoc(doc(context.firestore(), journalPath), {
+        title: 'Synthetic journal', body: 'Synthetic private fixture', mood: 3,
+        createdAt: Timestamp.now(), updatedAt: Timestamp.now(),
+      });
+    });
+    const normal = userDatabase(uid);
+    for (const path of [`userProfiles/${uid}`, 'conversations/conversation-demo',
+      'conversations/conversation-demo/messages/original-demo', 'sessionRequests/session-demo',
+      `userNotifications/${uid}/items/notification-demo`]) {
+      await assertSucceeds(getDoc(doc(normal, path)));
+    }
+    if (role === 'student') {
+      await assertSucceeds(getDoc(doc(normal, moodPath)));
+      await assertSucceeds(getDoc(doc(normal, journalPath)));
+    } else {
+      await assertSucceeds(getDoc(doc(normal, 'riskAlerts/alert-demo')));
+      await assertSucceeds(getDoc(doc(normal, 'sessionNotes/hybrid-note-demo')));
+    }
+    await assertSucceeds(setDoc(doc(normal, 'conversations/conversation-demo/messages/normal-control'), {
+      senderId: uid, text: 'Synthetic normal participant message.', sentAt: serverTimestamp(),
+    }));
+
+    const hybrid = userDatabase(uid, { admin: true });
+    for (const path of [`userProfiles/${uid}`, moodPath, journalPath,
+      'conversations/conversation-demo', 'conversations/conversation-demo/messages/original-demo',
+      'riskAlerts/alert-demo', 'sessionRequests/session-demo', 'sessionNotes/hybrid-note-demo',
+      `userNotifications/${uid}/items/notification-demo`, 'counsellorDirectory/counsellor-demo']) {
+      await assertFails(getDoc(doc(hybrid, path)));
+    }
+    await assertFails(updateDoc(doc(hybrid, `userProfiles/${uid}`), { displayName: 'Rejected hybrid name' }));
+    await assertFails(setDoc(doc(hybrid, moodPath), { score: 4, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(hybrid, journalPath), { body: 'Rejected journal edit', updatedAt: serverTimestamp() }));
+    await assertFails(setDoc(doc(hybrid, `userProfiles/${uid}/journals/new-hybrid`), {
+      title: 'Rejected entry', body: '', mood: -1, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    }));
+    await assertFails(setDoc(doc(hybrid, 'conversations/conversation-demo/messages/hybrid-message'), {
+      senderId: uid, text: 'Rejected hybrid message.', sentAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(doc(hybrid, 'riskAlerts/alert-demo'), { status: 'reviewed' }));
+    await assertFails(updateDoc(doc(hybrid, 'sessionRequests/session-demo'), { status: 'scheduled' }));
+    await assertFails(setDoc(doc(hybrid, 'sessionNotes/hybrid-note-demo'), {
+      sessionId: 'hybrid-note-demo', counsellorId: uid, summary: 'Rejected hybrid note.', updatedAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(doc(hybrid, `userNotifications/${uid}/items/notification-demo`), { isRead: true }));
+    for (const path of [`userProfiles/${uid}/dailyMoods`, `userProfiles/${uid}/journals`,
+      'conversations/conversation-demo/messages', `userNotifications/${uid}/items`]) {
+      await assertFails(getDocs(collection(hybrid, path)));
+    }
+    await assertFails(getDocs(query(collection(hybrid, 'sessionRequests'),
+      where(`${role}Id`, '==', uid), orderBy('requestedStart'))));
+    await assertFails(getDocs(query(collection(hybrid, 'riskAlerts'), where('counsellorId', '==', uid))));
+  });
+}
+
 test('keeps daily moods private and denies client writes', async () => {
   const path = 'userProfiles/student-demo/dailyMoods/2026-12-07';
   await testEnvironment.withSecurityRulesDisabled(async (context) => {

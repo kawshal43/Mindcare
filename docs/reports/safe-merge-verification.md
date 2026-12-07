@@ -12,6 +12,8 @@ Date: 7 December 2026, Asia/Colombo. The user authorized merging reviewed safe c
 
 The GitHub pull requests were checked as context: PR #19 had merged only the first four backend commits through `3104f91`, and PR #18 had been closed without merging. This integration was separately authorized by the user. It preserves the original commits and authors through normal merge commits; branches are not deleted.
 
+During validation, main advanced to `dbb6aaf` through PR #20, which merged the same backend tip `6fd8641`. The candidate incorporated that concurrent merge. Its Git file-tree hash stayed identical before and after reconciliation, so the recorded app tests and builds still cover the resulting code. Publication uses a normal fast-forward push, without overwriting concurrent history.
+
 ## Compatibility resolutions
 
 - **Mood records:** kept the current defensive parser and query. Integral numeric scores such as `2.0` still load; omitted/non-string reflections become empty strings; malformed rows do not hide valid history. The incoming strict parser would have regressed this behaviour. Added regression coverage.

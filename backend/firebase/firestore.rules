@@ -2,8 +2,131 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isActiveUser() {
+      return request.auth != null
+        && get(/databases/$(database)/documents/userProfiles/$(request.auth.uid)).data.status == 'active'
+        && get(/databases/$(database)/documents/userProfiles/$(request.auth.uid)).data.role in ['student', 'counsellor'];
+    }
+
+    function hasValidProfileValues() {
+      let profile = request.resource.data;
+      return profile.displayName is string
+        && profile.displayName.size() > 0
+        && profile.displayName.size() <= 80
+        && profile.displayName.matches('.*\\S.*')
+        && profile.anonymousChat is bool
+        && profile.notificationsEnabled is bool
+        && profile.isOnDuty is bool
+        && profile.workingStartMinutes is int
+        && profile.workingEndMinutes is int
+        && profile.workingStartMinutes >= 0
+        && profile.workingEndMinutes <= 1440
+        && profile.workingStartMinutes < profile.workingEndMinutes;
+    }
+
+    function isActiveParticipant(conversation) {
+      return isActiveUser() && (
+        (
+          conversation.studentId == request.auth.uid
+          && get(/databases/$(database)/documents/userProfiles/$(request.auth.uid)).data.role == 'student'
+        ) || (
+          conversation.counsellorId == request.auth.uid
+          && get(/databases/$(database)/documents/userProfiles/$(request.auth.uid)).data.role == 'counsellor'
+        )
+      );
+    }
+
+    function hasActiveRecipient(conversation) {
+      return (
+        request.auth.uid == conversation.studentId
+        && get(/databases/$(database)/documents/userProfiles/$(conversation.counsellorId)).data.status == 'active'
+        && get(/databases/$(database)/documents/userProfiles/$(conversation.counsellorId)).data.role == 'counsellor'
+      ) || (
+        request.auth.uid == conversation.counsellorId
+        && get(/databases/$(database)/documents/userProfiles/$(conversation.studentId)).data.status == 'active'
+        && get(/databases/$(database)/documents/userProfiles/$(conversation.studentId)).data.role == 'student'
+      );
+    }
+
     match /accountDirectory/{uid} {
       allow read: if request.auth != null && request.auth.token.admin == true;
+    }
+
+    match /userProfiles/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow update: if request.auth != null
+        && request.auth.uid == uid
+        && isActiveUser()
+        && hasValidProfileValues()
+        && (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'displayName', 'anonymousChat', 'notificationsEnabled'
+          ])
+          || (
+            resource.data.role == 'counsellor'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'displayName', 'anonymousChat', 'notificationsEnabled',
+              'isOnDuty', 'workingStartMinutes', 'workingEndMinutes'
+            ])
+          )
+        );
+    }
+
+    match /counsellorDirectory/{uid} {
+      allow read: if isActiveUser() && resource.data.status == 'active';
+    }
+
+    match /conversations/{conversationId} {
+      allow read: if isActiveParticipant(resource.data);
+
+      match /messages/{messageId} {
+        function conversation() {
+          return get(/databases/$(database)/documents/conversations/$(conversationId)).data;
+        }
+
+        allow read: if isActiveParticipant(conversation());
+        allow create: if isActiveParticipant(conversation())
+          && hasActiveRecipient(conversation())
+          && request.resource.data.keys().hasAll(['senderId', 'text', 'sentAt'])
+          && request.resource.data.keys().hasOnly(['senderId', 'text', 'sentAt'])
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 4000
+          && request.resource.data.text.matches('[\\s\\S]*\\S[\\s\\S]*')
+          && request.resource.data.sentAt is timestamp
+          && request.resource.data.sentAt == request.time;
+      }
+    }
+
+    match /riskAlerts/{alertId} {
+      allow read: if isActiveUser()
+        && get(/databases/$(database)/documents/userProfiles/$(request.auth.uid)).data.role == 'counsellor'
+        && resource.data.counsellorId == request.auth.uid;
+    }
+
+    match /userNotifications/{uid}/items/{notificationId} {
+      allow read: if isActiveUser() && request.auth.uid == uid;
+      allow update: if isActiveUser()
+        && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead'])
+        && request.resource.data.isRead == true;
+    }
+
+    match /deviceRegistrations/{deviceId} {
+      allow read, write: if false;
+    }
+
+    match /pushDeliveries/{deliveryId} {
+      allow read, write: if false;
+    }
+
+    match /sessionRequests/{sessionId} {
+      allow read: if isActiveParticipant(resource.data);
+    }
+
+    match /scheduleLocks/{lockId} {
+      allow read, write: if false;
     }
   }
 }

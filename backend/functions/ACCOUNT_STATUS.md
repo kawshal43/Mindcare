@@ -12,5 +12,5 @@ From the repository root, use Node.js 22, Java, and the Firebase CLI.
 
 ```powershell
 npm.cmd --prefix backend/functions ci
-firebase.cmd emulators:exec --config backend/firebase-functions.json --project demo-mindcare-status --only auth,firestore "node --test --test-force-exit backend/functions/test/set_account_status.test.js"
+firebase.cmd emulators:exec --config backend/firebase-functions.json --project demo-mindcare-status --only auth,firestore "npm.cmd --prefix backend/functions run test:admin:status"
 ```

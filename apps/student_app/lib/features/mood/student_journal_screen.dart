@@ -1,0 +1,359 @@
+import 'package:flutter/material.dart';
+import 'journal_models.dart';
+
+const _paper = [
+  Color(0xFFEDE7F5),
+  Color(0xFFDFF1EF),
+  Color(0xFFF8F0D9),
+  Color(0xFFF5E3E4)
+];
+
+class StudentJournalScreen extends StatefulWidget {
+  const StudentJournalScreen(
+      {super.key, required this.journals, required this.entries});
+  final List<JournalEntry> journals;
+  final List<MoodEntry> entries;
+
+  @override
+  State<StudentJournalScreen> createState() => _StudentJournalScreenState();
+}
+
+class _StudentJournalScreenState extends State<StudentJournalScreen> {
+  String _search = '';
+  bool _newestFirst = true;
+
+  Future<void> _edit([JournalEntry? existing]) async {
+    final today = widget.entries
+        .where((entry) => DateUtils.isSameDay(entry.date, DateTime.now()));
+    final result =
+        await Navigator.of(context).push<JournalEntry>(MaterialPageRoute(
+      builder: (context) => _JournalEditor(
+          entry: existing, mood: today.isEmpty ? -1 : today.first.mood),
+    ));
+    if (!mounted || result == null) return;
+    setState(() {
+      if (existing != null) {
+        final index = widget.journals.indexOf(existing);
+        if (index >= 0) widget.journals[index] = result;
+      } else {
+        widget.journals.insert(0, result);
+      }
+    });
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Journal entry saved.')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final notes = widget.journals
+        .where((note) =>
+            '${note.title} ${note.body}'.toLowerCase().contains(_search))
+        .toList()
+      ..sort((a, b) =>
+          _newestFirst ? b.date.compareTo(a.date) : a.date.compareTo(b.date));
+    return Scaffold(
+      backgroundColor: const Color(0xFFF1F0EC),
+      appBar: AppBar(
+          backgroundColor: const Color(0xFFF1F0EC),
+          surfaceTintColor: Colors.transparent,
+          foregroundColor: const Color(0xFF14223B),
+          title: const Text('My journal',
+              style: TextStyle(color: Color(0xFF14223B), fontSize: 17)),
+          leading: IconButton(
+              tooltip: 'Back to mood history',
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(Icons.arrow_back))),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: FloatingActionButton(
+          onPressed: _edit,
+          tooltip: 'Create journal entry',
+          backgroundColor: const Color(0xFF1469FF),
+          foregroundColor: Colors.white,
+          shape: const CircleBorder(),
+          child: const Icon(Icons.add, size: 30)),
+      body: SafeArea(
+        top: false,
+        child: Container(
+          decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                Color(0xFFE0F0F2),
+                Color(0xFFF1F0EC),
+                Color(0xFFF1F0EC)
+              ],
+                  stops: [
+                0,
+                0.5,
+                1
+              ])),
+          child: Center(
+              child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: ListView(
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 100),
+                children: [
+                  const Text('my notes...',
+                      style: TextStyle(
+                          fontSize: 38,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFF14223B),
+                          letterSpacing: -1)),
+                  const SizedBox(height: 10),
+                  const Text('A little space for what’s on your mind.',
+                      style: TextStyle(
+                          fontSize: 13, height: 1.6, color: Color(0xFF7C8798))),
+                  const SizedBox(height: 28),
+                  Row(children: [
+                    IconButton.filledTonal(
+                        tooltip: _newestFirst
+                            ? 'Newest first · Tap for oldest first'
+                            : 'Oldest first · Tap for newest first',
+                        onPressed: () =>
+                            setState(() => _newestFirst = !_newestFirst),
+                        style: IconButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: const Color(0xFF7C8798)),
+                        icon: const Icon(Icons.sort, size: 22)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                        child: TextField(
+                            onChanged: (value) => setState(
+                                () => _search = value.toLowerCase().trim()),
+                            style: const TextStyle(
+                                fontSize: 13, color: Color(0xFF14223B)),
+                            decoration: InputDecoration(
+                                hintText: 'Search your notes',
+                                hintStyle: const TextStyle(
+                                    fontSize: 13, color: Color(0xFF7C8798)),
+                                prefixIcon: const Icon(Icons.search,
+                                    color: Color(0xFF7C8798)),
+                                filled: true,
+                                fillColor: Colors.white,
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(26),
+                                    borderSide: BorderSide.none)))),
+                  ]),
+                  const SizedBox(height: 20),
+                  if (notes.isEmpty)
+                    Container(
+                        padding: const EdgeInsets.all(28),
+                        decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.8),
+                            borderRadius: BorderRadius.circular(24)),
+                        child: Column(children: [
+                          const Icon(Icons.edit_note_rounded,
+                              color: Color(0xFF1469FF), size: 44),
+                          const SizedBox(height: 12),
+                          Text(
+                              _search.isEmpty
+                                  ? 'Your story starts here'
+                                  : 'No matching notes',
+                              style: const TextStyle(
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF14223B))),
+                          const SizedBox(height: 10),
+                          Text(
+                              _search.isEmpty
+                                  ? 'Tap + to write a thought, a small win, or something you want to remember.'
+                                  : 'Try a different word.',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                  color: Color(0xFF7C8798),
+                                  fontSize: 13,
+                                  height: 1.7)),
+                          if (_search.isEmpty) ...[
+                            const SizedBox(height: 18),
+                            TextButton.icon(
+                                onPressed: _edit,
+                                icon: const Icon(Icons.add),
+                                label: const Text('Write your first entry')),
+                          ],
+                        ]))
+                  else
+                    LayoutBuilder(builder: (context, constraints) {
+                      final scale =
+                          MediaQuery.textScalerOf(context).scale(14) / 14;
+                      final columns =
+                          ((constraints.maxWidth + 12) / (140 * scale + 12))
+                              .floor()
+                              .clamp(1, 3);
+                      final width =
+                          (constraints.maxWidth - 12 * (columns - 1)) / columns;
+                      return Wrap(
+                          spacing: 12,
+                          runSpacing: 12,
+                          children: List.generate(notes.length, (index) {
+                            final note = notes[index];
+                            return SizedBox(
+                                width: width,
+                                child: Material(
+                                    color: _paper[index % _paper.length],
+                                    borderRadius: BorderRadius.circular(18),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: InkWell(
+                                      onTap: () => _edit(note),
+                                      child: Container(
+                                          constraints: const BoxConstraints(
+                                              minHeight: 190),
+                                          padding: const EdgeInsets.all(16),
+                                          child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(note.title,
+                                                    maxLines: 3,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: const TextStyle(
+                                                        fontSize: 15,
+                                                        height: 1.4,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color:
+                                                            Color(0xFF14223B))),
+                                                const SizedBox(height: 10),
+                                                Text(
+                                                    MaterialLocalizations.of(
+                                                            context)
+                                                        .formatShortDate(
+                                                            note.date),
+                                                    style: const TextStyle(
+                                                        color:
+                                                            Color(0xFF7C8798),
+                                                        fontSize: 10)),
+                                                const SizedBox(height: 12),
+                                                Text(
+                                                    note.body.isEmpty
+                                                        ? 'A moment to remember.'
+                                                        : note.body,
+                                                    maxLines: 7,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: const TextStyle(
+                                                        fontSize: 12,
+                                                        height: 1.7,
+                                                        color:
+                                                            Color(0xFF536274))),
+                                                const SizedBox(height: 16),
+                                                const Icon(Icons.edit_outlined,
+                                                    size: 17,
+                                                    color: Color(0xFF7C8798)),
+                                              ])),
+                                    )));
+                          }));
+                    }),
+                  const SizedBox(height: 22),
+                  const Text('Just for you · Saved for this app session',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 11, color: Color(0xFF7C8798))),
+                ]),
+          )),
+        ),
+      ),
+    );
+  }
+}
+
+class _JournalEditor extends StatefulWidget {
+  const _JournalEditor({this.entry, required this.mood});
+  final JournalEntry? entry;
+  final int mood;
+
+  @override
+  State<_JournalEditor> createState() => _JournalEditorState();
+}
+
+class _JournalEditorState extends State<_JournalEditor> {
+  late final _title = TextEditingController(text: widget.entry?.title);
+  late final _body = TextEditingController(text: widget.entry?.body);
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _body.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    Navigator.pop<JournalEntry>(context, (
+      date: widget.entry?.date ?? DateTime.now(),
+      title:
+          _title.text.trim().isEmpty ? 'Untitled thought' : _title.text.trim(),
+      body: _body.text.trim(),
+      mood: widget.entry?.mood ?? widget.mood,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF1F0EC),
+      appBar: AppBar(
+          backgroundColor: const Color(0xFFF1F0EC),
+          surfaceTintColor: Colors.transparent,
+          foregroundColor: const Color(0xFF14223B),
+          title: Text(widget.entry == null ? 'A new thought' : 'Your journal',
+              style: const TextStyle(color: Color(0xFF14223B), fontSize: 17))),
+      body: SafeArea(
+          top: false,
+          child: Center(
+              child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: ListView(padding: const EdgeInsets.all(24), children: [
+              const Text('Take a breath. Make this space yours.',
+                  style: TextStyle(
+                      fontSize: 13, height: 1.7, color: Color(0xFF7C8798))),
+              const SizedBox(height: 20),
+              Container(
+                  padding: const EdgeInsets.all(22),
+                  decoration: BoxDecoration(
+                      color: _paper[1],
+                      borderRadius: BorderRadius.circular(24)),
+                  child: Column(children: [
+                    TextField(
+                        controller: _title,
+                        textCapitalization: TextCapitalization.sentences,
+                        style: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF14223B)),
+                        maxLines: null,
+                        decoration: const InputDecoration(
+                            hintText: 'Give it a title...',
+                            border: InputBorder.none)),
+                    const Divider(color: Color(0xFFC4DAD8)),
+                    TextField(
+                        controller: _body,
+                        minLines: 10,
+                        maxLines: null,
+                        textCapitalization: TextCapitalization.sentences,
+                        style: const TextStyle(
+                            fontSize: 15,
+                            height: 1.8,
+                            color: Color(0xFF14223B)),
+                        decoration: const InputDecoration(
+                            hintText:
+                                'What’s on your mind?\n\nA thought, a feeling, a little moment…',
+                            border: InputBorder.none)),
+                  ])),
+              const SizedBox(height: 24),
+              FilledButton.icon(
+                  onPressed: _save,
+                  icon: const Icon(Icons.check, size: 20),
+                  label: const Text('Save journal entry'),
+                  style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF1469FF),
+                      minimumSize: const Size.fromHeight(54),
+                      padding: const EdgeInsets.all(16))),
+              const SizedBox(height: 14),
+              const Text('Notes clear when the app restarts.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 11, color: Color(0xFF7C8798))),
+            ]),
+          ))),
+    );
+  }
+}

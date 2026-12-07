@@ -10,5 +10,5 @@ Use Node.js 22 and the Firebase CLI. From the repository root, run these command
 
 ```powershell
 npm.cmd --prefix backend/functions ci
-firebase.cmd emulators:exec --config backend/firebase-functions.json --project demo-mindcare-counsellor --only auth,firestore,functions "npm.cmd --prefix backend/functions test"
+firebase.cmd emulators:exec --config backend/firebase-functions.json --project demo-mindcare-counsellor --only auth,firestore,functions "npm.cmd --prefix backend/functions run test:admin:provisioning"
 ```

@@ -11,6 +11,9 @@ class AdminUserDirectory {
   CollectionReference<Map<String, dynamic>> get _resources =>
       firestore.collection('supportResources');
 
+  /// Watches drafts and published resources, most recently updated first.
+  ///
+  /// Waits for Firestore's update timestamp before showing a new write.
   Stream<List<SupportResource>> watchResources() {
     return _resources.orderBy('updatedAt', descending: true).snapshots().map(
       (snapshot) {
@@ -35,6 +38,9 @@ class AdminUserDirectory {
     );
   }
 
+  /// Creates a document for an empty ID or saves changes to the existing ID.
+  ///
+  /// The admin claim is checked by Firestore rules on every write.
   Future<void> saveResource(SupportResource resource) {
     final doc =
         resource.id.isEmpty ? _resources.doc() : _resources.doc(resource.id);
@@ -51,6 +57,7 @@ class AdminUserDirectory {
     });
   }
 
+  /// Removes the stored resource by its Firestore document ID.
   Future<void> deleteResource(SupportResource resource) =>
       _resources.doc(resource.id).delete();
 

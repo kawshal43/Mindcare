@@ -166,6 +166,27 @@ service cloud.firestore {
         && request.resource.data.isRead == true;
     }
 
+    function isAdminOwner(uid) {
+      return request.auth != null && request.auth.uid == uid
+        && request.auth.token.get('admin', false) == true;
+    }
+
+    match /adminNotifications/{uid}/items/{notificationId} {
+      allow read: if isAdminOwner(uid);
+      allow update: if isAdminOwner(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead'])
+        && request.resource.data.isRead == true;
+    }
+
+    match /adminPreferences/{uid} {
+      allow get: if isAdminOwner(uid);
+      allow create, update: if isAdminOwner(uid)
+        && request.resource.data.keys().hasAll(['notificationsEnabled', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['notificationsEnabled', 'updatedAt'])
+        && request.resource.data.notificationsEnabled is bool
+        && request.resource.data.updatedAt == request.time;
+    }
+
     match /deviceRegistrations/{deviceId} {
       allow read, write: if false;
     }

@@ -24,6 +24,63 @@ const {
 
 let testEnvironment;
 
+test('admin inbox is owner-only, server-created and can only be marked read', async () => {
+  const path = 'adminNotifications/admin-demo/items/synthetic-admin-item';
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), path), {
+      title: 'MindCare update', body: 'Open MindCare to view an administrative update.',
+      type: 'account', targetId: 'synthetic-account', createdAt: Timestamp.now(), isRead: false, pushStatus: 'pending',
+    });
+  });
+  const owner = userDatabase('admin-demo', { admin: true });
+  const reference = doc(owner, path);
+  await assertSucceeds(getDoc(reference));
+  await assertSucceeds(getDocs(query(collection(owner, 'adminNotifications/admin-demo/items'), orderBy('createdAt', 'desc'))));
+  await assertSucceeds(updateDoc(reference, { isRead: true }));
+  await assertSucceeds(updateDoc(reference, { isRead: true }));
+  for (const change of [{ isRead: false }, { title: 'Changed' }, { type: 'alert' },
+    { targetId: 'other' }, { pushStatus: 'accepted' }, { createdAt: serverTimestamp() }, { extra: true }]) {
+    await assertFails(updateDoc(reference, change));
+  }
+  await assertFails(deleteDoc(reference));
+  await assertFails(setDoc(doc(owner, 'adminNotifications/admin-demo/items/forged'), { isRead: false }));
+  for (const db of [userDatabase('other-admin', { admin: true }), userDatabase('admin-demo'),
+    userDatabase('student-demo'), userDatabase('counsellor-demo'), testEnvironment.unauthenticatedContext().firestore()]) {
+    await assertFails(getDoc(doc(db, path)));
+    await assertFails(updateDoc(doc(db, path), { isRead: true }));
+    await assertFails(getDocs(collection(db, 'adminNotifications/admin-demo/items')));
+  }
+});
+
+test('admin preferences require owner claim, exact fields and fresh timestamps', async () => {
+  const owner = userDatabase('admin-demo', { admin: true });
+  const reference = doc(owner, 'adminPreferences/admin-demo');
+  assert.equal((await assertSucceeds(getDoc(reference))).exists(), false);
+  await assertSucceeds(setDoc(reference, { notificationsEnabled: true, updatedAt: serverTimestamp() }));
+  await assertSucceeds(setDoc(reference, { notificationsEnabled: false, updatedAt: serverTimestamp() }));
+  for (const data of [{ notificationsEnabled: true }, { notificationsEnabled: 'yes', updatedAt: serverTimestamp() },
+    { notificationsEnabled: true, updatedAt: Timestamp.fromMillis(0) },
+    { notificationsEnabled: true, updatedAt: serverTimestamp(), admin: true }]) {
+    await assertFails(setDoc(reference, data));
+  }
+  await assertFails(deleteDoc(reference));
+  await assertFails(getDocs(collection(owner, 'adminPreferences')));
+  for (const db of [userDatabase('other-admin', { admin: true }), userDatabase('admin-demo'), userDatabase('student-demo')]) {
+    await assertFails(getDoc(doc(db, 'adminPreferences/admin-demo')));
+    await assertFails(setDoc(doc(db, 'adminPreferences/admin-demo'), { notificationsEnabled: true, updatedAt: serverTimestamp() }));
+  }
+});
+
+test('admin notification access does not grant device, receipt or clinical record access', async () => {
+  const admin = userDatabase('admin-demo', { admin: true });
+  for (const path of ['deviceRegistrations/synthetic', 'pushDeliveries/synthetic',
+    'conversations/conversation-demo', 'conversations/conversation-demo/messages/original-demo', 'riskAlerts/alert-demo',
+    'userNotifications/student-demo/items/notification-demo']) {
+    await assertFails(getDoc(doc(admin, path)));
+    await assertFails(setDoc(doc(admin, path), { isRead: true }));
+  }
+});
+
 test('keeps daily moods private and denies client writes', async () => {
   const path = 'userProfiles/student-demo/dailyMoods/2026-12-07';
   await testEnvironment.withSecurityRulesDisabled(async (context) => {

@@ -122,10 +122,12 @@ test('one installation moves between accounts and stale owner cleanup cannot del
   await registerDevice(requestFor('student', { installationId, platform: 'web' }));
   const reference = firestore.collection('deviceRegistrations').doc(deviceKeyFor(installationId));
   assert.equal((await reference.get()).data().uid, uidFor('student'));
+  assert.equal((await reference.get()).data().audience, 'clinical');
   await registerDevice(requestFor('other-student', { installationId, platform: 'android' }));
   const rebound = (await reference.get()).data();
   assert.equal(rebound.uid, uidFor('other-student'));
   assert.equal(rebound.targetType, 'fid');
+  assert.equal(rebound.audience, 'clinical');
   assert.equal(rebound.platform, 'android');
   assert.equal((await unregisterDevice(requestFor('student', { installationId }))).removed, false);
   assert.equal((await reference.get()).exists, true);

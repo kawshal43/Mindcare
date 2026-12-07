@@ -60,6 +60,21 @@ void main() {
     expect(functions.calls.single,
         {'installationId': 'synthetic-installation-id', 'platform': 'android'});
   });
+  test('admin devices use the separate registration permission check',
+      () async {
+    final adminPush = MindCarePush(
+        auth: auth,
+        messaging: messaging,
+        functions: functions,
+        useEmulators: false,
+        adminAudience: true);
+    expect(await adminPush.enable(), PushSetupStatus.enabled);
+    expect(functions.names, ['registerAdminDevice']);
+    await adminPush.registerRefreshedDevice('refreshed-admin-installation');
+    expect(functions.names, ['registerAdminDevice', 'registerAdminDevice']);
+    await adminPush.disable();
+    expect(functions.names.last, 'unregisterDevice');
+  });
   test(
       'account switching while obtaining a token cannot register the old session',
       () async {

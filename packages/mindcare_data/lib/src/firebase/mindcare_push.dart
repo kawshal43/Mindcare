@@ -16,8 +16,10 @@ class MindCarePush {
       {FirebaseMessaging? messaging,
       FirebaseFunctions? functions,
       FirebaseAuth? auth,
+      bool adminAudience = false,
       bool? useEmulators})
-      : _useEmulators = useEmulators ?? FirebaseConnection.useEmulators,
+      : _adminAudience = adminAudience,
+        _useEmulators = useEmulators ?? FirebaseConnection.useEmulators,
         _messaging = messaging ??
             ((useEmulators ?? FirebaseConnection.useEmulators)
                 ? null
@@ -26,6 +28,7 @@ class MindCarePush {
         _auth = auth ?? FirebaseConnection.auth;
 
   final bool _useEmulators;
+  final bool _adminAudience;
   final FirebaseMessaging? _messaging;
   final FirebaseFunctions _functions;
   final FirebaseAuth _auth;
@@ -194,12 +197,13 @@ class MindCarePush {
     var platform = 'web';
     if (!kIsWeb) platform = defaultTargetPlatform.name;
     await _functions
-        .httpsCallable('registerDevice')
+        .httpsCallable(
+            _adminAudience ? 'registerAdminDevice' : 'registerDevice')
         .call({'installationId': installationId, 'platform': platform});
   }
 
   String _webWorkerPath() {
-    final options = FirebaseConnection.app.options;
+    final options = _auth.app.options;
     return Uri(path: 'firebase-messaging-sw.js', queryParameters: {
       'apiKey': options.apiKey,
       'appId': options.appId,

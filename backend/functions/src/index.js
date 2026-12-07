@@ -3,6 +3,7 @@ const { getAuth } = require('firebase-admin/auth');
 const { getFirestore } = require('firebase-admin/firestore');
 const { onCall } = require('firebase-functions/v2/https');
 const { createCounsellorAccount } = require('./create_counsellor');
+const { setAccountStatusCallable } = require('./set_account_status');
 const { onDocumentCreated, onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { completeStudentProfile } = require('./complete_student_profile');
 const { reviewAlert } = require('./risk_alerts');
@@ -59,3 +60,5 @@ exports.syncCounsellorDirectory = onDocumentWritten(
 exports.createCounsellor = onCall({ region: 'asia-south1' }, (request) =>
   createCounsellorAccount(request, getAuth(), getFirestore()),
 );
+
+exports.setAccountStatus = setAccountStatusCallable;

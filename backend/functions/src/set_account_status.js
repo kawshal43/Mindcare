@@ -29,6 +29,12 @@ function verifyDirectoryAccount(record, user) {
   }
 }
 
+function verifyProfile(profile, role) {
+  if (profile && profile.role !== role) {
+    throw new HttpsError('failed-precondition', 'The account and profile roles do not match.');
+  }
+}
+
 async function setAccountStatus(request, auth, firestore) {
   let lock;
   let lockId;
@@ -45,6 +51,7 @@ async function setAccountStatus(request, auth, firestore) {
     }
 
     const account = firestore.collection('accountDirectory').doc(uid);
+    const profile = firestore.collection('userProfiles').doc(uid);
     lock = firestore.collection('accountStatusLocks').doc(uid);
     const operationId = randomUUID();
 
@@ -69,30 +76,39 @@ async function setAccountStatus(request, auth, firestore) {
     if (user.customClaims?.admin === true) {
       throw new HttpsError('permission-denied', 'Administrator accounts are managed separately.');
     }
-    verifyDirectoryAccount((await account.get()).data(), user);
+    const record = (await account.get()).data();
+    verifyDirectoryAccount(record, user);
+    verifyProfile((await profile.get()).data(), record.role);
+
+    const syncStatus = () => firestore.runTransaction(async (transaction) => {
+      const currentLock = await transaction.get(lock);
+      const directory = await transaction.get(account);
+      const currentProfile = await transaction.get(profile);
+      if (currentLock.data()?.operationId !== lockId) {
+        throw new HttpsError('aborted', 'The account change expired. Please retry.');
+      }
+      verifyDirectoryAccount(directory.data(), user);
+      verifyProfile(currentProfile.data(), directory.data().role);
+      transaction.update(account, { status });
+      if (currentProfile.exists) {
+        transaction.update(profile, { status });
+      }
+    });
 
     if (status === 'disabled') {
+      // Close Firestore access before changing Auth, so a partial failure stays restricted.
+      await syncStatus();
       if (!user.disabled) {
         await auth.updateUser(uid, { disabled: true });
       }
       await auth.revokeRefreshTokens(uid);
-    } else if (user.disabled) {
-      // Require a new sign-in after re-enabling a previously disabled account.
-      await auth.revokeRefreshTokens(uid);
-      await auth.updateUser(uid, { disabled: false });
-    }
-
-    await firestore.runTransaction(async (transaction) => {
-      const currentLock = await transaction.get(lock);
-      const currentAccount = await transaction.get(account);
-      if (currentLock.data()?.operationId !== lockId) {
-        throw new HttpsError('aborted', 'The account change expired. Please retry.');
+    } else {
+      if (user.disabled) {
+        await auth.revokeRefreshTokens(uid);
+        await auth.updateUser(uid, { disabled: false });
       }
-      verifyDirectoryAccount(currentAccount.data(), user);
-      transaction.update(account, { status });
-      transaction.delete(lock);
-    });
-    lockId = undefined;
+      await syncStatus();
+    }
     return { uid, status };
   } catch (error) {
     if (error instanceof HttpsError) {

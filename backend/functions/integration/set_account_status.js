@@ -9,6 +9,7 @@ const { setAccountStatus } = require('../src/set_account_status');
 const projectId = 'demo-mindcare-status';
 const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
 const firestoreHost = process.env.FIRESTORE_EMULATOR_HOST;
+const functionsHost = process.env.FUNCTIONS_EMULATOR_HOST ?? '127.0.0.1:5001';
 const password = 'SyntheticPassword9!';
 
 async function signIn(email) {
@@ -25,7 +26,7 @@ async function signIn(email) {
 }
 
 test('manages account status in the local Firebase emulators', { timeout: 120000 }, async (t) => {
-  for (const host of [authHost, firestoreHost]) {
+  for (const host of [authHost, firestoreHost, functionsHost]) {
     assert.match(host ?? '', /^127\.0\.0\.1:\d+$/);
   }
   const app = initializeApp({ projectId });
@@ -39,6 +40,14 @@ test('manages account status in the local Firebase emulators', { timeout: 120000
   await auth.setCustomUserClaims(otherAdmin.uid, { admin: true });
   const document = firestore.collection('accountDirectory').doc(student.uid);
   const lock = firestore.collection('accountStatusLocks').doc(student.uid);
+  const profile = firestore.collection('userProfiles').doc(student.uid);
+  await profile.set({ role: 'student', status: 'active', displayName: 'Test Student' });
+  await firestore.collection('counsellorDirectory').doc('test-directory-entry').set({ status: 'active' });
+  const readProtectedDirectory = (token) => fetch(
+    'http://' + firestoreHost + '/v1/projects/' + projectId +
+      '/databases/(default)/documents/counsellorDirectory/test-directory-entry',
+    { headers: { Authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(15000) },
+  );
   for (const user of [student, otherAdmin]) {
     await firestore.collection('accountDirectory').doc(user.uid).set({
       email: user.email,
@@ -81,11 +90,28 @@ test('manages account status in the local Firebase emulators', { timeout: 120000
   });
 
   await t.test('disables sign-in and synchronizes the directory on repeated requests', async () => {
+    assert.equal((await readProtectedDirectory(studentSession.body.idToken)).status, 200);
     await wait(1100);
-    assert.deepEqual(await update('disabled'), { uid: student.uid, status: 'disabled' });
+    const response = await fetch(
+      'http://' + functionsHost + '/' + projectId + '/asia-south1/setAccountStatus',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + adminSession.body.idToken,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ data: { uid: student.uid, status: 'disabled' } }),
+        signal: AbortSignal.timeout(30000),
+      },
+    );
+    const body = await response.json();
+    assert.equal(response.status, 200, JSON.stringify(body));
+    assert.deepEqual(body.result, { uid: student.uid, status: 'disabled' });
     assert.deepEqual(await update('disabled'), { uid: student.uid, status: 'disabled' });
     assert.equal((await auth.getUser(student.uid)).disabled, true);
     assert.equal((await document.get()).data().status, 'disabled');
+    assert.equal((await profile.get()).data().status, 'disabled');
+    assert.equal((await readProtectedDirectory(studentSession.body.idToken)).status, 403);
     assert.equal((await signIn(student.email)).body.error?.message, 'USER_DISABLED');
     await assert.rejects(auth.verifyIdToken(studentSession.body.idToken, true), {
       code: 'auth/user-disabled',
@@ -96,7 +122,10 @@ test('manages account status in the local Firebase emulators', { timeout: 120000
     assert.deepEqual(await update('active'), { uid: student.uid, status: 'active' });
     assert.equal((await auth.getUser(student.uid)).disabled, false);
     assert.equal((await document.get()).data().status, 'active');
-    assert.equal((await signIn(student.email)).status, 200);
+    assert.equal((await profile.get()).data().status, 'active');
+    const newSession = await signIn(student.email);
+    assert.equal(newSession.status, 200);
+    assert.equal((await readProtectedDirectory(newSession.body.idToken)).status, 200);
     await assert.rejects(auth.verifyIdToken(studentSession.body.idToken, true), {
       code: 'auth/id-token-revoked',
     });

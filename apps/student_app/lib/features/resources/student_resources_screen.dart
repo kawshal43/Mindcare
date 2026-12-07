@@ -4,16 +4,36 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:mindcare_data/mindcare_data.dart';
 
 class StudentResourcesScreen extends StatefulWidget {
-  const StudentResourcesScreen({super.key, this.wellbeing});
+  const StudentResourcesScreen(
+      {super.key, this.wellbeing, this.initialQuery = ''});
 
   final StudentWellbeing? wellbeing;
+  final String initialQuery;
 
   @override
   State<StudentResourcesScreen> createState() => _StudentResourcesScreenState();
 }
 
 class _StudentResourcesScreenState extends State<StudentResourcesScreen> {
-  late final _resources = widget.wellbeing?.watchPublishedResources();
+  late var _resources = widget.wellbeing?.watchPublishedResources();
+  late final _search = TextEditingController(text: widget.initialQuery);
+  late String _query = widget.initialQuery.trim().toLowerCase();
+
+  @override
+  void didUpdateWidget(covariant StudentResourcesScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.wellbeing != widget.wellbeing) {
+      _resources = widget.wellbeing?.watchPublishedResources();
+      _search.clear();
+      _query = '';
+    }
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   static const _website = 'https://ou.ac.lk/counselling-unit/';
 
@@ -168,54 +188,91 @@ class _StudentResourcesScreenState extends State<StudentResourcesScreen> {
                 if (_resources != null)
                   _section(
                       'Published resources',
-                      StreamBuilder(
-                        stream: _resources,
-                        builder: (context, snapshot) {
-                          if (snapshot.hasError)
-                            return const Text(
-                                'Could not load published resources.');
-                          if (snapshot.connectionState ==
-                              ConnectionState.waiting)
-                            return const Text('Loading resources…');
-                          final resources = snapshot.data ?? [];
-                          if (resources.isEmpty)
-                            return const Text('No published resources yet.');
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              for (final item in resources)
-                                ListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  title: Text(item.title),
-                                  subtitle: Text(
-                                      '${item.category}\n${item.description}'),
-                                  trailing: item.link.isEmpty
-                                      ? null
-                                      : const Icon(Icons.arrow_outward),
-                                  onTap: item.link.isEmpty
-                                      ? null
-                                      : () {
-                                          final uri = Uri.tryParse(item.link);
-                                          if (uri != null &&
-                                              uri.scheme == 'https' &&
-                                              uri.host.isNotEmpty &&
-                                              uri.userInfo.isEmpty) {
-                                            _open(
-                                                context, item.link, item.link);
-                                          } else {
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
-                                              const SnackBar(
-                                                  content: Text(
-                                                      'This resource link is unavailable.')),
-                                            );
-                                          }
-                                        },
+                      Column(children: [
+                        TextField(
+                          controller: _search,
+                          maxLength: 256,
+                          onChanged: (value) => setState(
+                              () => _query = value.trim().toLowerCase()),
+                          decoration: const InputDecoration(
+                            labelText: 'Search published resources',
+                            prefixIcon: Icon(Icons.search),
+                            counterText: '',
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        StreamBuilder(
+                          stream: _resources,
+                          builder: (context, snapshot) {
+                            if (snapshot.hasError) {
+                              return Column(children: [
+                                const Text(
+                                    'Could not load published resources.'),
+                                TextButton(
+                                  onPressed: () => setState(() => _resources =
+                                      widget.wellbeing!
+                                          .watchPublishedResources()),
+                                  child: const Text('Retry'),
                                 ),
-                            ],
-                          );
-                        },
-                      )),
+                              ]);
+                            }
+                            if (snapshot.connectionState ==
+                                ConnectionState.waiting) {
+                              return const Text('Loading resources…');
+                            }
+                            final resources = snapshot.data ?? [];
+                            if (resources.isEmpty) {
+                              return const Text('No published resources yet.');
+                            }
+                            final matches = resources.where((item) =>
+                                '${item.title} ${item.description} ${item.category}'
+                                    .toLowerCase()
+                                    .contains(_query));
+                            if (matches.isEmpty) {
+                              return const Text(
+                                  'No resources match your search. Try another word.');
+                            }
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                for (final item in matches)
+                                  Material(
+                                    color: Colors.transparent,
+                                    child: ListTile(
+                                      contentPadding: EdgeInsets.zero,
+                                      title: Text(item.title),
+                                      subtitle: Text(
+                                          '${item.category}\n${item.description}'),
+                                      trailing: item.link.isEmpty
+                                          ? null
+                                          : const Icon(Icons.arrow_outward),
+                                      onTap: item.link.isEmpty
+                                          ? null
+                                          : () {
+                                              final uri =
+                                                  Uri.tryParse(item.link);
+                                              if (uri != null &&
+                                                  uri.scheme == 'https' &&
+                                                  uri.host.isNotEmpty &&
+                                                  uri.userInfo.isEmpty) {
+                                                _open(context, item.link,
+                                                    item.link);
+                                              } else {
+                                                ScaffoldMessenger.of(context)
+                                                    .showSnackBar(
+                                                  const SnackBar(
+                                                      content: Text(
+                                                          'This resource link is unavailable.')),
+                                                );
+                                              }
+                                            },
+                                    ),
+                                  ),
+                              ],
+                            );
+                          },
+                        ),
+                      ])),
                 _section(
                     'Support for everyday challenges',
                     Wrap(spacing: 8, runSpacing: 8, children: [

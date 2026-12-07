@@ -13,12 +13,14 @@ class StudentSupportScreen extends StatefulWidget {
     this.profile,
     this.wellbeing,
     this.active = true,
+    this.initialQuery = '',
   });
 
   final MindCareMessaging? messaging;
   final UserProfile? profile;
   final StudentWellbeing? wellbeing;
   final bool active;
+  final String initialQuery;
 
   @override
   State<StudentSupportScreen> createState() => _StudentSupportScreenState();
@@ -26,6 +28,7 @@ class StudentSupportScreen extends StatefulWidget {
 
 class _StudentSupportScreenState extends State<StudentSupportScreen> {
   String _query = '';
+  late final _search = TextEditingController(text: widget.initialQuery);
   String? _selectedConversationId;
   String _selectedCounsellorName = '';
   String? _selectedCounsellorId;
@@ -37,6 +40,7 @@ class _StudentSupportScreenState extends State<StudentSupportScreen> {
   @override
   void initState() {
     super.initState();
+    _query = widget.initialQuery.trim().toLowerCase();
     _connect();
   }
 
@@ -46,6 +50,7 @@ class _StudentSupportScreenState extends State<StudentSupportScreen> {
     if (oldWidget.messaging != widget.messaging ||
         oldWidget.profile?.uid != widget.profile?.uid) {
       _query = '';
+      _search.clear();
       _selectedConversationId = null;
       _selectedCounsellorName = '';
       _selectedCounsellorId = null;
@@ -65,6 +70,12 @@ class _StudentSupportScreenState extends State<StudentSupportScreen> {
     }
     _counsellors = messaging.watchCounsellors();
     _conversations = messaging.watchConversations(profile.uid, role: 'student');
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
   }
 
   Future<void> _openChat(CounsellorProfile counsellor) async {
@@ -212,6 +223,7 @@ class _StudentSupportScreenState extends State<StudentSupportScreen> {
               const SizedBox(height: 16),
               TextField(
                 key: ValueKey(widget.profile?.uid),
+                controller: _search,
                 onChanged: (value) =>
                     setState(() => _query = value.trim().toLowerCase()),
                 decoration: InputDecoration(

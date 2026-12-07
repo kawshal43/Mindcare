@@ -9,8 +9,10 @@ import 'package:mindcare_admin/app/admin_app.dart';
 import 'package:mindcare_admin/features/auth/admin_auth.dart';
 import 'package:mindcare_admin/shared/admin_models.dart';
 
+import 'helpers/fake_admin_auth.dart';
+
 void main() {
-  Future<_TestFirebaseAuth> pumpAdminApp(
+  Future<TestFirebaseAuth> pumpAdminApp(
     WidgetTester tester, {
     User? restoredUser,
     Future<bool> Function(String, String, String)? createCounsellor,
@@ -22,7 +24,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final firebaseAuth = _TestFirebaseAuth(restoredUser);
+    final firebaseAuth = TestFirebaseAuth(restoredUser);
     addTearDown(firebaseAuth.close);
     await tester.pumpWidget(MindCareAdminApp(
       auth: AdminAuth(firebaseAuth),
@@ -54,7 +56,7 @@ void main() {
 
   Future<void> signInAsAdmin(WidgetTester tester) async {
     await pumpAdminApp(tester);
-    await submitLogin(tester, _testAdminEmail, _testPassword);
+    await submitLogin(tester, testAdminEmail, testPassword);
   }
 
   testWidgets('submits the counsellor form and refreshes the directory',
@@ -74,7 +76,7 @@ void main() {
         return pending.future;
       },
     );
-    await submitLogin(tester, _testAdminEmail, _testPassword);
+    await submitLogin(tester, testAdminEmail, testPassword);
     await tester.tap(find.text('Create Counsellor Account'));
     await tester.pumpAndSettle();
     final fields = find.byType(TextFormField);
@@ -150,7 +152,7 @@ void main() {
       (tester) async {
     final firebaseAuth = await pumpAdminApp(
       tester,
-      restoredUser: _TestUser(_testAdminEmail, isAdmin: true),
+      restoredUser: TestUser(testAdminEmail, isAdmin: true),
     );
 
     expect(find.text('Total Students'), findsOneWidget);
@@ -164,7 +166,7 @@ void main() {
   testWidgets('rejects a Firebase account without the admin claim',
       (tester) async {
     final firebaseAuth = await pumpAdminApp(tester);
-    await submitLogin(tester, _testStudentEmail, _testPassword);
+    await submitLogin(tester, testStudentEmail, testPassword);
 
     expect(firebaseAuth.currentUser, isNull);
     expect(find.text('Total Students'), findsNothing);
@@ -176,7 +178,7 @@ void main() {
 
   testWidgets('keeps a restored non-admin session on the login screen',
       (tester) async {
-    await pumpAdminApp(tester, restoredUser: _TestUser(_testStudentEmail));
+    await pumpAdminApp(tester, restoredUser: TestUser(testStudentEmail));
 
     expect(find.text('Admin Login'), findsOneWidget);
     expect(find.text('Total Students'), findsNothing);
@@ -208,7 +210,7 @@ void main() {
     final calls = <(String, AccountStatus)>[];
     await pumpAdminApp(
       tester,
-      restoredUser: _TestUser(_testAdminEmail, isAdmin: true),
+      restoredUser: TestUser(testAdminEmail, isAdmin: true),
       loadUsers: () async => [user],
       setAccountStatus: (uid, status) async {
         calls.add((uid, status));
@@ -240,7 +242,7 @@ void main() {
     final user = AdminMockData.initialUsers().first;
     await pumpAdminApp(
       tester,
-      restoredUser: _TestUser(_testAdminEmail, isAdmin: true),
+      restoredUser: TestUser(testAdminEmail, isAdmin: true),
       loadUsers: () async => [user],
       setAccountStatus: (_, __) async {
         throw FirebaseFunctionsException(
@@ -266,7 +268,7 @@ void main() {
     var attempts = 0;
     await pumpAdminApp(
       tester,
-      restoredUser: _TestUser(_testAdminEmail, isAdmin: true),
+      restoredUser: TestUser(testAdminEmail, isAdmin: true),
       loadUsers: () async {
         attempts++;
         if (attempts == 1) {
@@ -353,7 +355,7 @@ void main() {
   testWidgets('shows error message for incorrect login credentials',
       (tester) async {
     await pumpAdminApp(tester);
-    await submitLogin(tester, _testAdminEmail, 'wrongpass');
+    await submitLogin(tester, testAdminEmail, 'wrongpass');
 
     expect(
       find.text('Incorrect email or password. Please try again.'),
@@ -362,100 +364,200 @@ void main() {
     expect(find.text('Admin Login'), findsOneWidget);
   });
 
-  testWidgets('allows updating admin profile name and email', (tester) async {
-    await signInAsAdmin(tester);
-
-    expect(find.text('Alex Perera'), findsNWidgets(2));
-
+  testWidgets('saves the Auth name and reads it after signing in again',
+      (tester) async {
+    final firebaseAuth = await pumpAdminApp(tester);
+    await submitLogin(tester, testAdminEmail, testPassword);
+    expect(find.text('Demo Administrator'), findsNWidgets(2));
     await tester.tap(find.byTooltip('Update profile'));
     await tester.pumpAndSettle();
-
-    expect(find.text('Update Profile'), findsOneWidget);
-
+    expect(find.text('Sign-in email: $testAdminEmail'), findsOneWidget);
     await tester.enterText(
-      find.byType(TextFormField).at(0),
-      'Kavindya Piyasena',
-    );
-    await tester.enterText(
-      find.byType(TextFormField).at(1),
-      'kavindya@mindcare.edu',
-    );
-    await tester.tap(find.text('Save Profile'));
+        find.byKey(const ValueKey('admin-profile-name')), 'Saved Demo Name');
+    await tester.tap(find.text('Save name'));
     await tester.pumpAndSettle();
-
-    expect(find.text('Kavindya Piyasena'), findsNWidgets(2));
+    expect(find.text('Profile name saved.'), findsOneWidget);
+    expect(firebaseAuth.currentUser?.displayName, 'Saved Demo Name');
+    expect(firebaseAuth.currentUser?.email, testAdminEmail);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saved Demo Name'), findsNWidgets(2));
+    await tester.tap(find.text('Logout'));
+    await tester.pumpAndSettle();
+    await submitLogin(tester, testAdminEmail, testPassword);
+    expect(find.text('Saved Demo Name'), findsNWidgets(2));
   });
-}
 
-const _testAdminEmail = 'admin@example.com';
-const _testStudentEmail = 'student@example.com';
-const _testPassword = 'test-password';
+  testWidgets(
+      'failed profile persistence shows an error without a false saved name',
+      (tester) async {
+    final firebaseAuth = await pumpAdminApp(tester);
+    await submitLogin(tester, testAdminEmail, testPassword);
+    (firebaseAuth.currentUser as TestUser).nameError =
+        FirebaseAuthException(code: 'network-request-failed');
+    await tester.tap(find.byTooltip('Update profile'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('admin-profile-name')), 'Unsaved Demo');
+    await tester.tap(find.text('Save name'));
+    await tester.pumpAndSettle();
+    expect(
+        find.text('Could not save your name. Please retry.'), findsOneWidget);
+    expect(find.text('Profile name saved.'), findsNothing);
+    expect(firebaseAuth.currentUser?.displayName, 'Demo Administrator');
+  });
 
-class _TestFirebaseAuth extends Fake implements FirebaseAuth {
-  _TestFirebaseAuth(this.currentUser);
-
-  final _changes = StreamController<User?>.broadcast();
-
-  @override
-  User? currentUser;
-
-  @override
-  Stream<User?> idTokenChanges() async* {
-    yield currentUser;
-    yield* _changes.stream;
-  }
-
-  @override
-  Future<UserCredential> signInWithEmailAndPassword({
-    required String email,
-    required String password,
-  }) async {
-    if (password != _testPassword ||
-        (email != _testAdminEmail && email != _testStudentEmail)) {
-      throw FirebaseAuthException(code: 'invalid-credential');
+  testWidgets(
+      'changes the password after current password validation and clears input',
+      (tester) async {
+    final firebaseAuth = await pumpAdminApp(tester);
+    await submitLogin(tester, testAdminEmail, testPassword);
+    await tester.tap(find.byTooltip('Update profile'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('admin-current-password')), 'wrong-password');
+    await tester.enterText(find.byKey(const ValueKey('admin-new-password')),
+        'new-synthetic-password');
+    await tester.enterText(find.byKey(const ValueKey('admin-confirm-password')),
+        'new-synthetic-password');
+    await tester.ensureVisible(find.text('Update password'));
+    await tester.tap(find.text('Update password'));
+    await tester.pumpAndSettle();
+    expect(
+        find.text(
+            'Could not change your password. Check your current password and retry.'),
+        findsOneWidget);
+    expect((firebaseAuth.currentUser as TestUser).password, testPassword);
+    for (final key in [
+      'admin-current-password',
+      'admin-new-password',
+      'admin-confirm-password'
+    ]) {
+      expect(
+          tester
+              .widget<TextFormField>(find.byKey(ValueKey(key)))
+              .controller!
+              .text,
+          isEmpty);
     }
+    await tester.enterText(
+        find.byKey(const ValueKey('admin-current-password')), testPassword);
+    await tester.enterText(find.byKey(const ValueKey('admin-new-password')),
+        'new-synthetic-password');
+    await tester.enterText(find.byKey(const ValueKey('admin-confirm-password')),
+        'new-synthetic-password');
+    await tester.ensureVisible(find.text('Update password'));
+    await tester.tap(find.text('Update password'));
+    await tester.pumpAndSettle();
+    expect(
+        find.text(
+            'Password changed. Use your new password next time you sign in.'),
+        findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Logout'));
+    await tester.pumpAndSettle();
+    await submitLogin(tester, testAdminEmail, 'new-synthetic-password');
+    expect(find.text('Total Students'), findsOneWidget);
+  });
 
-    final user = _TestUser(email, isAdmin: email == _testAdminEmail);
-    currentUser = user;
-    _changes.add(user);
-    return _TestCredential(user);
-  }
+  testWidgets('rejects mismatched new passwords before calling Firebase',
+      (tester) async {
+    final firebaseAuth = await pumpAdminApp(tester);
+    await submitLogin(tester, testAdminEmail, testPassword);
+    await tester.tap(find.byTooltip('Update profile'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('admin-current-password')), testPassword);
+    await tester.enterText(find.byKey(const ValueKey('admin-new-password')),
+        'new-synthetic-password');
+    await tester.enterText(find.byKey(const ValueKey('admin-confirm-password')),
+        'different-synthetic-password');
+    await tester.ensureVisible(find.text('Update password'));
+    await tester.tap(find.text('Update password'));
+    await tester.pumpAndSettle();
+    expect(find.text('The new passwords must match.'), findsOneWidget);
+    expect((firebaseAuth.currentUser as TestUser).operations, isEmpty);
+  });
 
-  @override
-  Future<void> signOut() async {
-    currentUser = null;
-    _changes.add(null);
-  }
+  testWidgets(
+      'forgot password uses a generic confirmation without account disclosure',
+      (tester) async {
+    final firebaseAuth = await pumpAdminApp(tester);
+    firebaseAuth.resetError = FirebaseAuthException(code: 'user-not-found');
+    await tester.enterText(
+        find.byType(TextFormField).first, 'unknown@example.test');
+    await tester.tap(find.text('Forgot password?'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Send reset link'));
+    await tester.pumpAndSettle();
+    expect(firebaseAuth.resetEmails, ['unknown@example.test']);
+    expect(
+        find.text(
+            'If an account uses this address, a reset link has been sent. Check your inbox.'),
+        findsOneWidget);
+  });
 
-  Future<void> close() => _changes.close();
-}
+  testWidgets('role loss closes private dialogs and ignores a delayed save',
+      (tester) async {
+    final firebaseAuth = await pumpAdminApp(tester);
+    await submitLogin(tester, testAdminEmail, testPassword);
+    final admin = firebaseAuth.currentUser as TestUser;
+    final pending = Completer<void>();
+    admin.nameUpdateWait = pending;
+    await tester.tap(find.byTooltip('Update profile'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('admin-profile-name')), 'Delayed Demo');
+    await tester.tap(find.text('Save name'));
+    await tester.pumpAndSettle();
+    admin.isAdmin = false;
+    firebaseAuth.emitCurrentUser();
+    await tester.pumpAndSettle();
+    expect(find.text('Account settings'), findsNothing);
+    expect(find.text('Admin Login'), findsOneWidget);
+    pending.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Profile name saved.'), findsNothing);
+    expect(find.text('Total Students'), findsNothing);
+  });
 
-class _TestUser extends Fake implements User {
-  _TestUser(this.email, {this.isAdmin = false});
+  testWidgets(
+      'switching administrators removes the previous account dialog and late result',
+      (tester) async {
+    final firebaseAuth = await pumpAdminApp(tester);
+    await submitLogin(tester, testAdminEmail, testPassword);
+    final pending = Completer<void>();
+    (firebaseAuth.currentUser as TestUser).nameUpdateWait = pending;
+    await tester.tap(find.byTooltip('Update profile'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('admin-profile-name')), 'Delayed Demo');
+    await tester.tap(find.text('Save name'));
+    await tester.pumpAndSettle();
+    firebaseAuth.emitUser(TestUser('other.admin@example.test',
+        isAdmin: true, displayName: 'Other Demo Admin'));
+    await tester.pumpAndSettle();
+    expect(find.text('Account settings'), findsNothing);
+    expect(find.text('Other Demo Admin'), findsNWidgets(2));
+    pending.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Profile name saved.'), findsNothing);
+    expect(find.text('Other Demo Admin'), findsNWidgets(2));
+  });
 
-  @override
-  final String email;
-  final bool isAdmin;
-
-  @override
-  String get uid => email;
-
-  @override
-  Future<IdTokenResult> getIdTokenResult([bool forceRefresh = false]) async {
-    return _TestToken(isAdmin ? {'admin': true} : {});
-  }
-}
-
-class _TestCredential extends Fake implements UserCredential {
-  _TestCredential(this.user);
-
-  @override
-  final User user;
-}
-
-class _TestToken extends Fake implements IdTokenResult {
-  _TestToken(this.claims);
-
-  @override
-  final Map<String, dynamic> claims;
+  testWidgets('an Auth stream error removes the private dialog and dashboard',
+      (tester) async {
+    final firebaseAuth = await pumpAdminApp(tester);
+    await submitLogin(tester, testAdminEmail, testPassword);
+    await tester.tap(find.byTooltip('Update profile'));
+    await tester.pumpAndSettle();
+    firebaseAuth.emitError();
+    await tester.pumpAndSettle();
+    expect(find.text('Account settings'), findsNothing);
+    expect(find.text('Total Students'), findsNothing);
+    expect(find.text('Admin Login'), findsOneWidget);
+    expect(find.text('Could not verify your session. Please sign in again.'),
+        findsOneWidget);
+  });
 }

@@ -9,9 +9,10 @@ import '../../../shared/widgets/responsive_page.dart';
 import '../../../shared/widgets/status_badge.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, required this.signIn});
+  const LoginScreen({super.key, required this.signIn, this.resetPassword});
 
   final Future<void> Function(String email, String password) signIn;
+  final Future<void> Function(String email)? resetPassword;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -24,7 +25,12 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool _hidePassword = true;
   bool _isSigningIn = false;
+  bool _showPasswordReset = false;
+  bool _isSendingReset = false;
   String? _signInError;
+  String? _resetMessage;
+
+  bool get _isBusy => _isSigningIn || _isSendingReset;
 
   @override
   void dispose() {
@@ -56,7 +62,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _handleSignIn() async {
-    if (_isSigningIn) {
+    if (_isBusy || _showPasswordReset) {
       return;
     }
     FocusScope.of(context).unfocus();
@@ -95,6 +101,41 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  void _togglePasswordReset() {
+    if (_isBusy) return;
+    setState(() {
+      _showPasswordReset = !_showPasswordReset;
+      _signInError = null;
+      _resetMessage = null;
+    });
+  }
+
+  Future<void> _sendResetInstructions() async {
+    final resetPassword = widget.resetPassword;
+    if (_isBusy || resetPassword == null) return;
+    FocusScope.of(context).unfocus();
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    setState(() {
+      _isSendingReset = true;
+      _signInError = null;
+      _resetMessage = null;
+    });
+    try {
+      await resetPassword(_emailController.text.trim());
+      if (mounted) {
+        setState(() => _resetMessage =
+            'If an account exists for this email, reset instructions have been sent. Check your inbox.');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _signInError =
+            'Could not send reset instructions. Please try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _isSendingReset = false);
+    }
+  }
+
   void _togglePasswordVisibility() {
     setState(() {
       _hidePassword = !_hidePassword;
@@ -126,10 +167,12 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
               SizedBox(height: isSmallPhone ? 24 : 36),
-              const PageHeader(
+              PageHeader(
                 label: 'COUNSELLOR PORTAL',
-                title: 'Welcome back',
-                subtitle: 'A safe space for those who make\nspace for others.',
+                title: _showPasswordReset ? 'Reset password' : 'Welcome back',
+                subtitle: _showPasswordReset
+                    ? 'Request reset instructions for your account email.'
+                    : 'A safe space for those who make\nspace for others.',
               ),
               const SizedBox(height: 24),
               const _WelcomeBannerCard(),
@@ -175,7 +218,7 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 10),
             TextFormField(
               controller: _emailController,
-              enabled: !_isSigningIn,
+              enabled: !_isBusy,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
               autocorrect: false,
@@ -185,34 +228,36 @@ class _LoginScreenState extends State<LoginScreen> {
                 prefixIcon: Icon(Icons.mail_outline),
               ),
             ),
-            const SizedBox(height: 18),
-            const Text(
-              'PASSWORD',
-              style: TextStyle(
-                color: AppColors.textMuted,
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 0.4,
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _passwordController,
-              enabled: !_isSigningIn,
-              obscureText: _hidePassword,
-              textInputAction: TextInputAction.done,
-              onFieldSubmitted: (_) => _handleSignIn(),
-              validator: _validatePassword,
-              decoration: InputDecoration(
-                hintText: '••••••••',
-                prefixIcon: const Icon(Icons.lock_outline),
-                suffixIcon: IconButton(
-                  onPressed: _isSigningIn ? null : _togglePasswordVisibility,
-                  tooltip: toggleTooltip,
-                  icon: Icon(toggleIcon, color: AppColors.textMuted),
+            if (!_showPasswordReset) ...[
+              const SizedBox(height: 18),
+              const Text(
+                'PASSWORD',
+                style: TextStyle(
+                  color: AppColors.textMuted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.4,
                 ),
               ),
-            ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _passwordController,
+                enabled: !_isBusy,
+                obscureText: _hidePassword,
+                textInputAction: TextInputAction.done,
+                onFieldSubmitted: (_) => _handleSignIn(),
+                validator: _validatePassword,
+                decoration: InputDecoration(
+                  hintText: '••••••••',
+                  prefixIcon: const Icon(Icons.lock_outline),
+                  suffixIcon: IconButton(
+                    onPressed: _isSigningIn ? null : _togglePasswordVisibility,
+                    tooltip: toggleTooltip,
+                    icon: Icon(toggleIcon, color: AppColors.textMuted),
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 28),
             if (_signInError != null) ...[
               Text(
@@ -221,11 +266,33 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 16),
             ],
-            PillButton(
-              text: _isSigningIn ? 'Signing in...' : 'Sign in',
-              height: 54,
-              onPressed: _isSigningIn ? null : _handleSignIn,
-            ),
+            if (_resetMessage != null) ...[
+              Text(_resetMessage!,
+                  key: const ValueKey('reset-password-message')),
+              const SizedBox(height: 16),
+            ],
+            if (_showPasswordReset)
+              PillButton(
+                text: _isSendingReset
+                    ? 'Sending instructions...'
+                    : 'Send reset instructions',
+                onPressed: _isBusy ? null : _sendResetInstructions,
+              )
+            else
+              PillButton(
+                text: _isSigningIn ? 'Signing in...' : 'Sign in',
+                height: 54,
+                onPressed: _isBusy ? null : _handleSignIn,
+              ),
+            if (widget.resetPassword != null) ...[
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: _isBusy ? null : _togglePasswordReset,
+                child: Text(_showPasswordReset
+                    ? 'Back to sign in'
+                    : 'Forgot password?'),
+              ),
+            ],
           ],
         ),
       ),

@@ -7,6 +7,7 @@ import '../../../shared/session_format.dart';
 import '../../../shared/widgets/page_header.dart';
 import '../../../shared/widgets/pill_button.dart';
 import '../../../shared/widgets/responsive_page.dart';
+import '../widgets/counsellor_account_settings.dart';
 
 class AvailabilityScreen extends StatefulWidget {
   const AvailabilityScreen({
@@ -208,6 +209,12 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
                 ),
               ],
             ),
+          ),
+          const SizedBox(height: 24),
+          CounsellorAccountSettings(
+            profile: profile,
+            auth: widget.auth,
+            enabled: !isBusy,
           ),
           const SizedBox(height: 24),
           const Text('Support availability',

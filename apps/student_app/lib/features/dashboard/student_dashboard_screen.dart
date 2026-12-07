@@ -14,6 +14,7 @@ import '../support/student_counsellor_chat_screen.dart';
 import '../sessions/student_sessions_screen.dart';
 import '../notifications/student_notifications_screen.dart';
 import '../notifications/student_notification_text.dart';
+import '../search/student_search_screen.dart';
 
 class StudentDashboardScreen extends StatefulWidget {
   const StudentDashboardScreen(
@@ -391,6 +392,17 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen>
     );
   }
 
+  void _openSearch({bool focusSearch = true}) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (context) => StudentSearchScreen(
+        wellbeing: widget.wellbeing,
+        messaging: widget.messaging,
+        profile: widget.profile,
+        focusSearch: focusSearch,
+      ),
+    ));
+  }
+
   void _comingSoon(BuildContext context, String feature) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -519,8 +531,9 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen>
                         style: TextStyle(fontSize: 12))),
               const SizedBox(height: 16),
               TextField(
+                key: const ValueKey('home-search'),
                 readOnly: true,
-                onTap: () => _comingSoon(context, 'Search'),
+                onTap: _openSearch,
                 style: const TextStyle(fontSize: 13),
                 decoration: InputDecoration(
                   hintText: 'What do you need today?',
@@ -532,7 +545,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen>
                       const Icon(Icons.search, color: Color(0xFF1469FF)),
                   suffixIcon: IconButton(
                     tooltip: 'Search filters',
-                    onPressed: () => _comingSoon(context, 'Search filters'),
+                    onPressed: () => _openSearch(focusSearch: false),
                     icon: const Icon(Icons.tune,
                         color: Color(0xFF7C8798), size: 21),
                   ),

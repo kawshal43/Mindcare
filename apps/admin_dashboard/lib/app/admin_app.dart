@@ -2,6 +2,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 
 import '../features/auth/admin_auth.dart';
+import '../features/auth/admin_account_dialog.dart';
 import '../features/auth/admin_login_screen.dart';
 import '../features/counsellors/add_counsellor_screen.dart';
 import '../features/dashboard/admin_dashboard_screen.dart';
@@ -39,43 +40,46 @@ class MindCareAdminApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'MindCare Admin',
-      debugShowCheckedModeBanner: false,
-      theme: AdminTheme.buildTheme(),
-      home: StreamBuilder<String?>(
-        stream: auth.adminEmailChanges,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Scaffold(
-              body: Center(child: CircularProgressIndicator()),
-            );
-          }
-
-          final email = snapshot.data;
-          if (email != null) {
-            return _AdminRootFlow(
-              key: ValueKey(email),
-              email: email,
-              signOut: auth.signOut,
-              loadUsers: loadUsers,
-              setAccountStatus: setAccountStatus,
-              createCounsellor: createCounsellor,
-              watchActivity: watchActivity,
-              watchResources: watchResources,
-              saveResource: saveResource,
-              deleteResource: deleteResource,
-            );
-          }
-
-          return AdminLoginScreen(
+    return StreamBuilder<AdminAccount?>(
+      stream: auth.adminAccountChanges,
+      builder: (context, snapshot) {
+        final account = snapshot.hasError ? null : snapshot.data;
+        Widget home;
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          home =
+              const Scaffold(body: Center(child: CircularProgressIndicator()));
+        } else if (account != null) {
+          home = _AdminRootFlow(
+            key: ValueKey(account.uid),
+            account: account,
+            auth: auth,
+            signOut: () => auth.signOut(expectedUid: account.uid),
+            loadUsers: loadUsers,
+            setAccountStatus: setAccountStatus,
+            createCounsellor: createCounsellor,
+            watchActivity: watchActivity,
+            watchResources: watchResources,
+            saveResource: saveResource,
+            deleteResource: deleteResource,
+          );
+        } else {
+          home = AdminLoginScreen(
             signIn: auth.signIn,
+            resetPassword: auth.resetPassword,
             sessionError: snapshot.hasError
                 ? 'Could not verify your session. Please sign in again.'
                 : null,
           );
-        },
-      ),
+        }
+        // Replacing the navigator removes private dialogs on account/access changes.
+        return MaterialApp(
+          key: ValueKey(account?.uid ?? 'signed-out'),
+          title: 'MindCare Admin',
+          debugShowCheckedModeBanner: false,
+          theme: AdminTheme.buildTheme(),
+          home: home,
+        );
+      },
     );
   }
 }
@@ -84,7 +88,8 @@ class MindCareAdminApp extends StatelessWidget {
 class _AdminRootFlow extends StatefulWidget {
   const _AdminRootFlow({
     super.key,
-    required this.email,
+    required this.account,
+    required this.auth,
     required this.signOut,
     required this.loadUsers,
     required this.setAccountStatus,
@@ -95,7 +100,8 @@ class _AdminRootFlow extends StatefulWidget {
     this.deleteResource,
   });
 
-  final String email;
+  final AdminAccount account;
+  final AdminAuth auth;
   final Future<void> Function() signOut;
   final Future<List<AdminUser>> Function() loadUsers;
   final Future<void> Function(String uid, AccountStatus status)
@@ -112,9 +118,9 @@ class _AdminRootFlow extends StatefulWidget {
 }
 
 class _AdminRootFlowState extends State<_AdminRootFlow> {
-  String _adminName = AdminMockData.defaultAdminName;
-  late String _adminEmail;
-
+  String get _adminName => widget.account.displayName.isEmpty
+      ? 'Administrator'
+      : widget.account.displayName;
   AdminSection _currentSection = AdminSection.dashboard;
   String _userSearchFilter = '';
   bool _changingAccountStatus = false;
@@ -129,7 +135,6 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
   @override
   void initState() {
     super.initState();
-    _adminEmail = widget.email;
     _users = widget.loadUsers();
     _savedResources = widget.watchResources?.call();
     _resources =
@@ -137,17 +142,11 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
     _accountActivity = widget.watchActivity();
   }
 
-  void _handleUpdateProfile({
-    required String fullName,
-    required String email,
-  }) {
-    setState(() {
-      _adminName = fullName;
-      _adminEmail = email;
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Profile updated for this session.')),
+  void _openAccount() {
+    showDialog<void>(
+      context: context,
+      builder: (context) =>
+          AdminAccountDialog(auth: widget.auth, account: widget.account),
     );
   }
 
@@ -455,9 +454,8 @@ class _AdminRootFlowState extends State<_AdminRootFlow> {
       currentSection: _currentSection,
       breadcrumbLabel: _breadcrumbForSection(_currentSection),
       adminName: _adminName,
-      adminEmail: _adminEmail,
       onSelectSection: (section) => _openSection(section),
-      onUpdateProfile: _handleUpdateProfile,
+      onOpenAccount: _openAccount,
       onLogout: _handleLogout,
       rightPanel: showActivityPanel
           ? StreamBuilder<List<ActivityItem>>(

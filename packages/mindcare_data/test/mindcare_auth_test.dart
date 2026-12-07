@@ -77,6 +77,25 @@ void main() {
     await service.resetPassword('unknown@mindcare.test');
   });
 
+  test('password change reauthenticates and stops if the account changes',
+      () async {
+    await auth.signInWithEmailAndPassword(
+        email: 'demo@example.test', password: 'sample');
+    final user = auth.currentUser! as _User;
+    user.afterReauthenticate = auth.signOut;
+    await expectLater(
+        service.changePassword('current', 'new-password'), throwsStateError);
+    expect(user.passwordUpdates, 0);
+  });
+
+  test('password change updates only the reauthenticated account', () async {
+    await auth.signInWithEmailAndPassword(
+        email: 'demo@example.test', password: 'sample');
+    final user = auth.currentUser! as _User;
+    await service.changePassword('current', 'new-password');
+    expect(user.passwordUpdates, 1);
+  });
+
   MindCareAuth liveService() => MindCareAuth(
       auth: auth,
       firestore: _Firestore(),
@@ -180,6 +199,8 @@ class _Auth extends Fake implements FirebaseAuth {
 }
 
 class _User extends Fake implements User {
+  Future<void> Function()? afterReauthenticate;
+  int passwordUpdates = 0;
   String? _displayName;
   bool verifiedOnReload = false;
   bool _verified = false;
@@ -188,6 +209,21 @@ class _User extends Fake implements User {
   Object? verificationFailure;
   @override
   String get uid => 'student-1';
+
+  @override
+  String get email => 'demo@example.test';
+
+  @override
+  Future<UserCredential> reauthenticateWithCredential(
+      AuthCredential credential) async {
+    await afterReauthenticate?.call();
+    return _Credential(this);
+  }
+
+  @override
+  Future<void> updatePassword(String newPassword) async {
+    passwordUpdates++;
+  }
 
   @override
   String? get displayName => _displayName;

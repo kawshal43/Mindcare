@@ -59,3 +59,43 @@ change what appears in the student resource list.
   published resources. Active student accounts can read published
   resources. Keep names, reflections, and other private student content
   out of resource fields and logs. Use synthetic entries for the viva.
+
+## Viva Q&A
+
+- **Why does the first picker option save as 1?** The picker starts at index
+  0. The adapter adds one for storage and converts the saved score back to a
+  picker index for the UI.
+- **What happens when a student saves twice near midnight?** The callable uses
+  its own clock in Sri Lanka time. Saves on the same campus date replace one
+  document. At 18:30 UTC the next campus date starts. Saving with a blank
+  reflection replaces any earlier reflection for that day's check-in.
+- **How can a student see a reflection next to a journal note?** Mood history
+  combines the two for display. The daily reflection stays with the mood
+  record, and each journal note has its own document and creation time.
+- **What keeps drafts out of the student feed?** The student query asks for
+  published resources, and Firestore rules enforce which records each role
+  can access. The Dart unit tests use a fake query to check the app's filter.
+  The Firestore emulator rules tests cover access control.
+
+## Report test-case mapping
+
+Case names and ownership follow the [backend plan](backend-plan.md#test-ownership-and-submission-checklist).
+Use the checks below as viva evidence prompts for the selected build.
+
+| Case | Report workflow | Relevance to M2 |
+| --- | --- | --- |
+| TC01 | Student registration | Account prerequisite. An active student profile is needed for M2 access. |
+| TC02 | Login and role routing | Start TC04, TC05, and TC08 as a student. Use the admin dashboard to prepare the TC08 fixture. |
+| TC03 | Invalid login | Account access check. Failed sign-in keeps protected M2 screens behind authentication. |
+| TC04 | Record mood | Save scores 1 and 5 on the same campus day. Leave the second reflection blank and confirm history shows the replacement. |
+| TC05 | View mood history | Reopen history and check that the saved score appears on the correct campus date. Check the first-run empty state with a fresh student account. |
+| TC06 | Send message | Member 3 messaging case. |
+| TC07 | Counsellor reply | Member 3 messaging case. |
+| TC08 | View support resources | Create a draft as admin. Check that it is absent for a student. Publish it, check that it appears, then switch it back to draft and check again. |
+| TC09 | View users | Backend lead's admin directory case. |
+| TC10 | Create counsellor | Backend lead's account provisioning case. |
+| TC11 | Risk alert | Member 3 message review case. |
+| TC12 | Logout | Sign out after opening a private M2 screen and check that its content is no longer visible. |
+
+For the journal check, create and edit a synthetic note, reopen it under the
+owner's account, and check that another student sees only their own entries.

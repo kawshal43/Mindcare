@@ -179,7 +179,24 @@ class AdminAuth {
     );
     await refreshAccount(expectedUid: expectedUid);
     await _currentUser(expectedUid).updatePassword(newPassword);
-    await refreshAccount(expectedUid: expectedUid);
+    try {
+      // A token refresh keeps the old authentication time after revocation.
+      await _currentUser(expectedUid).reauthenticateWithCredential(
+        EmailAuthProvider.credential(
+            email: account.email, password: newPassword),
+      );
+      await refreshAccount(expectedUid: expectedUid);
+    } catch (_) {
+      if (_firebaseAuth.currentUser?.uid == expectedUid) {
+        try {
+          await signOut(expectedUid: expectedUid);
+        } catch (_) {
+          // Protected services still reject the revoked session.
+        }
+      }
+      throw StateError(
+          'Your password was changed. Sign in again with your new password.');
+    }
   }
 
   Future<void> resetPassword(String value) async {

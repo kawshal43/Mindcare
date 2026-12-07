@@ -44,7 +44,10 @@ void main() {
       () async {
     await auth.changePassword(testPassword, 'new-synthetic-password',
         expectedUid: admin.uid);
-    expect(admin.operations, ['reauthenticate', 'updatePassword']);
+    expect(admin.operations,
+        ['reauthenticate', 'updatePassword', 'reauthenticate']);
+    expect(admin.reauthenticationPasswords,
+        [testPassword, 'new-synthetic-password']);
     await auth.signOut();
     await expectLater(auth.signIn(testAdminEmail, testPassword),
         throwsA(isA<FirebaseAuthException>()));
@@ -59,6 +62,71 @@ void main() {
         throwsA(isA<FirebaseAuthException>()));
     expect(admin.operations, ['reauthenticate']);
     expect(admin.password, testPassword);
+  });
+
+  test('failed fresh reauthentication reports the completed password change',
+      () async {
+    admin.onReauthenticate = () async {
+      if (admin.reauthenticationPasswords.length == 2) {
+        throw FirebaseAuthException(code: 'network-request-failed');
+      }
+    };
+    await expectLater(
+        auth.changePassword(testPassword, 'new-synthetic-password',
+            expectedUid: admin.uid),
+        throwsA(isA<StateError>().having((error) => error.message, 'message',
+            contains('Your password was changed. Sign in again'))));
+    expect(admin.password, 'new-synthetic-password');
+    expect(firebaseAuth.currentUser, isNull);
+  });
+
+  test('switching accounts during password update preserves the new owner',
+      () async {
+    final other = TestUser('other.admin@example.test', isAdmin: true);
+    admin.onPasswordUpdate = () async => firebaseAuth.emitUser(other);
+    await expectLater(
+        auth.changePassword(testPassword, 'new-synthetic-password',
+            expectedUid: admin.uid),
+        throwsStateError);
+    expect(admin.password, 'new-synthetic-password');
+    expect(admin.reauthenticationPasswords, [testPassword]);
+    expect(other.operations, isEmpty);
+    expect(other.password, testPassword);
+    expect(firebaseAuth.currentUser, same(other));
+  });
+
+  test(
+      'switching accounts during fresh reauthentication preserves the new owner',
+      () async {
+    final other = TestUser('other.admin@example.test', isAdmin: true);
+    admin.onReauthenticate = () async {
+      if (admin.reauthenticationPasswords.length == 2) {
+        firebaseAuth.emitUser(other);
+      }
+    };
+    await expectLater(
+        auth.changePassword(testPassword, 'new-synthetic-password',
+            expectedUid: admin.uid),
+        throwsStateError);
+    expect(admin.password, 'new-synthetic-password');
+    expect(admin.reauthenticationPasswords,
+        [testPassword, 'new-synthetic-password']);
+    expect(other.operations, isEmpty);
+    expect(firebaseAuth.currentUser, same(other));
+  });
+
+  test('role loss after password change cannot retain an administrator session',
+      () async {
+    admin.onReauthenticate = () async {
+      if (admin.reauthenticationPasswords.length == 2) admin.isAdmin = false;
+    };
+    await expectLater(
+        auth.changePassword(testPassword, 'new-synthetic-password',
+            expectedUid: admin.uid),
+        throwsA(isA<StateError>().having((error) => error.message, 'message',
+            contains('Your password was changed. Sign in again'))));
+    expect(admin.password, 'new-synthetic-password');
+    expect(firebaseAuth.currentUser, isNull);
   });
 
   test(

@@ -88,12 +88,77 @@ void main() {
     expect(user.passwordUpdates, 0);
   });
 
-  test('password change updates only the reauthenticated account', () async {
+  test('password change establishes a fresh session with the new password',
+      () async {
     await auth.signInWithEmailAndPassword(
         email: 'demo@example.test', password: 'sample');
     final user = auth.currentUser! as _User;
     await service.changePassword('current', 'new-password');
     expect(user.passwordUpdates, 1);
+    expect(user.reauthenticationPasswords, ['current', 'new-password']);
+    expect(auth.currentUser, same(user));
+  });
+
+  test('failed new-password reauthentication reports the completed change',
+      () async {
+    await auth.signInWithEmailAndPassword(
+        email: 'demo@example.test', password: 'sample');
+    final user = auth.currentUser! as _User;
+    user.newPasswordReauthenticationFailure =
+        FirebaseAuthException(code: 'network-request-failed');
+    await expectLater(
+        service.changePassword('current', 'new-password'),
+        throwsA(isA<StateError>().having((error) => error.message, 'message',
+            contains('Your password was changed. Sign in again'))));
+    expect(user.password, 'new-password');
+    expect(auth.currentUser, isNull);
+    expect(auth.signOutCalls, 1);
+  });
+
+  test('an account change during the password update preserves the new owner',
+      () async {
+    await auth.signInWithEmailAndPassword(
+        email: 'demo@example.test', password: 'sample');
+    final user = auth.currentUser! as _User;
+    final other = _User(uid: 'student-2');
+    user.afterPasswordUpdate = () async => auth._user = other;
+    await expectLater(
+        service.changePassword('current', 'new-password'), throwsStateError);
+    expect(user.password, 'new-password');
+    expect(user.reauthenticationPasswords, ['current']);
+    expect(other.passwordUpdates, 0);
+    expect(other.reauthenticationPasswords, isEmpty);
+    expect(auth.currentUser, same(other));
+    expect(auth.signOutCalls, 0);
+  });
+
+  test(
+      'an account change during fresh reauthentication preserves the new owner',
+      () async {
+    await auth.signInWithEmailAndPassword(
+        email: 'demo@example.test', password: 'sample');
+    final user = auth.currentUser! as _User;
+    final other = _User(uid: 'student-2');
+    user.afterReauthenticate = () async {
+      if (user.reauthenticationPasswords.length == 2) auth._user = other;
+    };
+    await expectLater(
+        service.changePassword('current', 'new-password'), throwsStateError);
+    expect(user.reauthenticationPasswords, ['current', 'new-password']);
+    expect(other.passwordUpdates, 0);
+    expect(auth.currentUser, same(other));
+    expect(auth.signOutCalls, 0);
+  });
+
+  test('a wrong current password never updates the password', () async {
+    await auth.signInWithEmailAndPassword(
+        email: 'demo@example.test', password: 'sample');
+    final user = auth.currentUser! as _User;
+    await expectLater(service.changePassword('wrong-password', 'new-password'),
+        throwsStateError);
+    expect(user.passwordUpdates, 0);
+    expect(user.reauthenticationPasswords, ['wrong-password']);
+    expect(auth.currentUser, same(user));
   });
 
   MindCareAuth liveService() => MindCareAuth(
@@ -199,7 +264,13 @@ class _Auth extends Fake implements FirebaseAuth {
 }
 
 class _User extends Fake implements User {
+  _User({this.uid = 'student-1'});
+
   Future<void> Function()? afterReauthenticate;
+  Future<void> Function()? afterPasswordUpdate;
+  Object? newPasswordReauthenticationFailure;
+  final reauthenticationPasswords = <String?>[];
+  String password = 'current';
   int passwordUpdates = 0;
   String? _displayName;
   bool verifiedOnReload = false;
@@ -208,7 +279,7 @@ class _User extends Fake implements User {
   int verificationCalls = 0;
   Object? verificationFailure;
   @override
-  String get uid => 'student-1';
+  final String uid;
 
   @override
   String get email => 'demo@example.test';
@@ -216,6 +287,16 @@ class _User extends Fake implements User {
   @override
   Future<UserCredential> reauthenticateWithCredential(
       AuthCredential credential) async {
+    final emailCredential = credential as EmailAuthCredential;
+    reauthenticationPasswords.add(emailCredential.password);
+    if (reauthenticationPasswords.length == 2 &&
+        newPasswordReauthenticationFailure != null) {
+      throw newPasswordReauthenticationFailure!;
+    }
+    if (emailCredential.email != email ||
+        emailCredential.password != password) {
+      throw FirebaseAuthException(code: 'invalid-credential');
+    }
     await afterReauthenticate?.call();
     return _Credential(this);
   }
@@ -223,6 +304,8 @@ class _User extends Fake implements User {
   @override
   Future<void> updatePassword(String newPassword) async {
     passwordUpdates++;
+    password = newPassword;
+    await afterPasswordUpdate?.call();
   }
 
   @override

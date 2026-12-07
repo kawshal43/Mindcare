@@ -94,10 +94,13 @@ class TestUser extends Fake implements User {
   bool disabled = false;
   String password = testPassword;
   final operations = <String>[];
+  final reauthenticationPasswords = <String?>[];
   Completer<void>? nameUpdateWait;
   Completer<void>? reauthenticationWait;
   Completer<void>? tokenWait;
   Future<void> Function()? onReload;
+  Future<void> Function()? onPasswordUpdate;
+  Future<void> Function()? onReauthenticate;
   FirebaseAuthException? nameError;
   FirebaseAuthException? emailChangeError;
   Completer<void>? emailChangeWait;
@@ -140,12 +143,16 @@ class TestUser extends Fake implements User {
   Future<UserCredential> reauthenticateWithCredential(
       AuthCredential credential) async {
     operations.add('reauthenticate');
+    if (credential is EmailAuthCredential) {
+      reauthenticationPasswords.add(credential.password);
+    }
     if (reauthenticationWait != null) await reauthenticationWait!.future;
     if (credential is! EmailAuthCredential ||
         credential.email != email ||
         credential.password != password) {
       throw FirebaseAuthException(code: 'invalid-credential');
     }
+    await onReauthenticate?.call();
     return TestCredential(this);
   }
 
@@ -154,6 +161,7 @@ class TestUser extends Fake implements User {
     operations.add('updatePassword');
     password = newPassword;
     auth?.emitCurrentUser();
+    await onPasswordUpdate?.call();
   }
 
   @override

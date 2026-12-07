@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mindcare_admin/app/admin_app.dart';
+import 'package:mindcare_admin/features/auth/admin_account_dialog.dart';
 import 'package:mindcare_admin/features/auth/admin_auth.dart';
 import 'package:mindcare_admin/shared/admin_models.dart';
 
@@ -459,6 +460,49 @@ void main() {
     await tester.pumpAndSettle();
     await submitLogin(tester, testAdminEmail, 'new-synthetic-password');
     expect(find.text('Total Students'), findsOneWidget);
+  });
+
+  testWidgets('password recovery guidance does not claim the update failed',
+      (tester) async {
+    tester.view.physicalSize = const Size(1440, 960);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final admin = TestUser(testAdminEmail, isAdmin: true);
+    final firebaseAuth = TestFirebaseAuth(admin);
+    addTearDown(firebaseAuth.close);
+    admin.onReauthenticate = () async {
+      if (admin.reauthenticationPasswords.length == 2) {
+        throw FirebaseAuthException(code: 'network-request-failed');
+      }
+    };
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: AdminAccountDialog(
+          auth: AdminAuth(firebaseAuth),
+          account: AdminAccount(
+              uid: admin.uid,
+              email: admin.email,
+              displayName: 'Demo Administrator',
+              emailVerified: false),
+        ),
+      ),
+    ));
+    await tester.enterText(
+        find.byKey(const ValueKey('admin-current-password')), testPassword);
+    await tester.enterText(find.byKey(const ValueKey('admin-new-password')),
+        'new-synthetic-password');
+    await tester.enterText(find.byKey(const ValueKey('admin-confirm-password')),
+        'new-synthetic-password');
+    await tester.ensureVisible(find.text('Update password'));
+    await tester.tap(find.text('Update password'));
+    await tester.pumpAndSettle();
+    expect(
+        find.text(
+            'Your password was changed. Sign in again with your new password.'),
+        findsOneWidget);
+    expect(admin.password, 'new-synthetic-password');
+    expect(firebaseAuth.currentUser, isNull);
   });
 
   testWidgets('rejects mismatched new passwords before calling Firebase',

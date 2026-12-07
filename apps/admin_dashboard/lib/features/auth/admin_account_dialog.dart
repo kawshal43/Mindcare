@@ -95,10 +95,11 @@ class _AdminAccountDialogState extends State<AdminAccountDialog> {
         setState(() => _message =
             'Password changed. Use your new password next time you sign in.');
       }
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
-        setState(() => _error =
-            'Could not change your password. Check your current password and retry.');
+        setState(() => _error = error is StateError
+            ? error.message.toString()
+            : 'Could not change your password. Check your current password and retry.');
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);

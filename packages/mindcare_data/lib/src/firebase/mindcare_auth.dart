@@ -214,6 +214,28 @@ class MindCareAuth {
     } on FirebaseAuthException catch (error) {
       throw StateError(_authMessage(error.code));
     }
+
+    try {
+      if (_auth.currentUser?.uid != user.uid) {
+        throw StateError('The signed-in account changed.');
+      }
+      // A token refresh keeps the old authentication time after revocation.
+      await _auth.currentUser!.reauthenticateWithCredential(
+          EmailAuthProvider.credential(email: email, password: newPassword));
+      if (_auth.currentUser?.uid != user.uid) {
+        throw StateError('The signed-in account changed.');
+      }
+    } catch (_) {
+      if (_auth.currentUser?.uid == user.uid) {
+        try {
+          await _auth.signOut();
+        } catch (_) {
+          // Protected services still reject the revoked session.
+        }
+      }
+      throw StateError(
+          'Your password was changed. Sign in again with your new password.');
+    }
   }
 
   Future<void> savePreferences(

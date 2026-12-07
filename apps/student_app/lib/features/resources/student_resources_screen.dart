@@ -174,48 +174,58 @@ class _StudentResourcesScreenState extends State<StudentResourcesScreen> {
                       StreamBuilder(
                         stream: _resources,
                         builder: (context, snapshot) {
-                          if (snapshot.hasError)
+                          if (snapshot.hasError) {
                             return const Text(
-                                'Could not load published resources.');
+                                'Could not load published resources. Check your connection, then reopen Resources. Campus contact details are below.');
+                          }
                           if (snapshot.connectionState ==
-                              ConnectionState.waiting)
+                              ConnectionState.waiting) {
                             return const Text('Loading resources…');
+                          }
                           final resources = snapshot.data ?? [];
-                          if (resources.isEmpty)
+                          if (resources.isEmpty) {
                             return const Text('No published resources yet.');
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              for (final item in resources)
-                                ListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  title: Text(item.title),
-                                  subtitle: Text(
-                                      '${item.category}\n${item.description}'),
-                                  trailing: item.link.isEmpty
-                                      ? null
-                                      : const Icon(Icons.arrow_outward),
-                                  onTap: item.link.isEmpty
-                                      ? null
-                                      : () {
-                                          final uri = Uri.tryParse(item.link);
-                                          if (uri != null &&
-                                              uri.scheme == 'https' &&
-                                              uri.host.isNotEmpty &&
-                                              uri.userInfo.isEmpty) {
-                                            _open(
-                                                context, item.link, item.link);
-                                          } else {
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
-                                              const SnackBar(
-                                                  content: Text(
-                                                      'This resource link is unavailable.')),
-                                            );
-                                          }
-                                        },
-                                ),
-                            ],
+                          }
+                          return Material(
+                            type: MaterialType.transparency,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                for (final item in resources)
+                                  ListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    title: Text(item.title),
+                                    subtitle: Text(
+                                        '${item.category}\n${item.description}'),
+                                    trailing: item.link.isEmpty
+                                        ? null
+                                        : Tooltip(
+                                            message: 'Open ${item.title} link',
+                                            child:
+                                                const Icon(Icons.arrow_outward),
+                                          ),
+                                    onTap: item.link.isEmpty
+                                        ? null
+                                        : () {
+                                            final uri = Uri.tryParse(item.link);
+                                            if (uri != null &&
+                                                uri.scheme == 'https' &&
+                                                uri.host.isNotEmpty &&
+                                                uri.userInfo.isEmpty) {
+                                              _open(context, item.link,
+                                                  item.link);
+                                            } else {
+                                              ScaffoldMessenger.of(context)
+                                                  .showSnackBar(
+                                                const SnackBar(
+                                                    content: Text(
+                                                        'This resource link is unavailable. You can still read the description above.')),
+                                              );
+                                            }
+                                          },
+                                  ),
+                              ],
+                            ),
                           );
                         },
                       )),

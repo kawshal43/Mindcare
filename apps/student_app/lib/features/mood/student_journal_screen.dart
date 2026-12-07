@@ -468,13 +468,21 @@ class _JournalEditorState extends State<_JournalEditor> {
               Container(
                   padding: const EdgeInsets.all(22),
                   decoration: BoxDecoration(
-                      color: _paper[1],
-                      borderRadius: BorderRadius.circular(24)),
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFFE2E7EF)),
+                      boxShadow: const [
+                        BoxShadow(
+                            color: Color(0x0614223B),
+                            blurRadius: 16,
+                            offset: Offset(0, 4)),
+                      ]),
                   child: Form(
                       key: _formKey,
                       child: Column(children: [
                         TextFormField(
                             controller: _title,
+                            cursorColor: const Color(0xFF1469FF),
                             maxLength: _maxTitleLength,
                             validator: (value) {
                               if ((value ?? '').trim().length >
@@ -487,16 +495,21 @@ class _JournalEditorState extends State<_JournalEditor> {
                             textCapitalization: TextCapitalization.sentences,
                             style: const TextStyle(
                                 fontSize: 24,
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.w700,
                                 color: Color(0xFF14223B)),
                             maxLines: null,
                             decoration: const InputDecoration(
                                 labelText: 'Title (optional)',
                                 errorMaxLines: 2,
-                                border: InputBorder.none)),
-                        const Divider(color: Color(0xFFC4DAD8)),
+                                hintStyle: TextStyle(color: Color(0xFF8995A7)),
+                                filled: false,
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none)),
+                        const Divider(color: Color(0xFFE8ECF2)),
                         TextFormField(
                             controller: _body,
+                            cursorColor: const Color(0xFF1469FF),
                             maxLength: _maxBodyLength,
                             validator: (value) {
                               final body = (value ?? '').trim();
@@ -521,7 +534,11 @@ class _JournalEditorState extends State<_JournalEditor> {
                                 hintText:
                                     'What’s on your mind?\n\nA thought, a feeling, a little moment…',
                                 errorMaxLines: 2,
-                                border: InputBorder.none)),
+                                hintStyle: TextStyle(color: Color(0xFF8995A7)),
+                                filled: false,
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none)),
                       ]))),
               const SizedBox(height: 24),
               FilledButton.icon(
@@ -530,6 +547,9 @@ class _JournalEditorState extends State<_JournalEditor> {
                   label: const Text('Save journal entry'),
                   style: FilledButton.styleFrom(
                       backgroundColor: const Color(0xFF1469FF),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14)),
                       minimumSize: const Size.fromHeight(54),
                       padding: const EdgeInsets.all(16))),
               const SizedBox(height: 14),

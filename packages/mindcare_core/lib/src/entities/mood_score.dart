@@ -12,9 +12,14 @@ enum MoodScore {
   const MoodScore(this.label);
 
   final String label;
+
+  /// Converts the picker index (0–4) to the stored daily score (1–5).
   int get score => index + 1;
 
   /// Converts a stored daily mood score to a picker value.
+  ///
+  /// Throws [RangeError] for values outside 1–5. The journal's `-1` marker
+  /// represents an entry without a linked mood.
   static MoodScore fromScore(int score) {
     RangeError.checkValueInInterval(score, 1, values.length, 'score');
     return values[score - 1];

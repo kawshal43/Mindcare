@@ -166,7 +166,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   semanticLabel: 'MindCare',
                 ),
               ),
-              SizedBox(height: isSmallPhone ? 24 : 36),
+              SizedBox(height: isSmallPhone ? 12 : 20),
               PageHeader(
                 label: 'COUNSELLOR PORTAL',
                 title: _showPasswordReset ? 'Reset password' : 'Welcome back',

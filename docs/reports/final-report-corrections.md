@@ -10,6 +10,8 @@ The student app stores private daily moods and journals. A second mood on the sa
 
 Students and assigned counsellors exchange messages through their private conversation. The server owns the conversation alias and recipient notifications. The configurable keyword prototype can request counsellor review of a student message. The assigned counsellor acknowledges and reviews a flag. A notification read flag is separate from risk review.
 
+An optional Gemini trigger can also request review of an allowlisted synthetic student's message in the local emulators. It is off by default. Analysis failures request human review, and both detectors share stable alert IDs. Configuration and current verification limits are in the [Gemini guide](../gemini-setup.md).
+
 Students request or cancel sessions. The assigned counsellor schedules, reschedules, declines or cancels them. Sessions last 30 minutes, use Sri Lanka campus time and enforce weekday availability and overlapping reservations on the server. Online/campus mode and optional meeting instructions are visible to both participants. Older records show an unspecified mode. Online mode records arrangements; it does not create a video call.
 
 Session summaries and follow-up plans are separate private fields. Only the assigned active counsellor can read the session note. Scheduled sessions permit saves; cancellation preserves existing notes as read-only. Failed saves keep drafts, and navigation or notification opens must respect unsaved note edits.
@@ -36,6 +38,9 @@ flowchart LR
     Events --> DB
     Events --> FCM[Optional generic device notification]
     Events --> Review[Assigned counsellor human review]
+    Events --> Gate{Gemini enabled for synthetic emulator account?}
+    Gate -->|Yes| Gemini[Gemini message analysis]
+    Gemini -->|Review suggested or analysis failed| Review
 ```
 
 Flutter handles forms, navigation, loading and drafts. Firestore rules enforce direct record access. Trusted functions verify current roles and account status, own administrative changes and atomically reserve session slots. Triggers create durable updates and optional generic push notifications. Device delivery requires separate live configuration and verification.
@@ -115,13 +120,17 @@ flowchart TD
     Message --> Prototype[Configured keyword check]
     Prototype -->|Matched| Human[Assigned counsellor acknowledges and reviews]
     Prototype -->|No match| Saved[Message and generic recipient update remain available]
+    Message --> Gate{Synthetic emulator account and Gemini enabled?}
+    Gate -->|Yes| Gemini[Validate Gemini analysis]
+    Gemini -->|Review suggested or unavailable| Human
+    Gemini -->|No review suggested| Saved
 ```
 
 Replace public counsellor self-registration in the old activity diagram with administrator provisioning. Do not describe a keyword match as a diagnosis or a completed human response.
 
-## Remaining AI work
+## Gemini implementation and remaining evaluation
 
-Gemini integration remains deferred at the user's request. The application currently calls no external inference API. A future AI task requires an approved privacy design, safe input handling, human review, documented failure behaviour and measured evaluation. Do not claim that the runtime detector already uses Gemini.
+The optional Gemini message-review integration is implemented for synthetic emulator accounts, with backend-only key handling, validated responses, bounded retries and a daily request limit. Automated tests use mocked model decisions. An actual key-based smoke test and measured model evaluation remain pending; do not claim that model accuracy or live student use has been verified. Real student use requires an approved privacy design and provider review, including restrictions on sensitive information and clinical practice. Earlier verification reports describe their original revisions and predate this integration.
 
 ## AI assistance declaration for team review
 

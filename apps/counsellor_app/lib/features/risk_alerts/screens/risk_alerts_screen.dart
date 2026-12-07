@@ -44,9 +44,9 @@ class RiskAlertsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           const NoticeBanner(
-            title: 'Prototype keyword flags',
+            title: 'Messages for human review',
             subtitle:
-                'A counsellor must review the message and decide on follow-up.',
+                'Automated flags can be incorrect or incomplete. Review the original message and decide on follow-up. Support is not immediate.',
           ),
           const SizedBox(height: 20),
           if (isLoading)

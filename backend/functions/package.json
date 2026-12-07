@@ -8,6 +8,7 @@
   "scripts": {
     "test": "node --test",
     "seed:emulator": "node scripts/seed_emulator.js",
+    "gemini:retry": "node --env-file=.env.local --env-file=.secret.local scripts/retry_gemini_review.js",
     "test:admin:provisioning": "node --test --test-force-exit integration/create_counsellor.js",
     "test:admin:status": "node --test --test-force-exit integration/set_account_status.js"
   },

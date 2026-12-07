@@ -2,6 +2,8 @@ const { getApps, initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore } = require('firebase-admin/firestore');
 const { onCall } = require('firebase-functions/v2/https');
+const { defineSecret } = require('firebase-functions/params');
+const { processGeminiMessageWithRetries } = require('./gemini_message_review');
 const { createCounsellorAccount } = require('./create_counsellor');
 const { setAccountStatusCallable } = require('./set_account_status');
 const { onDocumentCreated, onDocumentWritten } = require('firebase-functions/v2/firestore');
@@ -20,6 +22,12 @@ const {
 
 if (getApps().length === 0) {
   initializeApp();
+}
+
+const geminiApiKey = defineSecret('GEMINI_API_KEY');
+const geminiSecrets = [];
+if (process.env.GEMINI_ENABLED === 'true') {
+  geminiSecrets.push(geminiApiKey);
 }
 
 exports.completeStudentProfile = onCall(
@@ -72,6 +80,24 @@ exports.onMessageCreated = onDocumentCreated(
   },
   async (event) => {
     await processMessage(event.params.conversationId, event.params.messageId);
+  },
+);
+
+exports.onGeminiMessageCreated = onDocumentCreated(
+  {
+    document: 'conversations/{conversationId}/messages/{messageId}',
+    region: 'us-central1',
+    retry: true,
+    timeoutSeconds: 120,
+    maxInstances: 3,
+    concurrency: 1,
+    secrets: geminiSecrets,
+  },
+  async (event) => {
+    if (process.env.GEMINI_ENABLED !== 'true') return;
+    await processGeminiMessageWithRetries(event.params.conversationId, event.params.messageId, {
+      apiKey: geminiApiKey.value(),
+    });
   },
 );
 

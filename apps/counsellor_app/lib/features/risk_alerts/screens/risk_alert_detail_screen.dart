@@ -177,9 +177,9 @@ class _RiskAlertDetailScreenState extends State<RiskAlertDetailScreen> {
               ),
               const SizedBox(height: 20),
               const NoticeBanner(
-                title: 'Prototype keyword flag',
+                title: 'Human review required',
                 subtitle:
-                    'This flag needs human review. It does not determine a diagnosis.',
+                    'Automated flags can be incorrect or incomplete. Review the original message and decide on follow-up. Support is not immediate.',
               ),
               const SizedBox(height: 20),
               Text('Status: ${riskAlertStatusLabel(widget.alert.status)}',

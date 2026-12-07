@@ -86,7 +86,8 @@ class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
         stream: _journals,
         builder: (context, journals) {
           if (moods.hasError || journals.hasError) {
-            return _historyStatus('Could not load your history.');
+            return _historyStatus(
+                'Could not load your history. Check your connection, then go back and reopen Mood history.');
           }
           if (moods.connectionState == ConnectionState.waiting ||
               journals.connectionState == ConnectionState.waiting) {
@@ -104,7 +105,10 @@ class _StudentMoodHistoryScreenState extends State<StudentMoodHistoryScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(message),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text(message, textAlign: TextAlign.center),
+          ),
           TextButton(onPressed: widget.onBack, child: const Text('Back')),
         ],
       ),

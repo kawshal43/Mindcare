@@ -134,6 +134,21 @@ beforeEach(async () => {
         pushStatus: 'pending',
       });
     }
+    await setDoc(doc(firestore, 'sessionRequests/session-demo'), {
+      conversationId: 'conversation-demo',
+      studentId: 'student-demo',
+      counsellorId: 'counsellor-demo',
+      studentAlias: 'Student DEMO01',
+      status: 'requested',
+      requestedStart: Timestamp.fromMillis(1000),
+      scheduledStart: null,
+      durationMinutes: 30,
+      topic: 'Synthetic session topic',
+      createdAt: Timestamp.fromMillis(1000),
+    });
+    await setDoc(doc(firestore, 'scheduleLocks/private-day-demo'), {
+      counsellorId: 'counsellor-demo', date: '2027-01-04', reservations: [],
+    });
   });
 });
 
@@ -508,5 +523,34 @@ test('device bindings and push receipts remain server-only even for their owner 
     await assertFails(getDoc(doc(firestore, 'pushDeliveries/delivery-demo')));
     await assertFails(updateDoc(doc(firestore, 'pushDeliveries/delivery-demo'), { status: 'accepted' }));
     await assertFails(getDoc(doc(firestore, 'pushSettings/current')));
+  }
+});
+
+test('session records and lists are private to their active participants', async () => {
+  for (const [uid, field] of [['student-demo', 'studentId'], ['counsellor-demo', 'counsellorId']]) {
+    const firestore = userDatabase(uid);
+    await assertSucceeds(getDoc(doc(firestore, 'sessionRequests/session-demo')));
+    const sessions = await assertSucceeds(getDocs(query(
+      collection(firestore, 'sessionRequests'), where(field, '==', uid), orderBy('requestedStart'),
+    )));
+    assert.equal(sessions.size, 1);
+    await assertFails(getDocs(collection(firestore, 'sessionRequests')));
+  }
+  for (const uid of ['other-student-demo', 'other-counsellor-demo']) {
+    await assertFails(getDoc(doc(userDatabase(uid), 'sessionRequests/session-demo')));
+  }
+  await assertFails(getDoc(doc(userDatabase('admin-demo', { admin: true }), 'sessionRequests/session-demo')));
+});
+
+test('session status and schedule locks cannot be written by clients', async () => {
+  for (const uid of ['student-demo', 'counsellor-demo']) {
+    const firestore = userDatabase(uid);
+    await assertFails(updateDoc(doc(firestore, 'sessionRequests/session-demo'), { status: 'scheduled' }));
+    await assertFails(deleteDoc(doc(firestore, 'sessionRequests/session-demo')));
+    await assertFails(setDoc(doc(firestore, 'sessionRequests/forged-session'), {
+      studentId: 'student-demo', counsellorId: 'counsellor-demo', status: 'scheduled',
+    }));
+    await assertFails(getDoc(doc(firestore, 'scheduleLocks/private-day-demo')));
+    await assertFails(updateDoc(doc(firestore, 'scheduleLocks/private-day-demo'), { reservations: [] }));
   }
 });

@@ -120,5 +120,13 @@ service cloud.firestore {
     match /pushDeliveries/{deliveryId} {
       allow read, write: if false;
     }
+
+    match /sessionRequests/{sessionId} {
+      allow read: if isActiveParticipant(resource.data);
+    }
+
+    match /scheduleLocks/{lockId} {
+      allow read, write: if false;
+    }
   }
 }

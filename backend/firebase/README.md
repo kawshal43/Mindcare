@@ -110,6 +110,7 @@ node --test backend/functions/integration/student_profile.js
 node --test backend/functions/integration/messaging.js
 node --test backend/functions/integration/risk_alerts.js
 node --test backend/functions/integration/push_notifications.js
+node --test backend/functions/integration/sessions.js
 ```
 
 These integration fixtures have separate synthetic UIDs and are removed after testing. The messaging suite checks persistent conversation reuse, aliases, active-role access, history and preview ordering, read-marker races and safe directory synchronization. It invokes the same helpers as the callable/Firestore wrappers; a full app demonstration must also run the Functions emulator.
@@ -182,3 +183,28 @@ $env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
 $env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080'
 node --test backend/functions/integration/push_runtime.js
 ```
+
+## Session requests and scheduling
+
+`requestSession` accepts `conversationId`, a stable 20-character `requestId`, a UTC `requestedStart` string and an optional topic of at most 200 characters. The student client creates the request ID once and keeps it for retries. The server combines that nonce with the authenticated student UID to create the session ID. Identical retries return the existing record and do not duplicate notifications; reusing the nonce with different details is rejected. An unchanged historical retry does not fail merely because its original time has passed or availability has changed.
+
+New requests require an active student and counsellor in the parent conversation, including current Firebase Auth checks. The counsellor must be on duty. All selected starts use whole minutes and are interpreted against the Sri Lanka campus clock, UTC+05:30. Sessions last 30 minutes, start in the future within 365 days, fall on Monday–Friday, and fit completely within the counsellor's configured working hours. Default hours are 09:00–17:00, so the last default start is 16:30. Availability changes do not automatically cancel previously approved sessions.
+
+`sessionRequests/{sessionId}` contains the conversation and participant IDs, existing student alias, `requested` status, requested start, initially null scheduled start, duration, topic and creation time. The server also keeps a revision counter and the actor/time of later changes. Active participants can read their own records and query by `studentId` or `counsellorId`, ordered by `requestedStart`. Clients cannot write these records directly.
+
+The assigned active counsellor uses `respondToSession` to schedule or decline a request. A scheduled request may be rescheduled or cancelled. The student can cancel their own requested or scheduled session. Declined/cancelled records cannot reopen. Repeating the same status and scheduled time is harmless, does not increment the revision, and does not duplicate notifications. Active owners may still cancel when the other participant is unavailable.
+
+Private `scheduleLocks/{hash}` records hold a counsellor's reservations for one campus day. Approval reads that day's reservations and rejects any overlapping 30-minute interval, including different starts such as 09:00 and 09:15. Adjacent intervals such as 09:00–09:30 and 09:30–10:00 are allowed. Rescheduling reads the old/new day locks and releases/reserves in the same transaction; a conflicting reschedule leaves the original booking intact. Cancellation releases its reservation atomically. No client can read or modify these locks.
+
+Each real request or state change creates one generic session notification for the other participant. Topics, student aliases and appointment times are not put into previews. Push preferences and emulator safeguards apply through the existing notification trigger.
+
+The session helper suite checks campus UTC boundaries, nonce reuse, historical retries, actor permissions, actual Auth state, simultaneous overlapping approvals, adjacent slots, atomic rescheduling/cancellation, terminal states and parent membership. With only Auth/Firestore emulators running, use the helper command listed above. With all three emulators running and the six accounts seeded, check the actual callable path:
+
+```powershell
+$env:GCLOUD_PROJECT = 'demo-mindcare'
+$env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
+$env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080'
+node --test backend/functions/integration/sessions_runtime.js
+```
+
+The runtime check leaves a future scheduled session and a new request for the synthetic student account so the team can inspect the connected calendar and request screens. It does not deploy anything or use live student data.

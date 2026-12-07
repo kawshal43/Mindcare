@@ -4,6 +4,7 @@ const { onDocumentCreated, onDocumentWritten } = require('firebase-functions/v2/
 const { completeStudentProfile } = require('./complete_student_profile');
 const { reviewAlert } = require('./risk_alerts');
 const { registerDevice, unregisterDevice, deliverNotification } = require('./push_notifications');
+const { requestSession, respondToSession } = require('./sessions');
 const {
   openConversation,
   markConversationRead,
@@ -25,6 +26,8 @@ exports.markConversationRead = onCall({ region: 'us-central1' }, markConversatio
 exports.reviewAlert = onCall({ region: 'us-central1' }, reviewAlert);
 exports.registerDevice = onCall({ region: 'us-central1' }, registerDevice);
 exports.unregisterDevice = onCall({ region: 'us-central1' }, unregisterDevice);
+exports.requestSession = onCall({ region: 'us-central1' }, requestSession);
+exports.respondToSession = onCall({ region: 'us-central1' }, respondToSession);
 
 exports.onNotificationCreated = onDocumentCreated(
   { document: 'userNotifications/{uid}/items/{notificationId}', region: 'us-central1' },

@@ -41,6 +41,8 @@ function notificationData(type, conversationId, alertId = null) {
   if (type === 'alert') {
     title = 'Review requested';
     body = 'Sign in to review a support update.';
+  } else if (type === 'session') {
+    title = 'Session update';
   }
   return {
     title,

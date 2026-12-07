@@ -11,6 +11,8 @@ Gemini will suggest synthetic student messages for the assigned counsellor's hum
 3. Add a separate message-analysis trigger and private processing records. Reserve work before the external call, bound retries and daily requests, and deduplicate alerts. Test against an isolated Firestore emulator. Ordinary message delivery must work independently of Gemini.
 4. Update counsellor wording, document local configuration and verification, and run the relevant backend, rules and Flutter checks. Record actual results and remaining live checks.
 
+Implementation and local automated checks are complete. See the [setup guide](gemini-setup.md) and [verification record](reports/gemini-verification.md). A real-key smoke test and model evaluation remain pending.
+
 Each step is committed and pushed to `origin/kawshal/AiImpl` after its checks. Do not deploy Firebase or merge branches as part of this task.
 
 ## Privacy and configuration

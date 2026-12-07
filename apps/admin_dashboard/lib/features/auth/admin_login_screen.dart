@@ -2,7 +2,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/admin_theme.dart';
-import '../../shared/mindcare_logo.dart';
 import 'admin_password_reset_dialog.dart';
 
 /// Admin login screen matching the MindCare "Admin Login • Simple" design.
@@ -157,7 +156,13 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const SizedBox(height: 16),
-                  const Center(child: MindCareLogo(iconSize: 40, fontSize: 26)),
+                  Center(
+                    child: Image.asset(
+                      'assets/images/mindcare_logo.png',
+                      width: 240,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
                   const SizedBox(height: 16),
                   const Text(
                     'A simpler way to manage care.',
@@ -201,8 +206,12 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const MindCareLogo(iconSize: 46, fontSize: 28),
-            const SizedBox(height: 64),
+            Image.asset(
+              'assets/images/mindcare_logo.png',
+              width: 280,
+              fit: BoxFit.contain,
+            ),
+            const SizedBox(height: 32),
             const Text(
               'A simpler way to\nmanage care.',
               style: TextStyle(

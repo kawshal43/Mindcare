@@ -21,6 +21,8 @@ class AdminAuth {
 
   final FirebaseAuth _firebaseAuth;
 
+  String? get currentUid => _firebaseAuth.currentUser?.uid;
+
   late final Stream<AdminAccount?> adminAccountChanges = _watchAccounts();
 
   late final Stream<String?> adminEmailChanges =

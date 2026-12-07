@@ -17,6 +17,8 @@ class AdminShell extends StatefulWidget {
     required this.onLogout,
     required this.body,
     this.rightPanel,
+    this.onOpenNotifications,
+    this.hasUnreadNotifications = false,
   });
 
   final AdminSection currentSection;
@@ -27,6 +29,8 @@ class AdminShell extends StatefulWidget {
   final VoidCallback onLogout;
   final Widget body;
   final Widget? rightPanel;
+  final VoidCallback? onOpenNotifications;
+  final bool hasUnreadNotifications;
 
   @override
   State<AdminShell> createState() => _AdminShellState();
@@ -183,32 +187,24 @@ class _AdminShellState extends State<AdminShell> {
             ),
             const SizedBox(width: 8),
           ],
-          const Text(
-            'WORKSPACE',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.8,
-              color: AdminTheme.textSecondary,
-            ),
-          ),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 10),
-            child: Text(
-              '/',
-              style: TextStyle(
-                color: AdminTheme.textSecondary,
-                fontSize: 12,
-              ),
-            ),
-          ),
-          Text(
+          Expanded(
+              child: Text(
             widget.breadcrumbLabel,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
               color: AdminTheme.textPrimary,
             ),
+          )),
+          IconButton(
+            tooltip: widget.hasUnreadNotifications
+                ? 'Notifications: unread updates'
+                : 'Notifications',
+            onPressed: widget.onOpenNotifications,
+            icon: Icon(widget.hasUnreadNotifications
+                ? Icons.notifications_active_outlined
+                : Icons.notifications_outlined),
           ),
         ],
       ),

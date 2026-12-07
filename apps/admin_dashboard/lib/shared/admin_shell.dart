@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../app/admin_theme.dart';
 import 'admin_models.dart';
-import 'mindcare_logo.dart';
 import 'status_badge.dart';
 
 /// Responsive shell with the MindCare left sidebar and top workspace header.
@@ -220,9 +219,14 @@ class _AdminShellState extends State<AdminShell> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsets.only(left: 8, bottom: 32),
-              child: MindCareLogo(iconSize: 34, fontSize: 20),
+            Padding(
+              padding: const EdgeInsets.only(left: 8, bottom: 32),
+              child: Image.asset(
+                'assets/images/mindcare_logo.png',
+                width: 180,
+                fit: BoxFit.contain,
+                semanticLabel: 'MindCare',
+              ),
             ),
             _SidebarNavItem(
               icon: Icons.grid_view_outlined,

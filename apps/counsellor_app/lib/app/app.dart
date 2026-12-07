@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:mindcare_core/mindcare_core.dart';
 import 'package:mindcare_data/mindcare_data.dart';
 
@@ -133,6 +134,14 @@ class _MindCareCounsellorAppState extends State<MindCareCounsellorApp> {
       title: 'MindCare Counsellor',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
+      builder: (context, child) {
+        final content = child ?? const SizedBox.shrink();
+        if (kIsWeb && FirebaseConnection.useEmulators) {
+          return Padding(
+              padding: const EdgeInsets.only(bottom: 64), child: content);
+        }
+        return content;
+      },
       home: StreamBuilder<String?>(
         stream: _userIds,
         builder: (context, userSnapshot) {

@@ -54,6 +54,9 @@ class _CounsellorShellState extends State<CounsellorShell> {
   Stream<List<Conversation>>? _conversationsStream;
   Stream<List<RiskAlert>>? _alertsStream;
   Stream<List<SessionBooking>>? _sessionsStream;
+  bool _hasUnsavedNote = false;
+  bool _noteSaveInProgress = false;
+  bool _noteNavigationDialogOpen = false;
 
   @override
   void initState() {
@@ -73,6 +76,8 @@ class _CounsellorShellState extends State<CounsellorShell> {
       _linkedConversation = null;
       _activeSessionId = null;
       _calendarCampusDate = null;
+      _hasUnsavedNote = false;
+      _noteSaveInProgress = false;
       _currentView = CounsellorView.dashboard;
       _watchConversations();
       _watchAlerts();
@@ -108,7 +113,47 @@ class _CounsellorShellState extends State<CounsellorShell> {
     setState(_watchSessions);
   }
 
-  void _openAlert(String alertId) {
+  Future<bool> _confirmLeaveNotes() async {
+    if (!mounted) return false;
+    if (_currentView != CounsellorView.sessionNotes ||
+        (!_hasUnsavedNote && !_noteSaveInProgress)) {
+      return true;
+    }
+    if (_noteNavigationDialogOpen) return false;
+    final uid = widget.profile.uid;
+    _noteNavigationDialogOpen = true;
+    FocusScope.of(context).unfocus();
+    String message = 'Leaving this note discards its unsaved local draft.';
+    if (_noteSaveInProgress) {
+      message += ' A save already in progress may still finish.';
+    }
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Leave this session note?'),
+        content: Text(message),
+        scrollable: true,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Stay on note'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Discard draft and leave'),
+          ),
+        ],
+      ),
+    );
+    _noteNavigationDialogOpen = false;
+    if (!mounted || widget.profile.uid != uid || leave != true) return false;
+    _hasUnsavedNote = false;
+    _noteSaveInProgress = false;
+    return true;
+  }
+
+  Future<void> _openAlert(String alertId) async {
+    if (!await _confirmLeaveNotes() || !mounted) return;
     setState(() {
       _activeAlertId = alertId;
       _currentView = CounsellorView.riskAlertDetail;
@@ -119,7 +164,8 @@ class _CounsellorShellState extends State<CounsellorShell> {
       RiskAlert alert, List<Conversation> conversations) async {
     for (final conversation in conversations) {
       if (conversation.id == alert.conversationId) {
-        _openChat(conversation.id, backView: CounsellorView.riskAlertDetail);
+        await _openChat(conversation.id,
+            backView: CounsellorView.riskAlertDetail);
         return;
       }
     }
@@ -140,17 +186,20 @@ class _CounsellorShellState extends State<CounsellorShell> {
       throw StateError('This conversation is unavailable.');
     }
     _linkedConversation = conversation;
-    _openChat(conversation.id, backView: CounsellorView.riskAlertDetail);
+    await _openChat(conversation.id, backView: CounsellorView.riskAlertDetail);
   }
 
-  void _openView(CounsellorView view) {
+  Future<void> _openView(CounsellorView view) async {
+    if (view == _currentView) return;
+    if (!await _confirmLeaveNotes() || !mounted) return;
     setState(() {
       _currentView = view;
     });
   }
 
-  void _openChat(String conversationId,
-      {CounsellorView backView = CounsellorView.messages}) {
+  Future<void> _openChat(String conversationId,
+      {CounsellorView backView = CounsellorView.messages}) async {
+    if (!await _confirmLeaveNotes() || !mounted) return;
     setState(() {
       _activeConversationId = conversationId;
       _chatBackView = backView;
@@ -158,14 +207,49 @@ class _CounsellorShellState extends State<CounsellorShell> {
     });
   }
 
-  void _openSessionNotes(SessionBooking booking) {
+  Future<void> _openSessionNotes(SessionBooking booking) async {
+    if (_currentView == CounsellorView.sessionNotes &&
+        _activeSessionId == booking.id) {
+      return;
+    }
+    if (!await _confirmLeaveNotes() || !mounted) return;
     setState(() {
       _activeSessionId = booking.id;
       _currentView = CounsellorView.sessionNotes;
     });
   }
 
-  void _openCalendar([DateTime? instant]) {
+  Future<void> _openSessionConversation(
+      SessionBooking booking, List<Conversation> conversations) async {
+    for (final conversation in conversations) {
+      if (conversation.id == booking.conversationId) {
+        await _openChat(conversation.id, backView: CounsellorView.sessionNotes);
+        return;
+      }
+    }
+    final messaging = widget.messaging;
+    if (messaging == null) {
+      throw StateError('Messaging is unavailable.');
+    }
+    final uid = widget.profile.uid;
+    final conversation =
+        await messaging.loadConversation(booking.conversationId);
+    if (!mounted ||
+        widget.profile.uid != uid ||
+        _activeSessionId != booking.id ||
+        _currentView != CounsellorView.sessionNotes) {
+      return;
+    }
+    if (conversation.id != booking.conversationId ||
+        conversation.counsellorId != uid) {
+      throw StateError('This conversation is unavailable.');
+    }
+    _linkedConversation = conversation;
+    await _openChat(conversation.id, backView: CounsellorView.sessionNotes);
+  }
+
+  Future<void> _openCalendar([DateTime? instant]) async {
+    if (!await _confirmLeaveNotes() || !mounted) return;
     setState(() {
       _calendarCampusDate = instant == null ? null : toCampusTime(instant);
       _currentView = CounsellorView.sessionCalendar;
@@ -220,6 +304,20 @@ class _CounsellorShellState extends State<CounsellorShell> {
     } else if (index == 3) {
       _openView(CounsellorView.availability);
     }
+  }
+
+  void Function(bool, bool) _noteDraftCallback(String? sessionId) {
+    final uid = widget.profile.uid;
+    return (hasUnsavedChanges, saveInProgress) {
+      if (!mounted ||
+          widget.profile.uid != uid ||
+          _activeSessionId != sessionId ||
+          _currentView != CounsellorView.sessionNotes) {
+        return;
+      }
+      _hasUnsavedNote = hasUnsavedChanges;
+      _noteSaveInProgress = saveInProgress;
+    };
   }
 
   Widget _buildActiveScreen(
@@ -304,8 +402,15 @@ class _CounsellorShellState extends State<CounsellorShell> {
           }
         }
         return SessionNotesScreen(
+          key: ValueKey('${widget.profile.uid}:$_activeSessionId'),
+          profile: widget.profile,
+          messaging: widget.messaging,
           booking: selectedSession,
           onViewCalendar: () => _openCalendar(selectedSession?.start),
+          onOpenConversation: selectedSession == null
+              ? null
+              : () => _openSessionConversation(selectedSession!, conversations),
+          onDraftStateChanged: _noteDraftCallback(_activeSessionId),
         );
       case CounsellorView.messages:
         return StudentMessagesScreen(

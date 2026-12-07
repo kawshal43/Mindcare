@@ -83,6 +83,17 @@ class TestMindCareMessaging extends Fake implements MindCareMessaging {
   final Map<String, List<ChatMessage>> messages = {};
   List<RiskAlert> alerts = [];
   List<SessionBooking> sessions = [];
+  final Map<String, SessionNote> notes = {};
+  final Map<String, StreamController<SessionNote?>> _noteChanges = {};
+  Object? noteLoadError;
+  Object? noteSaveError;
+  Future<void>? pendingNoteLoad;
+  Future<void>? pendingNoteSave;
+  bool autoEmitNotes = true;
+  String noteOwnerId = 'counsellor-1';
+  final watchedNoteIds = <String>[];
+  final savedNoteIds = <String>[];
+  final savedSummaries = <String>[];
   final _sessionChanges = StreamController<List<SessionBooking>>.broadcast();
   final _alertChanges = StreamController<List<RiskAlert>>.broadcast();
   final Map<String, Conversation> conversationRecords = {};
@@ -302,6 +313,53 @@ class TestMindCareMessaging extends Fake implements MindCareMessaging {
     _sessionChanges.add(value);
   }
 
+  StreamController<SessionNote?> _noteController(String sessionId) {
+    return _noteChanges.putIfAbsent(
+        sessionId, () => StreamController<SessionNote?>.broadcast());
+  }
+
+  @override
+  Stream<SessionNote?> watchSessionNote(String sessionId) async* {
+    watchedNoteIds.add(sessionId);
+    if (pendingNoteLoad != null) await pendingNoteLoad;
+    if (noteLoadError != null) throw noteLoadError!;
+    yield notes[sessionId];
+    yield* _noteController(sessionId).stream;
+  }
+
+  @override
+  Future<void> saveSessionNote(String sessionId, String summary) async {
+    final ownerId = noteOwnerId;
+    savedNoteIds.add(sessionId);
+    savedSummaries.add(summary);
+    if (pendingNoteSave != null) await pendingNoteSave;
+    if (noteSaveError != null) throw noteSaveError!;
+    if (autoEmitNotes) {
+      emitNote(
+          sessionId,
+          SessionNote(
+            sessionId: sessionId,
+            counsellorId: ownerId,
+            summary: summary.trim(),
+            updatedAt: DateTime.now().toUtc(),
+          ));
+    }
+  }
+
+  void emitNote(String sessionId, SessionNote? note) {
+    if (note == null) {
+      notes.remove(sessionId);
+    } else {
+      notes[sessionId] = note;
+    }
+    _noteController(sessionId).add(note);
+  }
+
+  void emitNoteError(String sessionId) {
+    _noteController(sessionId)
+        .addError(StateError('Private note load details'));
+  }
+
   @override
   String createMessageId(String conversationId) => 'test-message-${_nextId++}';
 
@@ -376,6 +434,9 @@ class TestMindCareMessaging extends Fake implements MindCareMessaging {
     await _alertChanges.close();
     await _sessionChanges.close();
     for (final controller in _messageChanges.values) {
+      await controller.close();
+    }
+    for (final controller in _noteChanges.values) {
       await controller.close();
     }
   }

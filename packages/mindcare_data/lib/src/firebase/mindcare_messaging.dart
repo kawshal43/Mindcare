@@ -346,7 +346,8 @@ class MindCareMessaging {
     return _firestore
         .collection('sessionNotes')
         .doc(sessionId)
-        .snapshots()
+        .snapshots(includeMetadataChanges: true)
+        .where((snapshot) => !snapshot.metadata.hasPendingWrites)
         .map((snapshot) {
       final data = snapshot.data();
       if (data == null) return null;
@@ -359,8 +360,8 @@ class MindCareMessaging {
   }
 
   Future<void> saveSessionNote(String sessionId, String summary) async {
-    if (summary.length > 10000) {
-      throw StateError('Keep the note under 10000 characters.');
+    if (summary.trim().isEmpty || summary.length > 10000) {
+      throw StateError('Enter a note between 1 and 10000 characters.');
     }
     try {
       await _firestore.collection('sessionNotes').doc(sessionId).set({

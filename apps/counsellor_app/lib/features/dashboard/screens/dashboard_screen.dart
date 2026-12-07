@@ -25,6 +25,7 @@ class DashboardScreen extends StatelessWidget {
     required this.onOpenMessages,
     required this.onOpenNotes,
     required this.onOpenAvailability,
+    this.notificationBell,
   });
 
   final String displayName;
@@ -42,6 +43,7 @@ class DashboardScreen extends StatelessWidget {
   final VoidCallback onOpenMessages;
   final VoidCallback onOpenNotes;
   final VoidCallback onOpenAvailability;
+  final Widget? notificationBell;
 
   String _twoDigits(int value) {
     if (value < 10) {
@@ -65,6 +67,7 @@ class DashboardScreen extends StatelessWidget {
             label: 'COUNSELLOR HOME',
             title: 'Hello, $displayName',
             subtitle: 'A calm, organised space for support.',
+            trailing: notificationBell,
           ),
           const SizedBox(height: 24),
           const NoticeBanner(

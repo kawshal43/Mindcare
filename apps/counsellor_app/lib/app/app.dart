@@ -12,10 +12,12 @@ class MindCareCounsellorApp extends StatefulWidget {
     super.key,
     this.auth,
     this.messaging,
+    this.push,
   });
 
   final MindCareAuth? auth;
   final MindCareMessaging? messaging;
+  final MindCarePush? push;
 
   @override
   State<MindCareCounsellorApp> createState() => _MindCareCounsellorAppState();
@@ -189,6 +191,7 @@ class _MindCareCounsellorAppState extends State<MindCareCounsellorApp> {
                 profile: profile,
                 auth: _auth,
                 messaging: widget.messaging,
+                push: widget.push,
                 onSignOut: _auth.signOut,
               );
             },

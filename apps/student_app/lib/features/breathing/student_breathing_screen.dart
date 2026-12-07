@@ -181,11 +181,11 @@ class _StudentBreathingScreenState extends State<StudentBreathingScreen>
                                 children: [
                                   Text('Session',
                                       style: TextStyle(
-                                          fontSize: 10, color: Colors.white70)),
+                                          fontSize: 12, color: Colors.white70)),
                                   SizedBox(height: 5),
                                   Text('10 cycles · 2 min',
                                       style: TextStyle(
-                                          fontSize: 12,
+                                          fontSize: 14,
                                           fontWeight: FontWeight.w600,
                                           color: Colors.white)),
                                 ]),
@@ -194,11 +194,11 @@ class _StudentBreathingScreenState extends State<StudentBreathingScreen>
                                 children: [
                                   const Text('Progress',
                                       style: TextStyle(
-                                          fontSize: 10, color: Colors.white70)),
+                                          fontSize: 12, color: Colors.white70)),
                                   const SizedBox(height: 5),
                                   Text('${_seconds ~/ 12} / 10 cycles',
                                       style: const TextStyle(
-                                          fontSize: 12,
+                                          fontSize: 14,
                                           fontWeight: FontWeight.w600,
                                           color: Colors.white)),
                                 ]),

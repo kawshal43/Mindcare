@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:mindcare_core/mindcare_core.dart';
 
 import '../../shared/admin_models.dart';
 
@@ -12,32 +13,40 @@ class AdminUserDirectory {
 
   Stream<List<SupportResource>> watchResources() {
     return _resources.orderBy('updatedAt', descending: true).snapshots().map(
-          (snapshot) => [
-            for (final doc in snapshot.docs)
-              if (doc.data()['updatedAt'] is Timestamp)
-                SupportResource(
-                  id: doc.id,
-                  title: doc.data()['title'] as String,
-                  description: doc.data()['description'] as String,
-                  category: doc.data()['category'] as String,
-                  link: doc.data()['link'] as String,
-                  published: doc.data()['published'] as bool,
-                  updatedDateLabel: formatAdminDate(
-                      (doc.data()['updatedAt'] as Timestamp).toDate()),
-                ),
-          ],
-        );
+      (snapshot) {
+        final resources = <SupportResource>[];
+        for (final doc in snapshot.docs) {
+          final data = doc.data();
+          final updatedAt = data['updatedAt'];
+          if (updatedAt is! Timestamp) continue;
+          final resource = SupportResourceData.fromMap(data);
+          resources.add(SupportResource(
+            id: doc.id,
+            title: resource.title,
+            description: resource.description,
+            category: resource.category,
+            link: resource.link,
+            published: resource.published,
+            updatedDateLabel: formatAdminDate(updatedAt.toDate()),
+          ));
+        }
+        return resources;
+      },
+    );
   }
 
   Future<void> saveResource(SupportResource resource) {
     final doc =
         resource.id.isEmpty ? _resources.doc() : _resources.doc(resource.id);
+    final data = SupportResourceData(
+      title: resource.title,
+      description: resource.description,
+      category: resource.category,
+      link: resource.link,
+      published: resource.published,
+    );
     return doc.set({
-      'title': resource.title,
-      'description': resource.description,
-      'category': resource.category,
-      'link': resource.link,
-      'published': resource.published,
+      ...data.toMap(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
   }

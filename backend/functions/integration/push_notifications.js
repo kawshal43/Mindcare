@@ -22,7 +22,7 @@ function uidFor(name) {
 }
 
 function requestFor(name, data) {
-  return { auth: { uid: uidFor(name), token: {} }, data };
+  return { auth: { uid: uidFor(name), token: { auth_time: Math.floor(Date.now() / 1000) } }, data };
 }
 
 async function clearDevices(name) {

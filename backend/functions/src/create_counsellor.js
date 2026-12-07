@@ -1,6 +1,7 @@
 const { createHash } = require('node:crypto');
 const { FieldValue, Timestamp } = require('firebase-admin/firestore');
 const { HttpsError } = require('firebase-functions/v2/https');
+const { authValidAfterSeconds } = require('./auth_session');
 
 async function requireAdmin(request, auth) {
   if (!request.auth) {
@@ -113,6 +114,7 @@ async function createCounsellorAccount(request, auth, firestore) {
           displayName: current.exists ? current.data().fullName : fullName,
           role: 'counsellor',
           status,
+          authValidAfterSeconds: authValidAfterSeconds(user),
           anonymousChat: true,
           notificationsEnabled: false,
           isOnDuty: false,

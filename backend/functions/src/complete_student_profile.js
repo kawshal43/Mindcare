@@ -2,6 +2,7 @@ const { getApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { FieldValue, getFirestore } = require('firebase-admin/firestore');
 const { HttpsError } = require('firebase-functions/v2/https');
+const { requireCurrentSession } = require('./auth_session');
 
 function checkStudentEmail(email, emailVerified, isDemoEnvironment, settings) {
   if (typeof email !== 'string') {
@@ -88,6 +89,7 @@ async function completeStudentProfile(request) {
   if (account.customClaims?.role && account.customClaims.role !== 'student') {
     throw new HttpsError('permission-denied', 'This account cannot register as a student.');
   }
+  const validAfterSeconds = requireCurrentSession(request, account);
 
   const firestore = getFirestore();
   const profileReference = firestore.collection('userProfiles').doc(uid);
@@ -110,6 +112,7 @@ async function completeStudentProfile(request) {
       && (directoryAccount.role !== 'student' || directoryAccount.status !== 'active')) {
       throw new HttpsError('permission-denied', 'This account cannot register as a student.');
     }
+    requireCurrentSession(request, account, profile);
 
     let registrationSettings;
     if (!isDemoEnvironment) {
@@ -130,6 +133,7 @@ async function completeStudentProfile(request) {
         displayName,
         role: 'student',
         status: 'active',
+        authValidAfterSeconds: validAfterSeconds,
         anonymousChat: true,
         notificationsEnabled: false,
         isOnDuty: false,

@@ -97,6 +97,7 @@ test('provisions counsellors through the local Firebase emulators', { timeout: 1
       displayName: fixture.fullName,
       role: 'counsellor',
       status: 'active',
+      authValidAfterSeconds: Math.floor(Date.parse(user.tokensValidAfterTime) / 1000),
       anonymousChat: true,
       notificationsEnabled: false,
       isOnDuty: false,
@@ -148,6 +149,31 @@ test('provisions counsellors through the local Firebase emulators', { timeout: 1
     await profile.update({ role: 'student' });
     assert.equal((await callCreate(account, adminToken)).status, 400);
     assert.equal((await profile.get()).data().role, 'student');
+  });
+
+  await t.test('recovered counsellor profiles retain Auth revocation and do not lower an existing cutoff', async () => {
+    const account = { ...fixture, email: 'cutoff-recovery@example.com' };
+    const uid = 'counsellor-' + createHash('sha256').update(account.email).digest('hex');
+    await auth.createUser({ uid, email: account.email, password: account.password, displayName: account.fullName });
+    const oldToken = await signIn(account.email);
+    await new Promise((resolve) => setTimeout(resolve, 1300));
+    await auth.revokeRefreshTokens(uid);
+    assert.equal((await callCreate(account, adminToken)).status, 200);
+    const cutoff = Math.floor(Date.parse((await auth.getUser(uid)).tokensValidAfterTime) / 1000);
+    const profile = firestore.collection('userProfiles').doc(uid);
+    assert.equal((await profile.get()).data().authValidAfterSeconds, cutoff);
+    const conversation = firestore.collection('conversations').doc('cutoff-recovery');
+    await conversation.set({ counsellorId: uid, studentId: ordinary.uid });
+    async function readConversation(token) {
+      return fetch(`http://${firestoreHost}/v1/projects/${projectId}/databases/(default)/documents/conversations/${conversation.id}`, {
+        headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000),
+      });
+    }
+    assert.equal((await readConversation(oldToken)).status, 403);
+    assert.equal((await readConversation(await signIn(account.email))).status, 200);
+    await profile.update({ authValidAfterSeconds: cutoff + 10 });
+    assert.equal((await callCreate(account, adminToken)).status, 200);
+    assert.equal((await profile.get()).data().authValidAfterSeconds, cutoff + 10);
   });
 
   await t.test('preserves an existing non-counsellor email and rejects a stale admin claim', async () => {

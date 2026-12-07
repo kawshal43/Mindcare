@@ -68,6 +68,7 @@ test('profile completion rejects invalid names and client-supplied access fields
     { displayName: 'x'.repeat(81) },
     { displayName: 'Sample Student', role: 'counsellor' },
     { displayName: 'Sample Student', status: 'active' },
+    { displayName: 'Sample Student', authValidAfterSeconds: 0 },
   ];
   for (const data of invalidRequests) {
     await assert.rejects(

@@ -2,6 +2,7 @@ const { randomUUID } = require('node:crypto');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore, FieldValue, Timestamp } = require('firebase-admin/firestore');
 const { HttpsError, onCall } = require('firebase-functions/v2/https');
+const { authValidAfterSeconds, profileAuthValidAfterSeconds } = require('./auth_session');
 
 const lockDurationMs = 120000;
 const supportedRoles = ['student', 'counsellor'];
@@ -80,7 +81,7 @@ async function setAccountStatus(request, auth, firestore) {
     verifyDirectoryAccount(record, user);
     verifyProfile((await profile.get()).data(), record.role);
 
-    const syncStatus = () => firestore.runTransaction(async (transaction) => {
+    const syncStatus = (validAfterSeconds) => firestore.runTransaction(async (transaction) => {
       const currentLock = await transaction.get(lock);
       const directory = await transaction.get(account);
       const currentProfile = await transaction.get(profile);
@@ -99,7 +100,13 @@ async function setAccountStatus(request, auth, firestore) {
       }
       transaction.update(account, { status });
       if (currentProfile.exists) {
-        transaction.update(profile, { status });
+        const changes = { status };
+        if (status === 'active') {
+          changes.authValidAfterSeconds = Math.max(
+            profileAuthValidAfterSeconds(currentProfile.data()), validAfterSeconds,
+          );
+        }
+        transaction.update(profile, changes);
       }
     });
 
@@ -115,7 +122,8 @@ async function setAccountStatus(request, auth, firestore) {
         await auth.revokeRefreshTokens(uid);
         await auth.updateUser(uid, { disabled: false });
       }
-      await syncStatus();
+      const currentUser = await auth.getUser(uid);
+      await syncStatus(authValidAfterSeconds(currentUser));
     }
     return { uid, status };
   } catch (error) {

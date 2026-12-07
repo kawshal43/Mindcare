@@ -10,6 +10,7 @@ const {
 const {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -228,8 +229,80 @@ function sampleProfile(role = 'student', status = 'active') {
 }
 
 function userDatabase(uid, claims = {}) {
-  return testEnvironment.authenticatedContext(uid, claims).firestore();
+  return testEnvironment.authenticatedContext(uid, {
+    auth_time: Math.floor(Date.now() / 1000), ...claims,
+  }).firestore();
 }
+
+test('a stored cutoff rejects old clinical sessions without blocking fresh ones or status reads', async () => {
+  const cutoff = Math.floor(Date.now() / 1000);
+  await seedSessionForNotes('cutoff-note-demo', 'scheduled');
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    for (const uid of ['student-demo', 'counsellor-demo']) {
+      await updateDoc(doc(context.firestore(), `userProfiles/${uid}`), { authValidAfterSeconds: cutoff });
+    }
+    await setDoc(doc(context.firestore(), 'userProfiles/student-demo/dailyMoods/cutoff-day'), { score: 3 });
+    await setDoc(doc(context.firestore(), 'userProfiles/student-demo/journals/cutoff-entry'), {
+      title: 'Synthetic fixture', body: 'Synthetic private record', mood: -1,
+      createdAt: Timestamp.now(), updatedAt: Timestamp.now(),
+    });
+  });
+  for (const [uid, role] of [['student-demo', 'student'], ['counsellor-demo', 'counsellor']]) {
+    const stale = userDatabase(uid, { auth_time: cutoff - 1 });
+    const fresh = userDatabase(uid, { auth_time: cutoff });
+    const sharedPaths = ['conversations/conversation-demo', 'conversations/conversation-demo/messages/original-demo',
+      'sessionRequests/session-demo', `userNotifications/${uid}/items/notification-demo`, 'counsellorDirectory/counsellor-demo'];
+    const paths = role === 'student' ? [...sharedPaths, 'userProfiles/student-demo/dailyMoods/cutoff-day',
+      'userProfiles/student-demo/journals/cutoff-entry'] : [...sharedPaths, 'riskAlerts/alert-demo', 'sessionNotes/cutoff-note-demo'];
+    for (const path of paths) {
+      await assertFails(getDoc(doc(stale, path)));
+      await assertSucceeds(getDoc(doc(fresh, path)));
+    }
+    await assertSucceeds(getDoc(doc(stale, `userProfiles/${uid}`)));
+    await assertFails(updateDoc(doc(stale, `userProfiles/${uid}`), { notificationsEnabled: true }));
+    await assertFails(setDoc(doc(stale, 'conversations/conversation-demo/messages/stale-session'), {
+      senderId: uid, text: 'Rejected synthetic stale session.', sentAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(doc(stale, `userNotifications/${uid}/items/notification-demo`), { isRead: true }));
+    await assertFails(getDocs(query(collection(stale, 'sessionRequests'), where(`${role}Id`, '==', uid), orderBy('requestedStart'))));
+    await assertSucceeds(updateDoc(doc(fresh, `userNotifications/${uid}/items/notification-demo`), { isRead: true }));
+  }
+  await assertFails(updateDoc(doc(userDatabase('student-demo', { auth_time: cutoff - 1 }),
+    'userProfiles/student-demo/journals/cutoff-entry'), { body: 'Rejected edit', updatedAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(userDatabase('counsellor-demo', { auth_time: cutoff - 1 }), 'sessionNotes/cutoff-note-demo'), {
+    sessionId: 'cutoff-note-demo', counsellorId: 'counsellor-demo', summary: 'Rejected note.', updatedAt: serverTimestamp(),
+  }));
+});
+
+test('clients cannot add, lower, raise or remove the server-owned session cutoff', async () => {
+  const owner = userDatabase('student-demo');
+  const reference = doc(owner, 'userProfiles/student-demo');
+  await assertFails(updateDoc(reference, { authValidAfterSeconds: 0 }));
+  const cutoff = Math.floor(Date.now() / 1000);
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), 'userProfiles/student-demo'), { authValidAfterSeconds: cutoff });
+  });
+  for (const value of [0, cutoff + 1, deleteField(), 'invalid']) {
+    await assertFails(updateDoc(reference, { authValidAfterSeconds: value }));
+  }
+  await assertSucceeds(updateDoc(reference, { displayName: 'Synthetic current owner' }));
+});
+
+test('malformed cutoff metadata or auth times fail closed while legacy profiles still work', async () => {
+  await assertSucceeds(getDoc(doc(userDatabase('student-demo'), 'conversations/conversation-demo')));
+  for (const value of ['invalid', null, -1, 1.5]) {
+    await testEnvironment.withSecurityRulesDisabled(async (context) => {
+      await updateDoc(doc(context.firestore(), 'userProfiles/student-demo'), { authValidAfterSeconds: value });
+    });
+    await assertFails(getDoc(doc(userDatabase('student-demo'), 'conversations/conversation-demo')));
+  }
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), 'userProfiles/student-demo'), { authValidAfterSeconds: 0 });
+  });
+  for (const value of ['invalid', null, -1, 1.5]) {
+    await assertFails(getDoc(doc(userDatabase('student-demo', { auth_time: value }), 'conversations/conversation-demo')));
+  }
+});
 
 async function seedSessionForNotes(sessionId, status, withNote = true) {
   await testEnvironment.withSecurityRulesDisabled(async (context) => {

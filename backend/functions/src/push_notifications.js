@@ -6,6 +6,7 @@ const { getMessaging } = require('firebase-admin/messaging');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { requireActiveUser } = require('./access');
 const { activeAdminAccount, requireActiveAdmin } = require('./admin_access');
+const { requireCurrentSession } = require('./auth_session');
 
 const registrationMaximumAgeMs = 30 * 24 * 60 * 60 * 1000;
 const unfinishedAttemptMaximumAgeMs = 5 * 60 * 1000;
@@ -91,13 +92,23 @@ async function unregisterDevice(request) {
     throw new HttpsError('unauthenticated', 'Sign in before removing a device registration.');
   }
   const installationId = installationIdFrom(request.data, false);
+  let account;
+  try {
+    account = await getAuth().getUser(uid);
+  } catch (error) {
+    if (error.code === 'auth/user-not-found') {
+      throw new HttpsError('unauthenticated', 'Sign in again to continue.');
+    }
+    throw new HttpsError('unavailable', 'Could not verify this session. Please retry.');
+  }
+  requireCurrentSession(request, account);
   const reference = getFirestore().collection('deviceRegistrations').doc(deviceKeyFor(installationId));
   return getFirestore().runTransaction(async (transaction) => {
     const snapshot = await transaction.get(reference);
     if (!snapshot.exists || snapshot.data().uid !== uid) {
       return { removed: false };
     }
-    // Disabled owners may still remove their own registration during sign-out.
+    // Disabled owners can clean up while their authenticated session is unrevoked.
     transaction.delete(reference);
     return { removed: true };
   });

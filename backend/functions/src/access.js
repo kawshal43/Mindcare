@@ -1,6 +1,7 @@
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore } = require('firebase-admin/firestore');
 const { HttpsError } = require('firebase-functions/v2/https');
+const { requireCurrentSession } = require('./auth_session');
 
 async function requireActiveUser(request, requiredRole) {
   const uid = request.auth?.uid;
@@ -21,6 +22,7 @@ async function requireActiveUser(request, requiredRole) {
     || request.auth.token?.admin === true) {
     throw new HttpsError('permission-denied', 'This account cannot use support services.');
   }
+  requireCurrentSession(request, account);
 
   const snapshot = await getFirestore().collection('userProfiles').doc(uid).get();
   const profile = snapshot.data();
@@ -29,6 +31,7 @@ async function requireActiveUser(request, requiredRole) {
     || (requiredRole && profile.role !== requiredRole)) {
     throw new HttpsError('permission-denied', 'This account cannot perform that action.');
   }
+  requireCurrentSession(request, account, profile);
   return { uid, profile };
 }
 

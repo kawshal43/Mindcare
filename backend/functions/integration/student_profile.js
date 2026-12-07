@@ -18,11 +18,12 @@ const accountNames = [
   'admin',
   'external',
   'concurrent',
+  'revoked',
 ];
 
 function requestFor(name, displayName = 'Sample Registered Student') {
   return {
-    auth: { uid: `registration-${name}-demo`, token: {} },
+    auth: { uid: `registration-${name}-demo`, token: { auth_time: Math.floor(Date.now() / 1000) } },
     data: { displayName },
   };
 }
@@ -84,6 +85,7 @@ test('creates only a student profile and matching administrative directory recor
     displayName: 'Sample Registered Student',
     role: 'student',
     status: 'active',
+    authValidAfterSeconds: Math.floor(Date.parse((await auth.getUser(result.uid)).tokensValidAfterTime) / 1000),
     anonymousChat: true,
     notificationsEnabled: false,
     isOnDuty: false,
@@ -113,6 +115,30 @@ test('retry does not overwrite an existing name, preferences or creation timesta
     savedDirectory.data().createdAt.toMillis(),
     originalDirectory.data().createdAt.toMillis(),
   );
+});
+
+test('revoked registration sessions cannot create a missing profile and a fresh session can', async () => {
+  const oldRequest = requestFor('revoked');
+  await new Promise((resolve) => setTimeout(resolve, 1300));
+  await auth.revokeRefreshTokens(oldRequest.auth.uid);
+  await assert.rejects(completeStudentProfile(oldRequest), { code: 'unauthenticated' });
+  assert.equal((await firestore.collection('userProfiles').doc(oldRequest.auth.uid).get()).exists, false);
+  assert.equal((await firestore.collection('accountDirectory').doc(oldRequest.auth.uid).get()).exists, false);
+  const result = await completeStudentProfile(requestFor('revoked'));
+  assert.equal(result.profileCreated, true);
+});
+
+test('profile completion does not bypass a newer or malformed stored session cutoff', async () => {
+  const reference = firestore.collection('userProfiles').doc('registration-existing-demo');
+  const original = await reference.get();
+  try {
+    await reference.update({ authValidAfterSeconds: Math.floor(Date.now() / 1000) + 60 });
+    await assert.rejects(completeStudentProfile(requestFor('existing')), { code: 'unauthenticated' });
+    await reference.update({ authValidAfterSeconds: 'invalid' });
+    await assert.rejects(completeStudentProfile(requestFor('existing')), { code: 'failed-precondition' });
+  } finally {
+    await reference.set(original.data());
+  }
 });
 
 test('concurrent retries create one profile without overwriting its winning name', async () => {

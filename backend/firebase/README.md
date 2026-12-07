@@ -299,3 +299,21 @@ Message processing uses stable IDs and a transaction to prevent duplicate alerts
 Handled permanent outcomes, including malformed detector configuration, are recorded and returned normally; enabling retries does not automatically repair settings or rescan old messages. Likewise, no automatic push replay overrides a receipt or guesses whether a previous network send succeeded. The existing five-minute stale-claim check runs only if another invocation occurs; it is not a background recovery timer.
 
 Helper tests manually invoke duplicate handlers and verify the stable outcomes. Emulator HTTP tests verify normal callable/trigger wiring, but do not establish production Eventarc retry timing, exactly-once external delivery or immediate human support. Any later operational replay procedure needs to preserve original event/message identities and respect stored processing/delivery decisions.
+
+## Clinical session revocation
+
+Clinical callables compare the authenticated token's `auth_time` with the current Firebase Auth `tokensValidAfterTime`. Profile completion makes the same check before creating a missing profile. Device unregistration checks the actual Auth session without requiring a role or active profile, so an unrevoked disabled owner can still clean up; a revoked token cannot delete a newly registered device. After re-enabling an account, sign out and sign in again, or reauthenticate. Reloading its profile does not establish a fresh session; the old session may see its active status while protected data remains denied.
+
+Student registration and counsellor provisioning/recovery initialize a server-owned `userProfiles/{uid}.authValidAfterSeconds` value from Auth. Re-enabling an account writes the greater of its existing cutoff and the current Auth cutoff in the same Firestore transaction as the active status. Rules compare clinical sessions with this cutoff. Clients cannot add, lower, raise or remove it. Malformed stored values fail closed. Disabled or stale owners may still get their own profile status, but cannot use clinical collections with an old session. Admin claims remain excluded from clinical data.
+
+An absent field remains compatible with older profiles by using zero. No automatic migration or live backfill runs. Before relying on rules-based revocation for existing live accounts, the project owner must deliberately synchronize their cutoffs from actual Auth records. Password changes or revocations made outside the trusted status workflow also need that metadata synchronized for direct Firestore access; callable checks always use current Auth. Cutoffs use Auth's second precision and do not cancel work already accepted before revocation. See the [Firebase session guidance](https://firebase.google.com/docs/auth/admin/manage-sessions#detect_id_token_revocation).
+
+With an isolated full emulator suite, test actual old/fresh-token HTTP and Firestore access, monotonic status retries, device cleanup and password reauthentication using owned synthetic accounts:
+
+```powershell
+$env:GCLOUD_PROJECT = 'demo-mindcare'
+$env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
+$env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080'
+$env:FUNCTIONS_EMULATOR_HOST = '127.0.0.1:5001'
+node --test backend/functions/integration/auth_session_runtime.js
+```

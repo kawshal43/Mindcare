@@ -73,7 +73,8 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Could not save your mood. Please try again.'),
+          content: Text(
+              'Could not save your mood. Check your connection and tap Save again.'),
         ));
       }
     } finally {
@@ -161,7 +162,7 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
                           child: Semantics(
                             selected: selected,
                             button: true,
-                            label: mood.label,
+                            label: '${mood.label}, ${mood.score} out of 5',
                             child: Material(
                               color: color,
                               borderRadius: BorderRadius.circular(16),
@@ -188,12 +189,14 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
                                     children: [
                                       Icon(icon, size: 24, color: Colors.white),
                                       const SizedBox(height: 8),
-                                      Text(mood.label,
-                                          textAlign: TextAlign.center,
-                                          style: const TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w600,
-                                              color: Colors.white)),
+                                      ExcludeSemantics(
+                                        child: Text(mood.label,
+                                            textAlign: TextAlign.center,
+                                            style: const TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                color: Colors.white)),
+                                      ),
                                     ],
                                   ),
                                 ),
@@ -239,7 +242,8 @@ class _StudentMoodScreenState extends State<StudentMoodScreen> {
                     style:
                         const TextStyle(fontSize: 13, color: Color(0xFF14223B)),
                     decoration: InputDecoration(
-                      hintText: "What's on your mind? (Optional)",
+                      labelText: 'Reflection (optional)',
+                      hintText: "What's on your mind?",
                       errorText: _reflectionError,
                       errorMaxLines: 2,
                       hintStyle: const TextStyle(

@@ -224,8 +224,10 @@ class _StudentBreathingScreenState extends State<StudentBreathingScreen>
                             fontWeight: FontWeight.w600,
                             color: Color(0xFF14223B))),
                     Text('10 cycles',
-                        style:
-                            TextStyle(fontSize: 11, color: Color(0xFF1469FF))),
+                        style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF1469FF))),
                   ]),
               const SizedBox(height: 12),
               LayoutBuilder(builder: (context, constraints) {

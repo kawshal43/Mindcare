@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
-import '../../app/theme.dart';
 
 class CodeAvatar extends StatelessWidget {
   const CodeAvatar({
     super.key,
     required this.code,
-    this.backgroundColor = AppColors.softBlue,
-    this.textColor = AppColors.textDark,
+    this.backgroundColor = const Color(0xFFEAF1FF),
+    this.textColor = const Color(0xFF10233D),
     this.size = 48,
     this.fontSize = 14,
   });

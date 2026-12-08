@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
-import '../../app/theme.dart';
 
 class PillButton extends StatelessWidget {
   const PillButton({
     super.key,
     required this.text,
     required this.onPressed,
-    this.backgroundColor = AppColors.buttonBlue,
-    this.textColor = AppColors.surface,
+    this.backgroundColor = const Color(0xFF3670E8),
+    this.textColor = const Color(0xFFFFFFFF),
     this.height = 52,
     this.fontSize = 15,
   });

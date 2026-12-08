@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../app/admin_theme.dart';
 import 'admin_models.dart';
 import 'status_badge.dart';
 
@@ -85,11 +84,11 @@ class _AdminShellState extends State<AdminShell> {
 
         return Scaffold(
           key: _scaffoldKey,
-          backgroundColor: AdminTheme.pageBackground,
+          backgroundColor: const Color(0xFFF6F8FB),
           drawer: isWideScreen
               ? null
               : Drawer(
-                  backgroundColor: AdminTheme.surfaceWhite,
+                  backgroundColor: const Color(0xFFFFFFFF),
                   child: sidebar,
                 ),
           body: Row(
@@ -98,7 +97,7 @@ class _AdminShellState extends State<AdminShell> {
                 Container(
                   width: 240,
                   decoration: const BoxDecoration(
-                    color: AdminTheme.surfaceWhite,
+                    color: Color(0xFFFFFFFF),
                     borderRadius: BorderRadius.horizontal(
                       right: Radius.circular(24),
                     ),
@@ -141,10 +140,10 @@ class _AdminShellState extends State<AdminShell> {
                               width: 310,
                               height: double.infinity,
                               decoration: const BoxDecoration(
-                                color: AdminTheme.surfaceWhite,
+                                color: Color(0xFFFFFFFF),
                                 border: Border(
                                   left: BorderSide(
-                                    color: AdminTheme.borderColor,
+                                    color: Color(0xFFE4E9F2),
                                   ),
                                 ),
                               ),
@@ -171,9 +170,9 @@ class _AdminShellState extends State<AdminShell> {
       height: 60,
       padding: const EdgeInsets.symmetric(horizontal: 24),
       decoration: const BoxDecoration(
-        color: AdminTheme.pageBackground,
+        color: Color(0xFFF6F8FB),
         border: Border(
-          bottom: BorderSide(color: AdminTheme.borderColor),
+          bottom: BorderSide(color: Color(0xFFE4E9F2)),
         ),
       ),
       child: Row(
@@ -193,7 +192,7 @@ class _AdminShellState extends State<AdminShell> {
             style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: AdminTheme.textPrimary,
+              color: Color(0xFF14213D),
             ),
           )),
           IconButton(
@@ -303,7 +302,7 @@ class _AdminShellState extends State<AdminShell> {
             Tooltip(
               message: 'Update profile',
               child: Material(
-                color: AdminTheme.subtleSurface,
+                color: const Color(0xFFF3F5F9),
                 borderRadius: BorderRadius.circular(24),
                 child: InkWell(
                   onTap: () => _openEditProfileDialog(closeDrawer: isDrawer),
@@ -331,14 +330,14 @@ class _AdminShellState extends State<AdminShell> {
                                 style: const TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
-                                  color: AdminTheme.textPrimary,
+                                  color: Color(0xFF14213D),
                                 ),
                               ),
                               const Text(
                                 'Administrator',
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: AdminTheme.textSecondary,
+                                  color: Color(0xFF64748B),
                                 ),
                               ),
                             ],
@@ -347,7 +346,7 @@ class _AdminShellState extends State<AdminShell> {
                         const Icon(
                           Icons.edit_outlined,
                           size: 16,
-                          color: AdminTheme.textSecondary,
+                          color: Color(0xFF64748B),
                         ),
                       ],
                     ),
@@ -371,7 +370,7 @@ class _AdminShellState extends State<AdminShell> {
                     Icon(
                       Icons.logout,
                       size: 18,
-                      color: AdminTheme.textSecondary,
+                      color: Color(0xFF64748B),
                     ),
                     SizedBox(width: 10),
                     Text(
@@ -379,7 +378,7 @@ class _AdminShellState extends State<AdminShell> {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: AdminTheme.textSecondary,
+                        color: Color(0xFF64748B),
                       ),
                     ),
                   ],
@@ -408,10 +407,10 @@ class _SidebarNavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textColor = isSelected ? Colors.white : AdminTheme.textSecondary;
+    final textColor = isSelected ? Colors.white : const Color(0xFF64748B);
 
     return Material(
-      color: isSelected ? AdminTheme.primaryBlue : Colors.transparent,
+      color: isSelected ? const Color(0xFF0A66FF) : Colors.transparent,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         onTap: onTap,
@@ -460,7 +459,7 @@ class _SidebarExpandableGroup extends StatelessWidget {
     final backgroundColor =
         isHighlighted ? const Color(0xFFE5E7EB) : Colors.transparent;
     final foregroundColor =
-        isHighlighted ? AdminTheme.textPrimary : AdminTheme.textSecondary;
+        isHighlighted ? const Color(0xFF14213D) : const Color(0xFF64748B);
 
     return Material(
       color: backgroundColor,
@@ -511,7 +510,7 @@ class _SidebarSubNavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: isSelected ? AdminTheme.primaryBlue : Colors.transparent,
+      color: isSelected ? const Color(0xFF0A66FF) : Colors.transparent,
       borderRadius: BorderRadius.circular(10),
       child: InkWell(
         onTap: onTap,
@@ -524,7 +523,7 @@ class _SidebarSubNavItem extends StatelessWidget {
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: isSelected ? Colors.white : AdminTheme.textSecondary,
+              color: isSelected ? Colors.white : const Color(0xFF64748B),
             ),
           ),
         ),

@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../../app/theme.dart';
 
 class StatusBadge extends StatelessWidget {
   const StatusBadge({
     super.key,
     required this.text,
     required this.backgroundColor,
-    this.textColor = AppColors.textDark,
+    this.textColor = const Color(0xFF10233D),
     this.horizontalPadding = 16,
     this.verticalPadding = 7,
     this.fontSize = 11,

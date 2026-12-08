@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../app/admin_theme.dart';
 import '../../shared/admin_models.dart';
 import '../../shared/status_badge.dart';
 
@@ -83,7 +82,7 @@ class AdminDashboardScreen extends StatelessWidget {
           style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w700,
-            color: AdminTheme.textPrimary,
+            color: Color(0xFF14213D),
           ),
         ),
         const SizedBox(height: 14),
@@ -107,7 +106,7 @@ class AdminDashboardScreen extends StatelessWidget {
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
-                color: AdminTheme.textPrimary,
+                color: Color(0xFF14213D),
               ),
             ),
             const SizedBox(height: 2),
@@ -116,7 +115,7 @@ class AdminDashboardScreen extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w500,
-                color: AdminTheme.textPrimary,
+                color: Color(0xFF14213D),
               ),
             ),
           ],
@@ -144,14 +143,14 @@ class AdminDashboardScreen extends StatelessWidget {
         label: 'Total Students',
         value: totalStudents?.toString() ?? '—',
         subtitle: 'Self-registered',
-        color: AdminTheme.accentPurple,
+        color: const Color(0xFF8B6CF6),
       ),
       _StatCard(
         icon: Icons.people_outline,
         label: 'Total Counsellors',
         value: totalCounsellors?.toString() ?? '—',
         subtitle: 'Admin-created',
-        color: AdminTheme.accentGreen,
+        color: const Color(0xFF56CC2D),
       ),
       _StatCard(
         icon: Icons.verified_user_outlined,
@@ -160,14 +159,14 @@ class AdminDashboardScreen extends StatelessWidget {
         subtitle: totalAccounts == null
             ? 'Count unavailable'
             : 'Of $totalAccounts total',
-        color: AdminTheme.accentOrange,
+        color: const Color(0xFFF79438),
       ),
       _StatCard(
         icon: Icons.menu_book_outlined,
         label: 'Support Resources',
         value: '$totalResources',
         subtitle: '$publishedResources published',
-        color: AdminTheme.accentSkyBlue,
+        color: const Color(0xFF4C9CF6),
       ),
     ];
 
@@ -202,9 +201,9 @@ class AdminDashboardScreen extends StatelessWidget {
   Widget _buildRecentCounsellorsCard(List<AdminUser> recentCounsellors) {
     return Container(
       decoration: BoxDecoration(
-        color: AdminTheme.surfaceWhite,
+        color: const Color(0xFFFFFFFF),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AdminTheme.borderColor),
+        border: Border.all(color: const Color(0xFFE4E9F2)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -219,7 +218,7 @@ class AdminDashboardScreen extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      color: AdminTheme.textPrimary,
+                      color: Color(0xFF14213D),
                     ),
                   ),
                 ),
@@ -233,14 +232,14 @@ class AdminDashboardScreen extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: AdminTheme.textPrimary,
+                          color: Color(0xFF14213D),
                         ),
                       ),
                       SizedBox(width: 4),
                       Icon(
                         Icons.chevron_right,
                         size: 18,
-                        color: AdminTheme.textPrimary,
+                        color: Color(0xFF14213D),
                       ),
                     ],
                   ),
@@ -253,7 +252,7 @@ class AdminDashboardScreen extends StatelessWidget {
               padding: const EdgeInsets.all(24),
               child: Text(
                 userListMessage ?? 'No counsellors created yet.',
-                style: const TextStyle(color: AdminTheme.textSecondary),
+                style: const TextStyle(color: Color(0xFF64748B)),
               ),
             )
           else
@@ -270,7 +269,7 @@ class AdminDashboardScreen extends StatelessWidget {
                       dataRowMinHeight: 58,
                       dataRowMaxHeight: 62,
                       headingRowColor: WidgetStateProperty.all(
-                        AdminTheme.subtleSurface,
+                        const Color(0xFFF3F5F9),
                       ),
                       dividerThickness: 0.6,
                       columns: const [
@@ -280,7 +279,7 @@ class AdminDashboardScreen extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: AdminTheme.textSecondary,
+                              color: Color(0xFF64748B),
                             ),
                           ),
                         ),
@@ -290,7 +289,7 @@ class AdminDashboardScreen extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: AdminTheme.textSecondary,
+                              color: Color(0xFF64748B),
                             ),
                           ),
                         ),
@@ -300,7 +299,7 @@ class AdminDashboardScreen extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: AdminTheme.textSecondary,
+                              color: Color(0xFF64748B),
                             ),
                           ),
                         ),
@@ -310,7 +309,7 @@ class AdminDashboardScreen extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: AdminTheme.textSecondary,
+                              color: Color(0xFF64748B),
                             ),
                           ),
                         ),
@@ -320,7 +319,7 @@ class AdminDashboardScreen extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: AdminTheme.textSecondary,
+                              color: Color(0xFF64748B),
                             ),
                           ),
                         ),
@@ -342,7 +341,7 @@ class AdminDashboardScreen extends StatelessWidget {
                                       counsellor.fullName,
                                       style: const TextStyle(
                                         fontWeight: FontWeight.w700,
-                                        color: AdminTheme.textPrimary,
+                                        color: Color(0xFF14213D),
                                       ),
                                     ),
                                   ],
@@ -352,7 +351,7 @@ class AdminDashboardScreen extends StatelessWidget {
                                 Text(
                                   counsellor.email,
                                   style: const TextStyle(
-                                    color: AdminTheme.textSecondary,
+                                    color: Color(0xFF64748B),
                                   ),
                                 ),
                               ),
@@ -361,7 +360,7 @@ class AdminDashboardScreen extends StatelessWidget {
                                 Text(
                                   counsellor.createdDateLabel,
                                   style: const TextStyle(
-                                    color: AdminTheme.textSecondary,
+                                    color: Color(0xFF64748B),
                                   ),
                                 ),
                               ),
@@ -373,7 +372,7 @@ class AdminDashboardScreen extends StatelessWidget {
                                     'Manage',
                                     style: TextStyle(
                                       fontWeight: FontWeight.w700,
-                                      color: AdminTheme.textPrimary,
+                                      color: Color(0xFF14213D),
                                     ),
                                   ),
                                 ),
@@ -524,7 +523,7 @@ class _QuickActionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AdminTheme.surfaceWhite,
+      color: const Color(0xFFFFFFFF),
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onTap,
@@ -533,19 +532,19 @@ class _QuickActionCard extends StatelessWidget {
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AdminTheme.borderColor),
+            border: Border.all(color: const Color(0xFFE4E9F2)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, size: 20, color: AdminTheme.textPrimary),
+              Icon(icon, size: 20, color: const Color(0xFF14213D)),
               const SizedBox(height: 12),
               Text(
                 title,
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: AdminTheme.textPrimary,
+                  color: Color(0xFF14213D),
                 ),
               ),
               const SizedBox(height: 4),
@@ -553,7 +552,7 @@ class _QuickActionCard extends StatelessWidget {
                 subtitle,
                 style: const TextStyle(
                   fontSize: 11,
-                  color: AdminTheme.textSecondary,
+                  color: Color(0xFF64748B),
                 ),
               ),
             ],

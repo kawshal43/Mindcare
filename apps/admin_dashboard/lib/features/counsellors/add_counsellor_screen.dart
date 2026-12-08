@@ -1,7 +1,6 @@
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 
-import '../../app/admin_theme.dart';
 
 /// Counsellor account creation form matching "Add Counsellor • Simple".
 class AddCounsellorScreen extends StatefulWidget {
@@ -134,7 +133,7 @@ class _AddCounsellorScreenState extends State<AddCounsellorScreen> {
           style: TextStyle(
             fontSize: 26,
             fontWeight: FontWeight.w800,
-            color: AdminTheme.textPrimary,
+            color: Color(0xFF14213D),
           ),
         ),
         const SizedBox(height: 6),
@@ -142,7 +141,7 @@ class _AddCounsellorScreenState extends State<AddCounsellorScreen> {
           'Create an account so a counsellor can sign in securely.',
           style: TextStyle(
             fontSize: 13,
-            color: AdminTheme.textSecondary,
+            color: Color(0xFF64748B),
           ),
         ),
         const SizedBox(height: 24),
@@ -178,9 +177,9 @@ class _AddCounsellorScreenState extends State<AddCounsellorScreen> {
     return Container(
       padding: const EdgeInsets.all(28),
       decoration: BoxDecoration(
-        color: AdminTheme.surfaceWhite,
+        color: const Color(0xFFFFFFFF),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AdminTheme.borderColor),
+        border: Border.all(color: const Color(0xFFE4E9F2)),
       ),
       child: Form(
         key: _formKey,
@@ -192,7 +191,7 @@ class _AddCounsellorScreenState extends State<AddCounsellorScreen> {
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
-                color: AdminTheme.textPrimary,
+                color: Color(0xFF14213D),
               ),
             ),
             const SizedBox(height: 6),
@@ -200,7 +199,7 @@ class _AddCounsellorScreenState extends State<AddCounsellorScreen> {
               'Enter the account details below.',
               style: TextStyle(
                 fontSize: 13,
-                color: AdminTheme.textSecondary,
+                color: Color(0xFF64748B),
               ),
             ),
             const SizedBox(height: 24),
@@ -209,7 +208,7 @@ class _AddCounsellorScreenState extends State<AddCounsellorScreen> {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: AdminTheme.textPrimary,
+                color: Color(0xFF14213D),
               ),
             ),
             const SizedBox(height: 8),
@@ -228,7 +227,7 @@ class _AddCounsellorScreenState extends State<AddCounsellorScreen> {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: AdminTheme.textPrimary,
+                color: Color(0xFF14213D),
               ),
             ),
             const SizedBox(height: 8),
@@ -248,7 +247,7 @@ class _AddCounsellorScreenState extends State<AddCounsellorScreen> {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: AdminTheme.textPrimary,
+                color: Color(0xFF14213D),
               ),
             ),
             const SizedBox(height: 8),
@@ -272,14 +271,14 @@ class _AddCounsellorScreenState extends State<AddCounsellorScreen> {
                         ? Icons.visibility_outlined
                         : Icons.visibility_off_outlined,
                     size: 18,
-                    color: AdminTheme.textSecondary,
+                    color: const Color(0xFF64748B),
                   ),
                   tooltip: _hidePassword ? 'Show password' : 'Hide password',
                 ),
               ),
             ),
             const SizedBox(height: 28),
-            const Divider(color: AdminTheme.borderColor),
+            const Divider(color: Color(0xFFE4E9F2)),
             const SizedBox(height: 24),
             Wrap(
               spacing: 12,
@@ -321,9 +320,9 @@ class _AddCounsellorScreenState extends State<AddCounsellorScreen> {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: AdminTheme.surfaceWhite,
+        color: const Color(0xFFFFFFFF),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AdminTheme.borderColor),
+        border: Border.all(color: const Color(0xFFE4E9F2)),
       ),
       child: const Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -333,7 +332,7 @@ class _AddCounsellorScreenState extends State<AddCounsellorScreen> {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: AdminTheme.textPrimary,
+              color: Color(0xFF14213D),
             ),
           ),
           SizedBox(height: 14),
@@ -342,7 +341,7 @@ class _AddCounsellorScreenState extends State<AddCounsellorScreen> {
             style: TextStyle(
               fontSize: 13,
               height: 1.5,
-              color: AdminTheme.textSecondary,
+              color: Color(0xFF64748B),
             ),
           ),
           SizedBox(height: 14),
@@ -351,7 +350,7 @@ class _AddCounsellorScreenState extends State<AddCounsellorScreen> {
             style: TextStyle(
               fontSize: 13,
               height: 1.5,
-              color: AdminTheme.textSecondary,
+              color: Color(0xFF64748B),
             ),
           ),
         ],

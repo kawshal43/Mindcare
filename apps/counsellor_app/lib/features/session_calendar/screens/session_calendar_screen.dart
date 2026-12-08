@@ -8,7 +8,6 @@ import '../../../shared/widgets/pill_button.dart';
 import '../../../shared/widgets/responsive_page.dart';
 import '../../../shared/widgets/session_booking_card.dart';
 import '../../../shared/widgets/status_badge.dart';
-import '../../../app/theme.dart';
 
 class SessionCalendarScreen extends StatefulWidget {
   const SessionCalendarScreen({
@@ -162,7 +161,7 @@ class _SessionCalendarScreenState extends State<SessionCalendarScreen> {
           if (!widget.isLoading && widget.errorMessage == null)
             StatusBadge(
               text: '${sessions.length} SCHEDULED',
-              backgroundColor: AppColors.orange,
+              backgroundColor: const Color(0xFFFCAC52),
             ),
           const SizedBox(height: 18),
           if (widget.isLoading)

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../app/theme.dart';
 
 class PageHeader extends StatelessWidget {
   const PageHeader({
@@ -42,7 +41,7 @@ class PageHeader extends StatelessWidget {
         Text(
           label.toUpperCase(),
           style: const TextStyle(
-            color: AppColors.primaryBlue,
+            color: Color(0xFF1067FF),
             fontSize: 12,
             fontWeight: FontWeight.bold,
             letterSpacing: 0.7,
@@ -56,7 +55,7 @@ class PageHeader extends StatelessWidget {
               child: Text(
                 title,
                 style: TextStyle(
-                  color: AppColors.textDark,
+                  color: const Color(0xFF10233D),
                   fontSize: titleSize,
                   fontWeight: FontWeight.bold,
                   height: 1.15,
@@ -74,7 +73,7 @@ class PageHeader extends StatelessWidget {
           Text(
             subtitle,
             style: const TextStyle(
-              color: AppColors.textMuted,
+              color: Color(0xFF687385),
               fontSize: 14,
               height: 1.45,
             ),

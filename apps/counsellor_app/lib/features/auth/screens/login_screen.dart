@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../app/theme.dart';
 import '../../../shared/mock_data.dart';
 import '../../../shared/widgets/code_avatar.dart';
 import '../../../shared/widgets/page_header.dart';
@@ -198,7 +197,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return Container(
       padding: EdgeInsets.fromLTRB(sidePadding, 22, sidePadding, 26),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: const Color(0xFFFFFFFF),
         borderRadius: BorderRadius.circular(28),
       ),
       child: Form(
@@ -209,7 +208,7 @@ class _LoginScreenState extends State<LoginScreen> {
             const Text(
               'UNIVERSITY EMAIL',
               style: TextStyle(
-                color: AppColors.textMuted,
+                color: Color(0xFF687385),
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
                 letterSpacing: 0.4,
@@ -233,7 +232,7 @@ class _LoginScreenState extends State<LoginScreen> {
               const Text(
                 'PASSWORD',
                 style: TextStyle(
-                  color: AppColors.textMuted,
+                  color: Color(0xFF687385),
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
                   letterSpacing: 0.4,
@@ -253,7 +252,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   suffixIcon: IconButton(
                     onPressed: _isSigningIn ? null : _togglePasswordVisibility,
                     tooltip: toggleTooltip,
-                    icon: Icon(toggleIcon, color: AppColors.textMuted),
+                    icon: Icon(toggleIcon, color: const Color(0xFF687385)),
                   ),
                 ),
               ),
@@ -314,13 +313,13 @@ class _WelcomeBannerCard extends StatelessWidget {
             width: outerSize,
             height: outerSize,
             decoration: const BoxDecoration(
-              color: AppColors.softBlue,
+              color: Color(0xFFEAF1FF),
               shape: BoxShape.circle,
             ),
           ),
           CodeAvatar(
             code: MockCounsellorData.profileInitials,
-            backgroundColor: AppColors.surface,
+            backgroundColor: const Color(0xFFFFFFFF),
             size: innerSize,
             fontSize: 13,
           ),
@@ -328,7 +327,7 @@ class _WelcomeBannerCard extends StatelessWidget {
             bottom: 0,
             child: Icon(
               Icons.favorite_border,
-              color: AppColors.primaryBlue,
+              color: Color(0xFF1067FF),
               size: 20,
             ),
           ),
@@ -349,8 +348,8 @@ class _WelcomeBannerCard extends StatelessWidget {
           children: [
             StatusBadge(
               text: 'CARE WITH CONFIDENCE',
-              backgroundColor: AppColors.surface,
-              textColor: AppColors.textDark,
+              backgroundColor: const Color(0xFFFFFFFF),
+              textColor: const Color(0xFF10233D),
               horizontalPadding: isCompact ? 10 : 14,
               verticalPadding: 8,
               fontSize: 10,
@@ -359,7 +358,7 @@ class _WelcomeBannerCard extends StatelessWidget {
             Text(
               'Your presence\nmatters.',
               style: TextStyle(
-                color: AppColors.textDark,
+                color: const Color(0xFF10233D),
                 fontSize: isCompact ? 19 : 21,
                 fontWeight: FontWeight.bold,
                 height: 1.3,
@@ -374,7 +373,7 @@ class _WelcomeBannerCard extends StatelessWidget {
         return Container(
           padding: EdgeInsets.all(isCompact ? 16 : 18),
           decoration: BoxDecoration(
-            color: AppColors.orange,
+            color: const Color(0xFFFCAC52),
             borderRadius: BorderRadius.circular(24),
           ),
           child: isVeryNarrow

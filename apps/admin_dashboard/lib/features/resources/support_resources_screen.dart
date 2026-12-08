@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../app/admin_theme.dart';
 import '../../shared/admin_models.dart';
 
 /// Admin screen for viewing, adding, updating, and deleting support resources.
@@ -108,20 +107,20 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          backgroundColor: AdminTheme.surfaceWhite,
+          backgroundColor: const Color(0xFFFFFFFF),
           title: const Text(
             'Delete Support Resource',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w700,
-              color: AdminTheme.textPrimary,
+              color: Color(0xFF14213D),
             ),
           ),
           content: Text(
             'Are you sure you want to delete "${resource.title}"?',
             style: const TextStyle(
               fontSize: 14,
-              color: AdminTheme.textSecondary,
+              color: Color(0xFF64748B),
             ),
           ),
           actions: [
@@ -131,7 +130,7 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: AdminTheme.statusDisabled,
+                backgroundColor: const Color(0xFFD92D20),
               ),
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: const Text('Delete'),
@@ -174,7 +173,7 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
                   style: TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.w800,
-                    color: AdminTheme.textPrimary,
+                    color: Color(0xFF14213D),
                   ),
                 ),
                 SizedBox(height: 6),
@@ -182,7 +181,7 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
                   'Add, update, and remove mental health resources for students.',
                   style: TextStyle(
                     fontSize: 13,
-                    color: AdminTheme.textSecondary,
+                    color: Color(0xFF64748B),
                   ),
                 ),
               ],
@@ -198,9 +197,9 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
         Container(
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: AdminTheme.surfaceWhite,
+            color: const Color(0xFFFFFFFF),
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AdminTheme.borderColor),
+            border: Border.all(color: const Color(0xFFE4E9F2)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -216,7 +215,7 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      color: AdminTheme.textPrimary,
+                      color: Color(0xFF14213D),
                     ),
                   ),
                   SizedBox(
@@ -259,7 +258,7 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 14,
-                        color: AdminTheme.textSecondary,
+                        color: Color(0xFF64748B),
                       ),
                     ),
                   ),
@@ -279,7 +278,7 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
                           dataRowMinHeight: 74,
                           dataRowMaxHeight: 88,
                           headingRowColor: WidgetStateProperty.all(
-                            AdminTheme.subtleSurface,
+                            const Color(0xFFF3F5F9),
                           ),
                           dividerThickness: 0.7,
                           columns: const [
@@ -289,7 +288,7 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: AdminTheme.textSecondary,
+                                  color: Color(0xFF64748B),
                                 ),
                               ),
                             ),
@@ -299,7 +298,7 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: AdminTheme.textSecondary,
+                                  color: Color(0xFF64748B),
                                 ),
                               ),
                             ),
@@ -309,7 +308,7 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: AdminTheme.textSecondary,
+                                  color: Color(0xFF64748B),
                                 ),
                               ),
                             ),
@@ -319,7 +318,7 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: AdminTheme.textSecondary,
+                                  color: Color(0xFF64748B),
                                 ),
                               ),
                             ),
@@ -344,7 +343,7 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
                                             style: const TextStyle(
                                               fontSize: 14,
                                               fontWeight: FontWeight.w700,
-                                              color: AdminTheme.textPrimary,
+                                              color: Color(0xFF14213D),
                                             ),
                                           ),
                                           const SizedBox(height: 4),
@@ -354,7 +353,7 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
                                             overflow: TextOverflow.ellipsis,
                                             style: const TextStyle(
                                               fontSize: 12,
-                                              color: AdminTheme.textSecondary,
+                                              color: Color(0xFF64748B),
                                             ),
                                           ),
                                         ],
@@ -368,7 +367,7 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
                                         vertical: 6,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: AdminTheme.subtleSurface,
+                                        color: const Color(0xFFF3F5F9),
                                         borderRadius: BorderRadius.circular(14),
                                       ),
                                       child: Text(
@@ -376,7 +375,7 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
                                         style: const TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w600,
-                                          color: AdminTheme.textPrimary,
+                                          color: Color(0xFF14213D),
                                         ),
                                       ),
                                     ),
@@ -386,7 +385,7 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
                                       resource.updatedDateLabel,
                                       style: const TextStyle(
                                         fontSize: 13,
-                                        color: AdminTheme.textSecondary,
+                                        color: Color(0xFF64748B),
                                       ),
                                     ),
                                   ),
@@ -404,7 +403,7 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
                                             style: TextStyle(
                                               fontSize: 13,
                                               fontWeight: FontWeight.w700,
-                                              color: AdminTheme.primaryBlue,
+                                              color: Color(0xFF0A66FF),
                                             ),
                                           ),
                                         ),
@@ -418,7 +417,7 @@ class _SupportResourcesScreenState extends State<SupportResourcesScreen> {
                                             style: TextStyle(
                                               fontSize: 13,
                                               fontWeight: FontWeight.w700,
-                                              color: AdminTheme.statusDisabled,
+                                              color: Color(0xFFD92D20),
                                             ),
                                           ),
                                         ),
@@ -598,13 +597,13 @@ class _ResourceFormDialogState extends State<_ResourceFormDialog> {
       saveLabel = 'Save Changes';
     }
     return AlertDialog(
-      backgroundColor: AdminTheme.surfaceWhite,
+      backgroundColor: const Color(0xFFFFFFFF),
       title: Text(
         _isEditing ? 'Update Support Resource' : 'Add Support Resource',
         style: const TextStyle(
           fontSize: 18,
           fontWeight: FontWeight.w700,
-          color: AdminTheme.textPrimary,
+          color: Color(0xFF14213D),
         ),
       ),
       content: SizedBox(
@@ -621,7 +620,7 @@ class _ResourceFormDialogState extends State<_ResourceFormDialog> {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: AdminTheme.textPrimary,
+                    color: Color(0xFF14213D),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -643,7 +642,7 @@ class _ResourceFormDialogState extends State<_ResourceFormDialog> {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: AdminTheme.textPrimary,
+                    color: Color(0xFF14213D),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -712,7 +711,7 @@ class _ResourceFormDialogState extends State<_ResourceFormDialog> {
                     padding: const EdgeInsets.only(top: 12),
                     child: Text(_saveError!,
                         style:
-                            const TextStyle(color: AdminTheme.statusDisabled)),
+                            const TextStyle(color: Color(0xFFD92D20))),
                   ),
               ],
             ),

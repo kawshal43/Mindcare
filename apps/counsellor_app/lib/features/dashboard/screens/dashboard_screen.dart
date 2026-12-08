@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mindcare_core/mindcare_core.dart';
 
-import '../../../app/theme.dart';
 import '../../../shared/session_format.dart';
 import '../../../shared/widgets/notice_banner.dart';
 import '../../../shared/widgets/page_header.dart';
@@ -79,7 +78,7 @@ class DashboardScreen extends StatelessWidget {
           const Text(
             'Your overview',
             style: TextStyle(
-              color: AppColors.textDark,
+              color: Color(0xFF10233D),
               fontSize: 17,
               fontWeight: FontWeight.bold,
             ),
@@ -103,8 +102,8 @@ class DashboardScreen extends StatelessWidget {
                         ? '--'
                         : _twoDigits(requestsCount!),
                     label: 'New requests',
-                    backgroundColor: AppColors.pink,
-                    textColor: AppColors.textDark,
+                    backgroundColor: const Color(0xFFFF5F94),
+                    textColor: const Color(0xFF10233D),
                     isSmallPhone: isSmallPhone,
                     onTap: onOpenRequests,
                   ),
@@ -116,8 +115,8 @@ class DashboardScreen extends StatelessWidget {
                         ? '--'
                         : _twoDigits(scheduledCount!),
                     label: 'Sessions',
-                    backgroundColor: AppColors.primaryBlue,
-                    textColor: AppColors.surface,
+                    backgroundColor: const Color(0xFF1067FF),
+                    textColor: const Color(0xFFFFFFFF),
                     isSmallPhone: isSmallPhone,
                     onTap: onOpenSchedule,
                   ),
@@ -129,8 +128,8 @@ class DashboardScreen extends StatelessWidget {
                         ? '--'
                         : _twoDigits(unreadChatsCount!),
                     label: 'Unread chats',
-                    backgroundColor: AppColors.orange,
-                    textColor: AppColors.textDark,
+                    backgroundColor: const Color(0xFFFCAC52),
+                    textColor: const Color(0xFF10233D),
                     isSmallPhone: isSmallPhone,
                     onTap: onOpenMessages,
                   ),
@@ -147,9 +146,9 @@ class DashboardScreen extends StatelessWidget {
                   ? 'Open review list'
                   : '${_twoDigits(pendingAlertsCount!)} awaiting review',
               icon: Icons.flag_outlined,
-              iconColor: AppColors.primaryBlue,
-              backgroundColor: AppColors.orange,
-              textColor: AppColors.textDark,
+              iconColor: const Color(0xFF1067FF),
+              backgroundColor: const Color(0xFFFCAC52),
+              textColor: const Color(0xFF10233D),
               onTap: onOpenAlerts,
             ),
           ),
@@ -165,7 +164,7 @@ class DashboardScreen extends StatelessWidget {
           const Text(
             'Quick actions',
             style: TextStyle(
-              color: AppColors.textDark,
+              color: Color(0xFF10233D),
               fontSize: 17,
               fontWeight: FontWeight.bold,
             ),
@@ -183,36 +182,36 @@ class DashboardScreen extends StatelessWidget {
         title: 'Session requests',
         subtitle: 'Review pending',
         icon: Icons.calendar_today_outlined,
-        iconColor: AppColors.primaryBlue,
-        backgroundColor: AppColors.pink,
-        textColor: AppColors.textDark,
+        iconColor: const Color(0xFF1067FF),
+        backgroundColor: const Color(0xFFFF5F94),
+        textColor: const Color(0xFF10233D),
         onTap: onOpenRequests,
       ),
       _QuickActionCard(
         title: 'Messages',
         subtitle: 'Read conversations',
         icon: Icons.chat_bubble_outline,
-        iconColor: AppColors.primaryBlue,
-        backgroundColor: AppColors.orange,
-        textColor: AppColors.textDark,
+        iconColor: const Color(0xFF1067FF),
+        backgroundColor: const Color(0xFFFCAC52),
+        textColor: const Color(0xFF10233D),
         onTap: onOpenMessages,
       ),
       _QuickActionCard(
         title: 'Session notes',
         subtitle: 'Choose a session',
         icon: Icons.edit_outlined,
-        iconColor: AppColors.purple,
-        backgroundColor: AppColors.purple,
-        textColor: AppColors.surface,
+        iconColor: const Color(0xFF7458FF),
+        backgroundColor: const Color(0xFF7458FF),
+        textColor: const Color(0xFFFFFFFF),
         onTap: onOpenNotes,
       ),
       _QuickActionCard(
         title: 'Availability',
         subtitle: 'Update your hours',
         icon: Icons.access_time,
-        iconColor: AppColors.primaryBlue,
-        backgroundColor: AppColors.green,
-        textColor: AppColors.textDark,
+        iconColor: const Color(0xFF1067FF),
+        backgroundColor: const Color(0xFF4EFC54),
+        textColor: const Color(0xFF10233D),
         onTap: onOpenAvailability,
       ),
     ];
@@ -356,7 +355,7 @@ class _NextSessionCard extends StatelessWidget {
       width: double.infinity,
       padding: EdgeInsets.all(isSmallPhone ? 16 : 20),
       decoration: BoxDecoration(
-        color: AppColors.primaryBlue,
+        color: const Color(0xFF1067FF),
         borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
@@ -364,24 +363,24 @@ class _NextSessionCard extends StatelessWidget {
         children: [
           const Text('NEXT SESSION',
               style: TextStyle(
-                  color: AppColors.surface,
+                  color: Color(0xFFFFFFFF),
                   fontWeight: FontWeight.bold,
                   fontSize: 12)),
           const SizedBox(height: 16),
           Text(title,
               style: const TextStyle(
-                  color: AppColors.surface,
+                  color: Color(0xFFFFFFFF),
                   fontSize: 22,
                   fontWeight: FontWeight.bold)),
           const SizedBox(height: 10),
           Text(details,
-              style: const TextStyle(color: AppColors.surface, fontSize: 14)),
+              style: const TextStyle(color: Color(0xFFFFFFFF), fontSize: 14)),
           const SizedBox(height: 18),
           ElevatedButton(
             onPressed: onViewSchedule,
             style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.surface,
-                foregroundColor: AppColors.primaryBlue),
+                backgroundColor: const Color(0xFFFFFFFF),
+                foregroundColor: const Color(0xFF1067FF)),
             child: const Text('View schedule'),
           ),
         ],
@@ -426,7 +425,7 @@ class _QuickActionCard extends StatelessWidget {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: const Color(0xFFFFFFFF),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(icon, color: iconColor, size: 19),

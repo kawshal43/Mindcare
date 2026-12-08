@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../app/theme.dart';
 
 class NoticeBanner extends StatelessWidget {
   const NoticeBanner({
@@ -20,14 +19,14 @@ class NoticeBanner extends StatelessWidget {
         vertical: subtitle == null ? 16 : 18,
       ),
       decoration: BoxDecoration(
-        color: AppColors.orange,
+        color: const Color(0xFFFCAC52),
         borderRadius: BorderRadius.circular(22),
       ),
       child: Row(
         children: [
           const Icon(
             Icons.verified_user_outlined,
-            color: AppColors.textDark,
+            color: Color(0xFF10233D),
             size: 26,
           ),
           const SizedBox(width: 14),
@@ -38,7 +37,7 @@ class NoticeBanner extends StatelessWidget {
                 Text(
                   title,
                   style: const TextStyle(
-                    color: AppColors.textDark,
+                    color: Color(0xFF10233D),
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
                   ),
@@ -48,7 +47,7 @@ class NoticeBanner extends StatelessWidget {
                   Text(
                     subtitle!,
                     style: const TextStyle(
-                      color: AppColors.textDark,
+                      color: Color(0xFF10233D),
                       fontSize: 13,
                       height: 1.3,
                     ),

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mindcare_core/mindcare_core.dart';
 
-import '../../../app/theme.dart';
 import '../../../shared/widgets/notice_banner.dart';
 import '../../../shared/widgets/page_header.dart';
 import '../../../shared/widgets/status_badge.dart';
@@ -87,7 +86,7 @@ class _StudentMessagesScreenState extends State<StudentMessagesScreen> {
           const Text(
             'Recent conversations',
             style: TextStyle(
-              color: AppColors.textDark,
+              color: Color(0xFF10233D),
               fontSize: 17,
               fontWeight: FontWeight.bold,
             ),
@@ -105,7 +104,7 @@ class _StudentMessagesScreenState extends State<StudentMessagesScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                color: AppColors.surface,
+                color: const Color(0xFFFFFFFF),
                 borderRadius: BorderRadius.circular(24),
               ),
               child: Text(
@@ -113,7 +112,7 @@ class _StudentMessagesScreenState extends State<StudentMessagesScreen> {
                     ? 'No assigned conversations yet.'
                     : 'No matching conversations found.',
                 style:
-                    const TextStyle(color: AppColors.textMuted, fontSize: 14),
+                    const TextStyle(color: Color(0xFF687385), fontSize: 14),
               ),
             )
           else
@@ -153,7 +152,7 @@ class _ConversationCard extends StatelessWidget {
     }
 
     return Material(
-      color: AppColors.surface,
+      color: const Color(0xFFFFFFFF),
       borderRadius: BorderRadius.circular(24),
       child: InkWell(
         onTap: onTap,
@@ -167,9 +166,9 @@ class _ConversationCard extends StatelessWidget {
                 children: [
                   const CircleAvatar(
                     radius: 25,
-                    backgroundColor: AppColors.orange,
+                    backgroundColor: Color(0xFFFCAC52),
                     child:
-                        Icon(Icons.person_outline, color: AppColors.textDark),
+                        Icon(Icons.person_outline, color: Color(0xFF10233D)),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -179,7 +178,7 @@ class _ConversationCard extends StatelessWidget {
                         Text(
                           conversation.studentAlias,
                           style: const TextStyle(
-                            color: AppColors.textDark,
+                            color: Color(0xFF10233D),
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
                           ),
@@ -192,7 +191,7 @@ class _ConversationCard extends StatelessWidget {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            color: AppColors.textMuted,
+                            color: Color(0xFF687385),
                             fontSize: 14,
                             height: 1.4,
                           ),
@@ -202,7 +201,7 @@ class _ConversationCard extends StatelessWidget {
                           Text(
                             timeLabel,
                             style: const TextStyle(
-                              color: AppColors.textMuted,
+                              color: Color(0xFF687385),
                               fontSize: 12,
                             ),
                           ),
@@ -218,7 +217,7 @@ class _ConversationCard extends StatelessWidget {
                   alignment: Alignment.centerRight,
                   child: StatusBadge(
                     text: 'Unread',
-                    backgroundColor: AppColors.orange,
+                    backgroundColor: Color(0xFFFCAC52),
                     horizontalPadding: 18,
                     verticalPadding: 7,
                   ),

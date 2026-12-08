@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../app/admin_theme.dart';
 import '../../shared/admin_models.dart';
 import '../../shared/status_badge.dart';
 
@@ -89,7 +88,7 @@ class _ViewUsersScreenState extends State<ViewUsersScreen> {
                   style: TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.w800,
-                    color: AdminTheme.textPrimary,
+                    color: Color(0xFF14213D),
                   ),
                 ),
                 SizedBox(height: 6),
@@ -97,7 +96,7 @@ class _ViewUsersScreenState extends State<ViewUsersScreen> {
                   'View student and counsellor accounts.',
                   style: TextStyle(
                     fontSize: 13,
-                    color: AdminTheme.textSecondary,
+                    color: Color(0xFF64748B),
                   ),
                 ),
               ],
@@ -113,9 +112,9 @@ class _ViewUsersScreenState extends State<ViewUsersScreen> {
         Container(
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: AdminTheme.surfaceWhite,
+            color: const Color(0xFFFFFFFF),
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AdminTheme.borderColor),
+            border: Border.all(color: const Color(0xFFE4E9F2)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -131,7 +130,7 @@ class _ViewUsersScreenState extends State<ViewUsersScreen> {
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      color: AdminTheme.textPrimary,
+                      color: Color(0xFF14213D),
                     ),
                   ),
                   SizedBox(
@@ -174,7 +173,7 @@ class _ViewUsersScreenState extends State<ViewUsersScreen> {
                               : 'No matching user accounts found.'),
                       style: const TextStyle(
                         fontSize: 14,
-                        color: AdminTheme.textSecondary,
+                        color: Color(0xFF64748B),
                       ),
                     ),
                   ),
@@ -194,7 +193,7 @@ class _ViewUsersScreenState extends State<ViewUsersScreen> {
                           dataRowMinHeight: 68,
                           dataRowMaxHeight: 74,
                           headingRowColor: WidgetStateProperty.all(
-                            AdminTheme.subtleSurface,
+                            const Color(0xFFF3F5F9),
                           ),
                           dividerThickness: 0.7,
                           columns: const [
@@ -204,7 +203,7 @@ class _ViewUsersScreenState extends State<ViewUsersScreen> {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: AdminTheme.textSecondary,
+                                  color: Color(0xFF64748B),
                                 ),
                               ),
                             ),
@@ -214,7 +213,7 @@ class _ViewUsersScreenState extends State<ViewUsersScreen> {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: AdminTheme.textSecondary,
+                                  color: Color(0xFF64748B),
                                 ),
                               ),
                             ),
@@ -224,7 +223,7 @@ class _ViewUsersScreenState extends State<ViewUsersScreen> {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: AdminTheme.textSecondary,
+                                  color: Color(0xFF64748B),
                                 ),
                               ),
                             ),
@@ -246,7 +245,7 @@ class _ViewUsersScreenState extends State<ViewUsersScreen> {
                                           style: const TextStyle(
                                             fontSize: 14,
                                             fontWeight: FontWeight.w700,
-                                            color: AdminTheme.textPrimary,
+                                            color: Color(0xFF14213D),
                                           ),
                                         ),
                                         const SizedBox(height: 3),
@@ -254,7 +253,7 @@ class _ViewUsersScreenState extends State<ViewUsersScreen> {
                                           user.email,
                                           style: const TextStyle(
                                             fontSize: 12,
-                                            color: AdminTheme.textSecondary,
+                                            color: Color(0xFF64748B),
                                           ),
                                         ),
                                       ],
@@ -265,7 +264,7 @@ class _ViewUsersScreenState extends State<ViewUsersScreen> {
                                       user.roleLabel,
                                       style: const TextStyle(
                                         fontSize: 13,
-                                        color: AdminTheme.textPrimary,
+                                        color: Color(0xFF14213D),
                                       ),
                                     ),
                                   ),
@@ -293,7 +292,7 @@ class _ViewUsersScreenState extends State<ViewUsersScreen> {
                 'Only account details appear here. Private chats and mood records remain hidden.',
                 style: TextStyle(
                   fontSize: 12,
-                  color: AdminTheme.textSecondary,
+                  color: Color(0xFF64748B),
                 ),
               ),
             ],

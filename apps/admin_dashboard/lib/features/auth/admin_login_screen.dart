@@ -1,7 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../../app/admin_theme.dart';
 import 'admin_password_reset_dialog.dart';
 
 /// Admin login screen matching the MindCare "Admin Login • Simple" design.
@@ -124,7 +123,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AdminTheme.pageBackground,
+      backgroundColor: const Color(0xFFF6F8FB),
       body: LayoutBuilder(
         builder: (context, constraints) {
           final isWideScreen = constraints.maxWidth >= 860;
@@ -170,7 +169,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                     style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.w800,
-                      color: AdminTheme.textPrimary,
+                      color: Color(0xFF14213D),
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -188,7 +187,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     return Container(
       height: double.infinity,
       decoration: const BoxDecoration(
-        color: AdminTheme.surfaceWhite,
+        color: Color(0xFFFFFFFF),
         borderRadius: BorderRadius.horizontal(
           right: Radius.circular(32),
         ),
@@ -222,7 +221,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                     fontSize: 38,
                     height: 1.2,
                     fontWeight: FontWeight.w800,
-                    color: AdminTheme.textPrimary,
+                    color: Color(0xFF14213D),
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -231,18 +230,18 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                   style: TextStyle(
                     fontSize: 15,
                     height: 1.6,
-                    color: AdminTheme.textSecondary,
+                    color: Color(0xFF64748B),
                   ),
                 ),
                 const SizedBox(height: 72),
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _buildAccentPill(AdminTheme.accentGreen),
+                    _buildAccentPill(const Color(0xFF56CC2D)),
                     const SizedBox(width: 10),
-                    _buildAccentPill(AdminTheme.accentPurple),
+                    _buildAccentPill(const Color(0xFF8B6CF6)),
                     const SizedBox(width: 10),
-                    _buildAccentPill(AdminTheme.accentOrange),
+                    _buildAccentPill(const Color(0xFFF79438)),
                   ],
                 ),
               ],
@@ -271,9 +270,9 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       child: Container(
         padding: const EdgeInsets.all(36),
         decoration: BoxDecoration(
-          color: AdminTheme.surfaceWhite,
+          color: const Color(0xFFFFFFFF),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AdminTheme.borderColor),
+          border: Border.all(color: const Color(0xFFE4E9F2)),
           boxShadow: const [
             BoxShadow(
               color: Color(0x080F172A),
@@ -294,7 +293,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                   width: 44,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AdminTheme.primaryBlue,
+                    color: const Color(0xFF0A66FF),
                     borderRadius: BorderRadius.circular(4),
                   ),
                 ),
@@ -305,7 +304,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w800,
-                  color: AdminTheme.textPrimary,
+                  color: Color(0xFF14213D),
                 ),
               ),
               const SizedBox(height: 6),
@@ -313,7 +312,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 'Sign in to your MindCare admin account.',
                 style: TextStyle(
                   fontSize: 13,
-                  color: AdminTheme.textSecondary,
+                  color: Color(0xFF64748B),
                 ),
               ),
               const SizedBox(height: 28),
@@ -329,7 +328,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                     errorMessage,
                     style: const TextStyle(
                       fontSize: 13,
-                      color: AdminTheme.statusDisabled,
+                      color: Color(0xFFD92D20),
                     ),
                   ),
                 ),
@@ -340,7 +339,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: AdminTheme.textPrimary,
+                  color: Color(0xFF14213D),
                 ),
               ),
               const SizedBox(height: 8),
@@ -359,7 +358,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: AdminTheme.textPrimary,
+                  color: Color(0xFF14213D),
                 ),
               ),
               const SizedBox(height: 8),
@@ -382,7 +381,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                           ? Icons.visibility_outlined
                           : Icons.visibility_off_outlined,
                       size: 18,
-                      color: AdminTheme.textSecondary,
+                      color: const Color(0xFF64748B),
                     ),
                     tooltip: _hidePassword ? 'Show password' : 'Hide password',
                   ),
@@ -430,7 +429,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 11,
-                  color: AdminTheme.textSecondary,
+                  color: Color(0xFF64748B),
                 ),
               ),
             ],

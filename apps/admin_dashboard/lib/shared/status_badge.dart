@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../app/admin_theme.dart';
 import 'admin_models.dart';
 
 /// Green or red rounded status pill used in user and counsellor tables.
@@ -16,7 +15,7 @@ class StatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final isActive = status == AccountStatus.active;
     final backgroundColor =
-        isActive ? AdminTheme.statusActive : AdminTheme.statusDisabled;
+        isActive ? const Color(0xFF18A957) : const Color(0xFFD92D20);
     final label = isActive ? 'Active' : 'Disabled';
 
     return Container(
@@ -77,7 +76,7 @@ class UserAvatar extends StatelessWidget {
       child: Text(
         _getInitials(name),
         style: TextStyle(
-          color: AdminTheme.textPrimary,
+          color: const Color(0xFF14213D),
           fontWeight: FontWeight.w700,
           fontSize: radius * 0.65,
         ),

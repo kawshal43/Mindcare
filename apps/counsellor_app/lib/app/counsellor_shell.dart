@@ -15,7 +15,6 @@ import '../features/risk_alerts/screens/risk_alerts_screen.dart';
 import '../features/session_calendar/screens/session_calendar_screen.dart';
 import '../features/session_notes/screens/session_notes_screen.dart';
 import '../features/session_requests/screens/session_requests_screen.dart';
-import 'theme.dart';
 
 enum CounsellorView {
   dashboard,
@@ -994,16 +993,16 @@ class _CounsellorShellState extends State<CounsellorShell>
             Padding(
               padding: const EdgeInsets.all(12),
               child: Text(_pushWarning!,
-                  style: const TextStyle(color: AppColors.errorRed)),
+                  style: const TextStyle(color: Color(0xFFD92D20))),
             ),
           Expanded(child: _body()),
         ]),
       ),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
-          color: AppColors.background,
+          color: Color(0xFFF1F0EC),
           border: Border(
-            top: BorderSide(color: AppColors.navDivider, width: 1),
+            top: BorderSide(color: Color(0xFFC8C8C4), width: 1),
           ),
         ),
         child: Center(
@@ -1014,10 +1013,10 @@ class _CounsellorShellState extends State<CounsellorShell>
               currentIndex: _getSelectedTabIndex(),
               onTap: _onBottomTabTapped,
               type: BottomNavigationBarType.fixed,
-              backgroundColor: AppColors.background,
+              backgroundColor: const Color(0xFFF1F0EC),
               elevation: 0,
-              selectedItemColor: AppColors.primaryBlue,
-              unselectedItemColor: AppColors.textDark,
+              selectedItemColor: const Color(0xFF1067FF),
+              unselectedItemColor: const Color(0xFF10233D),
               selectedLabelStyle: const TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,

@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:mindcare_core/mindcare_core.dart';
 import 'package:mindcare_data/mindcare_data.dart';
 
-import '../../../app/theme.dart';
 import '../../../shared/widgets/notice_banner.dart';
 import '../../../shared/widgets/page_header.dart';
 import '../../../shared/widgets/pill_button.dart';
@@ -349,7 +348,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
                 : 'Load older messages'),
           ),
         if (_olderError != null)
-          Text(_olderError!, style: const TextStyle(color: AppColors.errorRed)),
+          Text(_olderError!, style: const TextStyle(color: Color(0xFFD92D20))),
       ],
     );
   }
@@ -392,7 +391,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
     final backButton = IconButton(
       onPressed: widget.onBack,
       tooltip: 'Back to messages',
-      icon: const Icon(Icons.chevron_left, color: AppColors.primaryBlue),
+      icon: const Icon(Icons.chevron_left, color: Color(0xFF1067FF)),
     );
     if (isCompact) {
       return Row(
@@ -439,7 +438,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
             if (!isCompact) ...[
               PillButton(
                 text: 'Choose a session for notes',
-                backgroundColor: AppColors.purple,
+                backgroundColor: const Color(0xFF7458FF),
                 height: 48,
                 onPressed: widget.onOpenSessionNotes,
               ),
@@ -449,7 +448,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
               Flexible(
                 child: SingleChildScrollView(
                   child: Text(_sendError!,
-                      style: const TextStyle(color: AppColors.errorRed)),
+                      style: const TextStyle(color: Color(0xFFD92D20))),
                 ),
               ),
               const SizedBox(height: 8),
@@ -461,7 +460,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
             Container(
               padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
               decoration: BoxDecoration(
-                color: AppColors.surface,
+                color: const Color(0xFFFFFFFF),
                 borderRadius: BorderRadius.circular(24),
               ),
               child: Row(
@@ -486,7 +485,7 @@ class _SupportChatScreenState extends State<SupportChatScreen>
                     onPressed: canSend ? _sendMessage : null,
                     tooltip: 'Send message',
                     icon: const Icon(Icons.send_outlined,
-                        color: AppColors.primaryBlue),
+                        color: Color(0xFF1067FF)),
                   ),
                 ],
               ),

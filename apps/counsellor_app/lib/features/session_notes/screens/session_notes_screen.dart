@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:mindcare_core/mindcare_core.dart';
 import 'package:mindcare_data/mindcare_data.dart';
 
-import '../../../app/theme.dart';
 import '../../../shared/session_format.dart';
 import '../../../shared/widgets/notice_banner.dart';
 import '../../../shared/widgets/page_header.dart';
@@ -394,19 +393,19 @@ class _SessionNotesScreenState extends State<SessionNotesScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                  color: AppColors.purple,
+                  color: const Color(0xFF7458FF),
                   borderRadius: BorderRadius.circular(22)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(booking!.studentAlias,
                       style: const TextStyle(
-                          color: AppColors.surface,
+                          color: Color(0xFFFFFFFF),
                           fontSize: 18,
                           fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
                   Text(formatSessionStart(booking.start),
-                      style: const TextStyle(color: AppColors.surface)),
+                      style: const TextStyle(color: Color(0xFFFFFFFF))),
                 ],
               ),
             ),
@@ -489,7 +488,7 @@ class _SessionNotesScreenState extends State<SessionNotesScreen> {
               if (_saveError != null) ...[
                 const SizedBox(height: 12),
                 Text(_saveError!,
-                    style: const TextStyle(color: AppColors.errorRed)),
+                    style: const TextStyle(color: Color(0xFFD92D20))),
               ],
               if (_saveMessage != null) ...[
                 const SizedBox(height: 12),
@@ -516,7 +515,7 @@ class _SessionNotesScreenState extends State<SessionNotesScreen> {
             const SizedBox(height: 16),
             if (_conversationError != null)
               Text(_conversationError!,
-                  style: const TextStyle(color: AppColors.errorRed)),
+                  style: const TextStyle(color: Color(0xFFD92D20))),
             if (widget.onOpenConversation != null)
               TextButton(
                 onPressed:

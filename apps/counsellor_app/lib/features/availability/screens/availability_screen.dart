@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:mindcare_core/mindcare_core.dart';
 import 'package:mindcare_data/mindcare_data.dart';
 
-import '../../../app/theme.dart';
 import '../../../shared/session_format.dart';
 import '../../../shared/widgets/page_header.dart';
 import '../../../shared/widgets/pill_button.dart';
@@ -184,15 +183,15 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
             width: double.infinity,
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-                color: AppColors.orange,
+                color: const Color(0xFFFCAC52),
                 borderRadius: BorderRadius.circular(24)),
             child: Row(
               children: [
                 const CircleAvatar(
                   radius: 30,
-                  backgroundColor: AppColors.surface,
+                  backgroundColor: Color(0xFFFFFFFF),
                   child: Icon(Icons.person_outline,
-                      color: AppColors.textDark, size: 30),
+                      color: Color(0xFF10233D), size: 30),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -224,7 +223,7 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
             width: double.infinity,
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: profile.isOnDuty ? AppColors.green : AppColors.softBlue,
+              color: profile.isOnDuty ? const Color(0xFF4EFC54) : const Color(0xFFEAF1FF),
               borderRadius: BorderRadius.circular(24),
             ),
             child: Column(
@@ -258,7 +257,7 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
             width: double.infinity,
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-                color: AppColors.surface,
+                color: const Color(0xFFFFFFFF),
                 borderRadius: BorderRadius.circular(24)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -288,7 +287,7 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
                 ),
                 const SizedBox(height: 10),
                 const Text('Sri Lanka time (UTC+05:30)',
-                    style: TextStyle(color: AppColors.textMuted)),
+                    style: TextStyle(color: Color(0xFF687385))),
                 const SizedBox(height: 14),
                 PillButton(
                   text: 'Save working hours',
@@ -310,7 +309,7 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
           if (_saveError != null) ...[
             const SizedBox(height: 12),
             Text(_saveError!,
-                style: const TextStyle(color: AppColors.errorRed)),
+                style: const TextStyle(color: Color(0xFFD92D20))),
           ],
           if (_isSaving || _expectedDuty != null) ...[
             const SizedBox(height: 12),
@@ -324,8 +323,8 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
           const SizedBox(height: 12),
           PillButton(
             text: _isSigningOut ? 'Signing out...' : 'Sign out',
-            backgroundColor: AppColors.surface,
-            textColor: AppColors.primaryBlue,
+            backgroundColor: const Color(0xFFFFFFFF),
+            textColor: const Color(0xFF1067FF),
             onPressed: isBusy ? null : _signOut,
           ),
         ],

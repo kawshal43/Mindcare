@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mindcare_core/mindcare_core.dart';
 
-import '../../../app/theme.dart';
 
 class ChatBubble extends StatelessWidget {
   const ChatBubble({
@@ -16,15 +15,15 @@ class ChatBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Alignment alignment = Alignment.centerLeft;
-    Color backgroundColor = AppColors.surface;
-    Color textColor = AppColors.textDark;
-    Color timeColor = AppColors.textMuted;
+    Color backgroundColor = const Color(0xFFFFFFFF);
+    Color textColor = const Color(0xFF10233D);
+    Color timeColor = const Color(0xFF687385);
 
     if (message.senderId == counsellorId) {
       alignment = Alignment.centerRight;
-      backgroundColor = AppColors.primaryBlue;
-      textColor = AppColors.surface;
-      timeColor = AppColors.surface;
+      backgroundColor = const Color(0xFF1067FF);
+      textColor = const Color(0xFFFFFFFF);
+      timeColor = const Color(0xFFFFFFFF);
     }
 
     String timeLabel = 'Awaiting confirmation';

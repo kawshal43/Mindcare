@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../app/admin_theme.dart';
 import '../../shared/admin_models.dart';
 
 /// Right-hand activity feed panel displayed on the Admin Dashboard.
@@ -40,14 +39,14 @@ class RecentActivityPanel extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
-                  color: AdminTheme.textPrimary,
+                  color: Color(0xFF14213D),
                 ),
               ),
             ),
             Icon(
               Icons.notifications_none,
               size: 22,
-              color: AdminTheme.textPrimary,
+              color: Color(0xFF14213D),
             ),
           ],
         ),
@@ -58,7 +57,7 @@ class RecentActivityPanel extends StatelessWidget {
             fontSize: 11,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.6,
-            color: AdminTheme.textSecondary,
+            color: Color(0xFF64748B),
           ),
         ),
         const SizedBox(height: 14),
@@ -69,7 +68,7 @@ class RecentActivityPanel extends StatelessWidget {
               message ?? 'No recent administrative activity.',
               style: TextStyle(
                 fontSize: 13,
-                color: AdminTheme.textSecondary,
+                color: const Color(0xFF64748B),
               ),
             ),
           )
@@ -87,7 +86,7 @@ class RecentActivityPanel extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AdminTheme.subtleSurface,
+        color: const Color(0xFFF3F5F9),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
@@ -98,7 +97,7 @@ class RecentActivityPanel extends StatelessWidget {
             child: Icon(
               _iconForType(item.type),
               size: 18,
-              color: AdminTheme.textPrimary,
+              color: const Color(0xFF14213D),
             ),
           ),
           const SizedBox(width: 12),
@@ -111,7 +110,7 @@ class RecentActivityPanel extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: AdminTheme.textPrimary,
+                    color: Color(0xFF14213D),
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -120,7 +119,7 @@ class RecentActivityPanel extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 12,
                     height: 1.4,
-                    color: AdminTheme.textSecondary,
+                    color: Color(0xFF64748B),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -128,7 +127,7 @@ class RecentActivityPanel extends StatelessWidget {
                   item.timeAndActor,
                   style: const TextStyle(
                     fontSize: 11,
-                    color: AdminTheme.textSecondary,
+                    color: Color(0xFF64748B),
                   ),
                 ),
               ],
